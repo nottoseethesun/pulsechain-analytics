@@ -11,10 +11,11 @@
  * settings: a file that is not JSON, a key the schema does not name, or a
  * `defaultRpc` that is no http or https url stops the run, with every
  * problem listed, before the chain is asked. No `config.json`, or a file
- * that names no endpoint, gives g4mm4's public endpoint, with a notice when
- * the file is missing. The file is read beside this file, whichever folder
- * the command runs in, so a run from the repo's top folder never reads the
- * top `config.json`, which holds other tools' settings.
+ * that names no endpoint, gives PulseChain's own public endpoint, with a
+ * notice when the file is missing. The file is read beside this file,
+ * whichever folder the command runs in, so a run from the repo's top
+ * folder never reads the top `config.json`, which holds other tools'
+ * settings.
  *
  * Fit: `index.js` reads the default here before it builds the command.
  */
@@ -24,8 +25,8 @@ import { fileURLToPath } from "node:url";
 import { readSettingsFile } from "crypto-price-fetchers/lib/settings-file";
 import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
 
-/** The rpc endpoint when config.json names none: g4mm4's public PulseChain endpoint. */
-export const FALLBACK_RPC = "https://rpc-pulsechain.g4mm4.io";
+/** The rpc endpoint when config.json names none: PulseChain's own public endpoint. */
+export const FALLBACK_RPC = "https://rpc.pulsechain.com";
 
 /** The balance checker's `config.json`, beside this file. */
 const SETTINGS_FILE = fileURLToPath(new URL("./config.json", import.meta.url));
@@ -39,7 +40,7 @@ export const SETTINGS_SCHEMA = Object.freeze({
 
 /**
  * The rpc endpoint `--rpc` defaults to: `defaultRpc` in the settings file,
- * once it holds to `SETTINGS_SCHEMA`, else g4mm4's public endpoint.
+ * once it holds to `SETTINGS_SCHEMA`, else PulseChain's own public endpoint.
  *
  * @param {string} [file] - The settings file: `config.json` beside this file, unless a test names another
  * @param {function(string): void} [warn] - Prints the notice that there is no settings file: the console's warning, unless a test reads it
@@ -51,7 +52,7 @@ export function defaultRpcFrom(
   warn = (notice) => console.warn(notice),
 ) {
   if (!fs.existsSync(file)) {
-    warn(`No ${file}: --rpc defaults to g4mm4's public endpoint.`);
+    warn(`No ${file}: --rpc defaults to PulseChain's own public endpoint.`);
   }
   const settings = readSettingsFile(file, {
     schema: SETTINGS_SCHEMA,

@@ -22,9 +22,9 @@
  *   block's time is later than the time of the block before it.
  * - A balance at a past block needs an rpc endpoint, the json-rpc api of a
  *   PulseChain node, that keeps past state. The default endpoint is
- *   `defaultRpc` in the config.json beside this file, else g4mm4's public
- *   endpoint; `settings.js` checks the file against its JSON Schema before
- *   the checker takes it.
+ *   `defaultRpc` in the config.json beside this file, else PulseChain's
+ *   own public endpoint; `settings.js` checks the file against its JSON
+ *   Schema before the checker takes it.
  * - Each balance is read once, then written in both forms.
  */
 
@@ -46,10 +46,10 @@ const ERC20_ABI = Object.freeze([
 /**
  * The command line, with `--rpc` defaulting to the endpoint config.json
  * names (`settings.js`). When the file cannot be taken, `--rpc` defaults
- * to g4mm4's endpoint, written in `settings.js`, and a hook before the
- * action stops the run, with exit code 1 and every problem of config.json
- * listed: `--help` still prints the help, and a mistake in an option is
- * still named first.
+ * to PulseChain's own endpoint, written in `settings.js`, and a hook
+ * before the action stops the run, with exit code 1 and every problem of
+ * config.json listed: `--help` still prints the help, and a mistake in an
+ * option is still named first.
  *
  * @returns {import('commander').Command} The command, without its action
  */

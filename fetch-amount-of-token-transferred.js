@@ -19,7 +19,7 @@
  *    `getTokenTransferred(txId, tokenAddress, walletAddress)` in an async context, awaiting the result.
  * 3. The tests in `test/` check it against a stand-in chain: `npm test`.
  *
- * Note: This module connects to a public Pulsechain RPC endpoint ('https://rpc-pulsechain.g4mm4.io'). Ensure the endpoint is reliable;
+ * Note: This module connects to a public Pulsechain RPC endpoint ('https://rpc.pulsechain.com'). Ensure the endpoint is reliable;
  *       you may replace it with another RPC provider if needed (e.g., for rate limiting or privacy). Each call makes its own
  *       provider, set to PulseChain's chain id, 369, so it never asks the endpoint which network it is, and closes it when
  *       the call ends, whether the read worked or not.
@@ -146,7 +146,7 @@ export async function getTokenTransferred(txId, tokenAddress, walletAddress) {
   // node refuses
   const transaction = String(txId).trim().toLowerCase();
   const provider = new ethers.JsonRpcProvider(
-    "https://rpc-pulsechain.g4mm4.io",
+    "https://rpc.pulsechain.com",
     PULSECHAIN,
     { staticNetwork: PULSECHAIN },
   );

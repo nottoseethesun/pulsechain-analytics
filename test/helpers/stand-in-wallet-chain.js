@@ -19,8 +19,8 @@
  * payments checks that code against an independent account. A block the
  * description does not hold is empty, with a time 10 seconds after the
  * block before, as PulseChain's blocks are. A log search wider than
- * `spanLimit` blocks is refused, as g4mm4's endpoint refuses one wider
- * than 10,000. Every request is counted in `requests`, by method.
+ * `spanLimit` blocks is refused, as an endpoint refuses one wider than
+ * its limit. Every request is counted in `requests`, by method.
  */
 
 import { AbiCoder } from "ethers";

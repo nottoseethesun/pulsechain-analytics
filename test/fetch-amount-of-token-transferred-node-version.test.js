@@ -108,7 +108,7 @@ describe("openTokenTransferFetcher", () => {
       standInChain(250n),
       async (fetcher, fetch) => {
         await fetcher.getTokenTransferred(TRANSACTION, TOKEN, WALLET);
-        assert.equal(fetch.requests[0].url, "https://rpc-pulsechain.g4mm4.io");
+        assert.equal(fetch.requests[0].url, "https://rpc.pulsechain.com");
       },
       {},
     );

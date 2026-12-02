@@ -31,10 +31,11 @@ of its common uses and its exit codes, and the file header in `index.js`
 gives the details.
 
 The same wallet's PLS at one block, from another rpc endpoint that keeps
-past state:
+past state, that of thirdweb, a company that makes tools for building
+apps on blockchains:
 
 ```bash
-node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://rpc.pulsechain.com
+node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://369.rpc.thirdweb.com
 ```
 
 The same wallet's wrapped PLS and HEX at the start of 2026, from a node

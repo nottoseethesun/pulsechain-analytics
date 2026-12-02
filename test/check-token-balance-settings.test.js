@@ -102,11 +102,11 @@ describe("defaultRpcFrom", () => {
     );
   });
 
-  it("gives g4mm4's endpoint for a config.json that names none", () => {
+  it("gives PulseChain's own endpoint for a config.json that names none", () => {
     assert.equal(defaultRpcFrom(writeConfig("{}")), FALLBACK_RPC);
   });
 
-  it("gives g4mm4's endpoint, with a notice, when there is no config.json", () => {
+  it("gives PulseChain's own endpoint, with a notice, when there is no config.json", () => {
     const notices = [];
     assert.equal(
       defaultRpcFrom(path.join(folder, "none.json"), (notice) =>
@@ -117,7 +117,7 @@ describe("defaultRpcFrom", () => {
     assert.equal(notices.length, 1);
     assert.match(
       notices[0],
-      /none\.json: --rpc defaults to g4mm4's public endpoint/,
+      /none\.json: --rpc defaults to PulseChain's own public endpoint/,
     );
   });
 

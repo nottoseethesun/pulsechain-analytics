@@ -16,7 +16,7 @@
  * transaction of the wallet's, so the search halves each span whose ends
  * differ, until it reaches single blocks, and reads each of those whole,
  * keeping the transactions the wallet sent. A count at a past block needs
- * an endpoint that keeps past state: g4mm4's and rpc.pulsechain.com do;
+ * an endpoint that keeps past state: rpc.pulsechain.com does;
  * publicnode's does not. LP Ranger's wallet report searches the same way
  * (`walletTransactionsIn`), but its file loads LP Ranger's settings as it
  * loads, and LP Ranger cannot change, so this is a second copy of that
