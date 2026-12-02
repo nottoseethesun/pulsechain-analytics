@@ -694,15 +694,18 @@ stops the run, with every problem listed, one line each.
 | File | Read by | Holds |
 | ---- | ------- | ----- |
 | `config.json`, at the repo's top | the key store and the Summ sweep | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts the sweep reads: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests and the most asked in one batch |
-| `chart-price-ratio/config.json` | the ratio chart | the default of each of its options; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
-| `check-token-balance/config.json` | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another |
+| `chart-price-ratio/config.json` | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
+| `check-token-balance/config.json` | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, in place of PulseChain's own, which the script is written with; `config-example.json` beside it shows the shape |
 | `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the path of an LP Ranger checkout, whose bookkeeping tool reads each withdrawal from a position, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
 
 Beside each `config.json` is a `config-example.json`, which git keeps,
-holding its settings with their default values, or, for your own
-settings, made-up ones that show the shape: copy it to `config.json`,
-beside it, and change what you need.
+holding its settings with their default values, or, for the Summ
+sweep's, made-up ones that show the shape. The ratio chart and the
+balance checker read their example as their shipped defaults, and each
+setting in their `config.json` takes the place of the same one there,
+so that file needs only the settings you change. For the other files,
+copy the example to `config.json`, beside it, and change what you need.
 [Settings Files](docs/architecture.md#settings-files) explains the
 schemas.
 

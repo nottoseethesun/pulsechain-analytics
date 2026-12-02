@@ -21,8 +21,8 @@ In this folder, `npm ci` (npm is Node's package manager) installs its
 packages, at the versions `package-lock.json` keeps. It runs through its
 start file, `bin/end-user/check-token-balance.js`, in the repo's
 `bin/end-user/`, the folder of the programs only an end user runs, and
-reads the `config.json` here whichever
-folder it runs in.
+reads its settings here whichever folder it runs in: the shipped
+defaults in `config-example.json`, with `config.json` laid over them.
 
 ### Usage of check-token-balance.js
 

@@ -84,8 +84,11 @@ crypto-price-fetchers is installed, and how to change it, is in the repo's
 
 ## Configuration
 
-Edit `config.json` to set defaults; `config-example.json`, beside it,
-holds the same settings with their defaults:
+`config-example.json` holds the shipped defaults, every setting with its
+default, which the chart reads first. Each setting in `config.json`,
+beside it, takes the place of the same one, and each of `dextools` or
+`moralis` the place of the same one in its group, so `config.json`
+needs only the settings you change. The shipped defaults:
 
 ```json
 {

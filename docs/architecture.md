@@ -119,9 +119,9 @@ so a block that is no whole number, a date no calendar has, an address that
 is not 0x and 40 hex digits, or an endpoint that is not an http or https
 url stops the run, naming the option, before the chain is asked anything.
 The endpoint's default is `defaultRpc` in the `config.json` beside
-`index.js`, whichever folder the command runs in, which `settings.js`
-checks against its JSON Schema (see [Settings Files](#settings-files)),
-else PulseChain's own public endpoint.
+`index.js`, whichever folder the command runs in, else in the shipped
+defaults, `config-example.json`, beside it; `settings.js` checks each
+file against its JSON Schema (see [Settings Files](#settings-files)).
 It holds addresses in EIP-55's mixed case. It reads each balance once and
 writes it twice: with commas between the thousands, and again as plain
 digits (`format-balance.js`). A balance at a past block needs an archive
@@ -682,12 +682,14 @@ config.json → colour is not a setting this tool reads
 
 A command line whose options take their defaults from a settings file
 makes each option's parser from the kind the schema gives the same
-setting, so a typed value and the file's meet one rule. When the file is
-refused, the ratio chart (`ratioCommandFrom`) and the balance checker
-build their command lines from the defaults written in their code, so
-`--help` still answers, and a hook before the action stops any other
-run on the file's problems, after commander has named any mistake in the
-arguments. Commander refuses
+setting, so a typed value and the file's meet one rule. The ratio chart
+and the balance checker read their shipped defaults first. When those
+are refused, every run stops on their problems, `--help` among them.
+When `config.json` is refused, the two build their command lines from
+the shipped defaults alone (`ratioCommandFrom`), so `--help` still
+answers, and a hook before the action stops any other run on the file's
+problems, after commander has named any mistake in the arguments.
+Commander refuses
 two conflicting options only when both are typed, so the ratio chart
 refuses, with crypto-price-fetchers' `checkConflicts`
 (`crypto-price-fetchers/lib/option-conflicts`), `--source` beside a
@@ -695,13 +697,21 @@ refuses, with crypto-price-fetchers' `checkConflicts`
 
 Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores: the file's settings with their default
-values, so the owner sees every setting a file may hold and copies the
-example to make his own. A `config.json` git keeps, the top one, the ratio
-chart's and the balance checker's, holds the repo's defaults, so its
-example holds the same settings. The Summ sweep's and the Sheets script's
-Node version's files hold the owner's own settings, which git ignores,
-and their examples show the shape with made-up values. No program reads
-an example. crypto-price-fetchers' `configExampleProblems`
+values, so the owner sees every setting a file may hold. No setting's
+default is written in a program's code. The ratio chart and the balance
+checker read their example as their shipped defaults, which must hold
+every setting, and lay their `config.json` over it, so that file needs
+only the settings that differ (`readShippedRatioSettings` and
+`laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
+`dextools` and `moralis` settings are laid one by one;
+`readShippedSettings` in `check-token-balance/settings.js`). A
+`config.json` git keeps, the top one, the ratio chart's and the balance
+checker's, holds the repo's defaults, so its example holds the same
+settings. The Summ sweep's file holds the owner's own settings, which
+git ignores, and its example shows the shape with made-up values. The
+Sheets script's Node version's file, which git ignores too, may name
+another endpoint; its example holds the endpoint written in the `.gs`.
+crypto-price-fetchers' `configExampleProblems`
 (`crypto-price-fetchers/lib/repo-checks`), in `test/repo-checks.test.js`,
 finds a `config.json` with no example, and an example that differs from
 the committed `config.json` beside it.

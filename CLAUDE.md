@@ -202,22 +202,25 @@ schemas:
   holds the schema to the script: it names every field the script reads
   each time it is called, and none it reads as it loads.
 
-When its file is refused, the ratio chart (`ratioCommandFrom`) and the
-balance checker build their command lines from the defaults written in
-their code, so `--help` still answers, and a hook before the action stops
-any other run on the file's problems.
+No setting's default is written in a program's code, the owner's rule:
+the ratio chart and the balance checker read their `config-example.json`
+as their shipped defaults, which must hold every setting, and lay their
+`config.json` over them. When the shipped defaults are refused, every
+run stops, `--help` among them. When `config.json` is refused, the two
+build their command lines from the shipped defaults alone
+(`ratioCommandFrom`), so `--help` still answers, and a hook before the
+action stops any other run on the file's problems.
 
 A schema names only the keys its file is read for; a key is added to one
 with the owner's go-ahead.
 
 Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores, and which holds the file's settings
-with their default values, those written in the code where the code holds
-them, which stay there for now; no program reads an example. A
-`config.json` git keeps holds the repo's defaults, so its example holds
-the same settings: the top one's, the ratio chart's and the balance
-checker's. The examples of the owner's own settings, the Summ sweep's and
-the Sheets script's Node version's, show the shape with made-up values.
+with their default values. A `config.json` git keeps holds the repo's
+defaults, so its example holds the same settings: the top one's, the
+ratio chart's and the balance checker's. The Summ sweep's example shows
+the shape of the owner's own settings with made-up values. The Sheets
+script's Node version's example holds the endpoint written in the `.gs`.
 The repo checks (crypto-price-fetchers, above) find a `config.json` with
 no example, and an example that differs from its committed `config.json`.
 

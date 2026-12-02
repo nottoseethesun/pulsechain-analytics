@@ -1,50 +1,92 @@
 /**
- * Tests of the ratio chart's command line as it takes config.json's
- * settings (`chart-price-ratio/ratio-command.js`), parsed in the test's
- * thread: the settings' JSON Schema, the parsers made from its kinds of
- * value, the conflict of `--source` with a `useDexToolsOnly` the file
- * sets, the CSV file's path, and the command built when the settings are
- * refused.
+ * Tests of the ratio chart's command line as it takes its settings
+ * (`chart-price-ratio/ratio-command.js`), parsed in the test's thread:
+ * the shipped defaults, `config-example.json`, with `config.json` laid
+ * over them, the settings' JSON Schema, the parsers made from its kinds
+ * of value, the conflict of `--source` with a `useDexToolsOnly` the file
+ * sets, the CSV file's path, and the command built when config.json is
+ * refused. Settings files of the test's own are written in a temp folder,
+ * removed afterwards.
  * @module test/ratio-command.test
  *
  * The runs of the chart itself are in `pulse-token-ratio.test.js` and
  * `pulse-token-ratio-moralis.test.js`.
  */
 
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildRatioCommand,
+  laidRatioSettings,
   ratioCommandFrom,
+  readOwnRatioSettings,
+  readShippedRatioSettings,
 } from "../chart-price-ratio/ratio-command.js";
 
 /** The two tokens of a ratio. */
 const TOKEN_A = `0x${"a".repeat(40)}`;
 const TOKEN_B = `0x${"b".repeat(40)}`;
 
-/** The chart's committed config.json. */
-const COMMITTED = JSON.parse(
-  fs.readFileSync(
-    new URL("../chart-price-ratio/config.json", import.meta.url),
-    "utf8",
-  ),
-);
+/**
+ * A settings file the chart keeps, parsed.
+ *
+ * @param {string} name - The file's name, in the chart's folder
+ * @returns {Object} Its settings
+ */
+function chartFile(name) {
+  return JSON.parse(
+    fs.readFileSync(
+      new URL(`../chart-price-ratio/${name}`, import.meta.url),
+      "utf8",
+    ),
+  );
+}
+
+/** The chart's committed config.json, and its shipped defaults. */
+const COMMITTED = chartFile("config.json");
+const SHIPPED = chartFile("config-example.json");
+
+let folder;
+
+before(() => {
+  folder = fs.mkdtempSync(
+    path.join(os.tmpdir(), "pulsechain-analytics-ratio-"),
+  );
+});
+
+after(() => {
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+/**
+ * Writes a settings file of the test's own, as JSON.
+ *
+ * @param {string} name - The file's name
+ * @param {Object} settings - What it holds
+ * @returns {string} Its path
+ */
+function writeSettings(name, settings) {
+  const file = path.join(folder, name);
+  fs.writeFileSync(file, JSON.stringify(settings));
+  return file;
+}
 
 /**
  * Parses an argument list with the command built from settings, in the
  * test's thread.
  *
- * @param {Object} config - config.json's settings
+ * @param {Object} settings - The settings, every one of them
  * @param {string[]} args - The arguments after the two tokens
  * @returns {{options?: Object, code?: string, error?: string}} The options parsed, or the code and message of the refusal
  */
-function parse(config, args = []) {
+function parse(settings, args = []) {
   let error = "";
-  const command = buildRatioCommand(config)
+  const command = buildRatioCommand(settings)
     .exitOverride()
     .configureOutput({
       writeOut: () => {},
@@ -81,10 +123,10 @@ describe("buildRatioCommand, with the CSV file's path", () => {
     );
   });
 
-  it("writes it in the chart's output/csv/ when config.json names no file", () => {
+  it("writes it at the shipped csvFilename when config.json names no file", () => {
     assert.equal(
-      parse({}).options.csvFilename,
-      path.join(CHART_FOLDER, "output", "csv", "token_ratio.csv"),
+      parse(laidRatioSettings(SHIPPED, {})).options.csvFilename,
+      path.join(CHART_FOLDER, SHIPPED.csvFilename),
     );
   });
 
@@ -96,9 +138,48 @@ describe("buildRatioCommand, with the CSV file's path", () => {
   });
 });
 
-describe("buildRatioCommand, with config.json's settings", () => {
+describe("the settings files", () => {
+  it("read the committed config-example.json, which holds every setting, as the shipped defaults", () => {
+    assert.deepEqual(readShippedRatioSettings(), SHIPPED);
+  });
+
+  it("refuse shipped defaults that leave a setting out, one of a group's among them, naming each", () => {
+    const { maxCandles, ...rest } = SHIPPED;
+    assert.equal(typeof maxCandles, "number");
+    const file = writeSettings("config-example.json", {
+      ...rest,
+      dextools: { subscription: "standard", host: SHIPPED.dextools.host },
+    });
+    assert.throws(() => readShippedRatioSettings(file), {
+      message: [
+        "chart-price-ratio/config-example.json → maxCandles is missing",
+        "chart-price-ratio/config-example.json → dextools.version is missing",
+      ].join("\n"),
+    });
+  });
+
+  it("lay config.json over the shipped defaults, a group's settings one by one", () => {
+    const own = readOwnRatioSettings(
+      writeSettings("config.json", {
+        maxCandles: 500,
+        dextools: { subscription: "pro" },
+      }),
+    );
+    assert.deepEqual(laidRatioSettings(SHIPPED, own), {
+      ...SHIPPED,
+      maxCandles: 500,
+      dextools: { ...SHIPPED.dextools, subscription: "pro" },
+    });
+  });
+
+  it("read a missing config.json as no settings", () => {
+    assert.deepEqual(readOwnRatioSettings(path.join(folder, "none.json")), {});
+  });
+});
+
+describe("buildRatioCommand, with the settings", () => {
   it("takes the committed config.json, which holds to the schema, as the options' defaults", () => {
-    const { options } = parse(COMMITTED);
+    const { options } = parse(laidRatioSettings(SHIPPED, COMMITTED));
     assert.equal(options.maxCandles, COMMITTED.maxCandles);
     assert.equal(options.moralisDays, COMMITTED.moralis.days);
     assert.equal(options.host, COMMITTED.dextools.host);
@@ -106,52 +187,53 @@ describe("buildRatioCommand, with config.json's settings", () => {
   });
 
   it("refuses a maxCandles of 0 in config.json, as it refuses --max-candles 0", () => {
+    const file = writeSettings("config.json", { maxCandles: 0 });
     assert.throws(
-      () => buildRatioCommand({ maxCandles: 0 }),
-      /config\.json → maxCandles must be a whole number above 0; it is 0/,
+      () => readOwnRatioSettings(file),
+      /chart-price-ratio\/config\.json → maxCandles must be a whole number above 0; it is 0/,
     );
     assert.equal(
-      parse({}, ["--max-candles", "0"]).code,
+      parse(SHIPPED, ["--max-candles", "0"]).code,
       "commander.invalidArgument",
     );
   });
 
   it("names every problem in config.json at once, nested settings among them", () => {
-    assert.throws(
-      () =>
-        buildRatioCommand({
-          interval: "monthly",
-          dextools: { host: "public-api.dextools.io", plan: "standard" },
-          moralis: { days: "730" },
-          useDexToolsOnly: "no",
-          colour: "green",
-        }),
-      {
-        message: [
-          "config.json → colour is not a setting this tool reads",
-          "config.json → dextools.plan is not a setting this tool reads",
-          'config.json → dextools.host must be an http or https url; it is "public-api.dextools.io"',
-          'config.json → moralis.days must be a whole number above 0; it is "730"',
-          'config.json → interval must be one of hourly, daily, weekly; it is "monthly"',
-          'config.json → useDexToolsOnly must be true or false; it is "no"',
-        ].join("\n"),
-      },
-    );
+    const file = writeSettings("config.json", {
+      interval: "monthly",
+      dextools: { host: "public-api.dextools.io", plan: "standard" },
+      moralis: { days: "730" },
+      useDexToolsOnly: "no",
+      colour: "green",
+    });
+    assert.throws(() => readOwnRatioSettings(file), {
+      message: [
+        "chart-price-ratio/config.json → colour is not a setting this tool reads",
+        "chart-price-ratio/config.json → dextools.plan is not a setting this tool reads",
+        'chart-price-ratio/config.json → dextools.host must be an http or https url; it is "public-api.dextools.io"',
+        'chart-price-ratio/config.json → moralis.days must be a whole number above 0; it is "730"',
+        'chart-price-ratio/config.json → interval must be one of hourly, daily, weekly; it is "monthly"',
+        'chart-price-ratio/config.json → useDexToolsOnly must be true or false; it is "no"',
+      ].join("\n"),
+    });
   });
 
   it("refuses --source when config.json sets useDexToolsOnly, as it refuses the two typed together", () => {
-    const fromFile = parse({ useDexToolsOnly: true }, ["--source", "moralis"]);
+    const fromFile = parse({ ...SHIPPED, useDexToolsOnly: true }, [
+      "--source",
+      "moralis",
+    ]);
     assert.equal(fromFile.code, "commander.conflictingOption");
     assert.match(
       fromFile.error,
       /option '--source <source>' cannot be used with option '--useDexToolsOnly' \(set in config\.json\)/,
     );
-    const typed = parse({}, ["--source", "moralis", "--useDexToolsOnly"]);
+    const typed = parse(SHIPPED, ["--source", "moralis", "--useDexToolsOnly"]);
     assert.equal(typed.code, "commander.conflictingOption");
   });
 
   it("takes --source when config.json leaves useDexToolsOnly false", () => {
-    const { options } = parse({ useDexToolsOnly: false }, [
+    const { options } = parse({ ...SHIPPED, useDexToolsOnly: false }, [
       "--source",
       "moralis",
     ]);
@@ -169,7 +251,7 @@ describe("buildRatioCommand, with text options", () => {
     "--version",
   ]) {
     it(`refuses an empty ${option}, naming it`, () => {
-      const refused = parse({}, [option, ""]);
+      const refused = parse(SHIPPED, [option, ""]);
       assert.equal(refused.code, "commander.invalidArgument");
       assert.ok(refused.error.includes(option), refused.error);
     });
@@ -179,7 +261,7 @@ describe("buildRatioCommand, with text options", () => {
 describe("ratioCommandFrom, when config.json is refused", () => {
   /**
    * Parses an argument list with the command `ratioCommandFrom` builds from
-   * settings that cannot be read.
+   * the shipped defaults and a config.json that cannot be read.
    *
    * @param {string[]} args - The arguments
    * @returns {{code: string, error: string, out: string}} How the parse ended, and what it wrote
@@ -187,9 +269,9 @@ describe("ratioCommandFrom, when config.json is refused", () => {
   function parseRefused(args) {
     let error = "";
     let out = "";
-    const command = ratioCommandFrom(() => {
+    const command = ratioCommandFrom(SHIPPED, () => {
       throw new Error(
-        "config.json → maxCandles must be a whole number above 0; it is 0",
+        "chart-price-ratio/config.json → maxCandles must be a whole number above 0; it is 0",
       );
     })
       .exitOverride()
@@ -210,10 +292,10 @@ describe("ratioCommandFrom, when config.json is refused", () => {
     return { code: "parsed", error, out };
   }
 
-  it("answers --help with the help, its defaults those written in ratio-command.js", () => {
+  it("answers --help with the help, its defaults the shipped ones", () => {
     const run = parseRefused(["--help"]);
     assert.equal(run.code, "commander.helpDisplayed");
-    assert.match(run.out, /default: 1000/);
+    assert.ok(run.out.includes(`(default: ${SHIPPED.maxCandles})`), run.out);
   });
 
   it("stops a run before its action, on the file's problems", () => {

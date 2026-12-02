@@ -1,12 +1,14 @@
 /**
  * Tests of the ratio chart and the balance checker run whole, through
- * their start files in `bin/end-user/`, in child processes, when their `config.json`
- * is refused: `--help` still gives
- * the help, and any other run stops on the file's problems.
+ * their start files in `bin/end-user/`, in child processes, when a
+ * settings file is refused. When their `config.json` is, `--help` still
+ * gives the help, with the shipped defaults, and any other run stops on
+ * the file's problems; when their shipped defaults, `config-example.json`,
+ * are, every run stops on that file's problems, `--help` among them.
  * @module test/refused-settings.test
  *
- * Each tool reads the `config.json` beside its own files, a file git keeps,
- * so the test hands it a refused one through
+ * Each tool reads the settings files beside its own files, files git
+ * keeps, so the test hands it a refused one through
  * `helpers/stand-in-settings-preload.js`, never by writing the file. Each
  * run has a key file of its own and no `API_KEYS_PASSWORD`.
  */
@@ -28,11 +30,11 @@ const SETTINGS_PRELOAD = fileURLToPath(
 );
 
 /**
- * Runs a command line with its settings file standing in with text the
+ * Runs a command line with a settings file standing in with text the
  * test gives.
  *
  * @param {string} script - The command line, from the repo's top folder
- * @param {string} settingsFile - Its settings file, from the repo's top folder
+ * @param {string} settingsFile - The settings file, from the repo's top folder
  * @param {string} settingsText - The text that file is to give
  * @param {string[]} args - The arguments
  * @returns {import('node:child_process').SpawnSyncReturns<string>} The run
@@ -56,6 +58,16 @@ function runWithSettings(script, settingsFile, settingsText, args) {
   }
 }
 
+/**
+ * A tool's shipped defaults, as committed.
+ *
+ * @param {string} file - The file, from the repo's top folder
+ * @returns {Object} Its settings
+ */
+function shipped(file) {
+  return JSON.parse(fs.readFileSync(path.join(REPO_TOP, file), "utf8"));
+}
+
 /** Two tokens' contracts, for a ratio. */
 const TOKENS = [
   "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39",
@@ -72,10 +84,12 @@ describe("the ratio chart, with config.json refused", () => {
       args,
     );
 
-  it("answers --help with its help", () => {
+  it("answers --help with its help, its defaults the shipped ones", () => {
     const help = run(["--help"]);
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^Usage: pulse-token-ratio/);
+    const { maxCandles } = shipped("chart-price-ratio/config-example.json");
+    assert.ok(help.stdout.includes(`(default: ${maxCandles})`), help.stdout);
   });
 
   it("stops any other run, with exit code 1, on the file's problems", () => {
@@ -84,6 +98,27 @@ describe("the ratio chart, with config.json refused", () => {
     assert.match(
       stopped.stderr,
       /config\.json → maxCandles must be a whole number above 0; it is 0/,
+    );
+  });
+});
+
+describe("the ratio chart, with its shipped defaults refused", () => {
+  it("stops every run, --help among them, on the file's problems", () => {
+    const { maxCandles, ...rest } = shipped(
+      "chart-price-ratio/config-example.json",
+    );
+    assert.equal(typeof maxCandles, "number");
+    const help = runWithSettings(
+      "bin/end-user/pulse-token-ratio.js",
+      "chart-price-ratio/config-example.json",
+      JSON.stringify(rest),
+      ["--help"],
+    );
+    assert.equal(help.status, 1);
+    assert.equal(help.stdout, "");
+    assert.equal(
+      help.stderr,
+      "Error: chart-price-ratio/config-example.json → maxCandles is missing\n",
     );
   });
 });
@@ -98,10 +133,12 @@ describe("the balance checker, with config.json refused", () => {
       args,
     );
 
-  it("answers --help with its help", () => {
+  it("answers --help with its help, its default the shipped one", () => {
     const help = run(["--help"]);
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^Usage: check-token-balance/);
+    const { defaultRpc } = shipped("check-token-balance/config-example.json");
+    assert.ok(help.stdout.includes(`(default: "${defaultRpc}")`), help.stdout);
   });
 
   it("stops any other run, with exit code 1, on the file's problems", () => {

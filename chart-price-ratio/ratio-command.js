@@ -1,68 +1,83 @@
 /**
  * The ratio chart's command line, declared with commander: its arguments,
- * its options, whose defaults come from config.json, and its help.
+ * its options, whose defaults come from the chart's settings files, and
+ * its help.
  * @module chart-price-ratio/ratio-command
  *
- * `buildRatioCommand` builds the command anew for each parse, so a test
- * can parse several argument lists. It first checks config.json's settings
- * against `RATIO_SETTINGS_SCHEMA`, their JSON Schema, built from
+ * The settings are the shipped defaults, `config-example.json` in this
+ * folder, which git keeps, with `config.json`, beside it, laid over them:
+ * a setting in `config.json` takes the place of the same one, and a
+ * setting of `dextools` or `moralis` the place of the same one in its
+ * group (`laidRatioSettings`). Each file is read with
+ * crypto-price-fetchers' `readSettingsFile`
+ * (`crypto-price-fetchers/lib/settings-file`) and checked against
+ * `RATIO_SETTINGS_SCHEMA`, their JSON Schema, built from
  * crypto-price-fetchers' kinds of value
  * (`crypto-price-fetchers/lib/settings-schema`), as LP Ranger checks its
  * settings: a key the schema does not name, or a value of the wrong kind,
- * is refused, with every problem listed, before any default is taken. Each
- * typed value is checked as it is parsed, by a parser made from the kind
- * the schema gives the same setting, so a mistake names its argument or
- * option, on stderr, and stops the run, with exit code 1, before
- * GeckoTerminal, Moralis or DexTools is asked anything. Commander refuses
- * two conflicting options only when both are typed, so a hook before the
- * action refuses, with crypto-price-fetchers' `checkConflicts`
+ * is refused, with every problem listed, before any default is taken. The
+ * shipped defaults must hold every setting (`readShippedRatioSettings`),
+ * so no default is written in the code; `config.json` may be missing
+ * (`readOwnRatioSettings`).
+ *
+ * `buildRatioCommand` builds the command anew for each parse, so a test
+ * can parse several argument lists. Each typed value is checked as it is
+ * parsed, by a parser made from the kind the schema gives the same
+ * setting, so a mistake names its argument or option, on stderr, and
+ * stops the run, with exit code 1, before GeckoTerminal, Moralis or
+ * DexTools is asked anything. Commander refuses two conflicting options
+ * only when both are typed, so a hook before the action refuses, with
+ * crypto-price-fetchers' `checkConflicts`
  * (`crypto-price-fetchers/lib/option-conflicts`), `--source` beside a
  * `useDexToolsOnly` that config.json sets.
  * A run with `--csv` writes the ratios to `--csv-filename`: by default
- * config.json's `csvFilename`, a path read from this folder, so the file
+ * the settings' `csvFilename`, a path read from this folder, so the file
  * lands in the chart's own `output/csv/` wherever the chart runs, where git
  * keeps nothing but the folder; a path typed on the command line is read
  * from the folder the chart runs in, as any path a command line takes.
  * `--help` prints the help on stdout, with exit code 0. The message for an
  * option it does not know names the option alone, without what follows its
  * `=`, which may be a secret, such as an api key typed where none is taken.
- * `ratioCommandFrom` builds the command from the settings a function reads,
- * and when they are refused, builds it from the defaults written here, so
- * `--help` still answers, and stops every other run, before its action, on
- * the settings' problems. `ratioSettings` gathers what was parsed into the
- * run's settings.
+ * `ratioCommandFrom` builds the command from the shipped defaults with the
+ * settings a function reads laid over them, and when those are refused,
+ * builds it from the shipped defaults alone, so `--help` still answers,
+ * and stops every other run, before its action, on the settings'
+ * problems. `ratioSettings` gathers what was parsed into the run's
+ * settings.
  */
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Argument, Command, InvalidArgumentError, Option } from "commander";
 import { checkConflicts } from "crypto-price-fetchers/lib/option-conflicts";
+import { readSettingsFile } from "crypto-price-fetchers/lib/settings-file";
 import {
   asWholeNumber,
-  compileSettingsSchema,
   KINDS,
   kindParser,
-  settingsProblems,
 } from "crypto-price-fetchers/lib/settings-schema";
 import { SOURCES } from "./ratio-source.js";
 
-/** The chart's folder, which holds config.json and its output/csv/. */
+/**
+ * The chart's folder, which holds its settings files and its output/csv/,
+ * which git ignores but for its `.gitkeep`, the empty file that keeps the
+ * folder in the repo.
+ */
 const CHART_FOLDER = fileURLToPath(new URL(".", import.meta.url));
 
-/**
- * The CSV file a run with `--csv` writes when config.json names none, as
- * a path from the chart's folder: in its `output/csv/`, which git ignores
- * but for its `.gitkeep`, the empty file that keeps the folder in the repo.
- */
-const DEFAULT_CSV_FILENAME = "output/csv/token_ratio.csv";
+/** The shipped defaults, which git keeps: every setting, with its default. */
+const SHIPPED_FILE = path.join(CHART_FOLDER, "config-example.json");
+
+/** The settings laid over the shipped defaults. */
+const OWN_FILE = path.join(CHART_FOLDER, "config.json");
 
 /** The intervals the chart offers: weekly is built from daily candles. */
 export const INTERVALS = Object.freeze(["hourly", "daily", "weekly"]);
 
 /**
  * The JSON Schema of config.json: each setting the chart reads, of its
- * kind, every one of which may be left out for its default, and no other
- * key.
+ * kind, every one of which config.json may leave out, for the shipped
+ * default, and no other key.
  */
 export const RATIO_SETTINGS_SCHEMA = Object.freeze({
   type: "object",
@@ -97,8 +112,71 @@ export const RATIO_SETTINGS_SCHEMA = Object.freeze({
   },
 });
 
-/** `RATIO_SETTINGS_SCHEMA`, compiled. */
-const checkSettings = compileSettingsSchema(RATIO_SETTINGS_SCHEMA);
+/**
+ * The JSON Schema of the shipped defaults: `RATIO_SETTINGS_SCHEMA`, with
+ * every setting required, each of `dextools`' and `moralis`' among them.
+ */
+const SHIPPED_SETTINGS_SCHEMA = Object.freeze({
+  ...RATIO_SETTINGS_SCHEMA,
+  required: Object.keys(RATIO_SETTINGS_SCHEMA.properties),
+  properties: Object.fromEntries(
+    Object.entries(RATIO_SETTINGS_SCHEMA.properties).map(([name, kind]) => [
+      name,
+      kind.type === "object"
+        ? { ...kind, required: Object.keys(kind.properties) }
+        : kind,
+    ]),
+  ),
+});
+
+/**
+ * Reads the shipped defaults, checked against the schema, with every
+ * setting required.
+ *
+ * @param {string} [file] - The shipped defaults: config-example.json in the chart's folder, unless a test names another
+ * @returns {Object} The settings
+ * @throws {Error} When the file is missing, cannot be read, is not JSON, or has a problem the schema finds, a setting left out among them, every problem listed
+ */
+export function readShippedRatioSettings(file = SHIPPED_FILE) {
+  return readSettingsFile(file, {
+    required: true,
+    schema: SHIPPED_SETTINGS_SCHEMA,
+    name: "chart-price-ratio/config-example.json",
+  });
+}
+
+/**
+ * Reads the settings laid over the shipped defaults, checked against the
+ * schema; a missing file gives none.
+ *
+ * @param {string} [file] - config.json in the chart's folder, unless a test names another
+ * @returns {Object} The settings it sets
+ * @throws {Error} When the file cannot be read, is not JSON, or has a problem the schema finds, every problem listed
+ */
+export function readOwnRatioSettings(file = OWN_FILE) {
+  return readSettingsFile(file, {
+    schema: RATIO_SETTINGS_SCHEMA,
+    name: "chart-price-ratio/config.json",
+  });
+}
+
+/**
+ * Lays settings over the shipped defaults: each setting given takes the
+ * place of the same one, and each of `dextools`' or `moralis`' the place
+ * of the same one in its group.
+ *
+ * @param {Object} shipped - The shipped defaults (`readShippedRatioSettings`)
+ * @param {Object} own - The settings laid over them (`readOwnRatioSettings`)
+ * @returns {Object} The settings
+ */
+export function laidRatioSettings(shipped, own) {
+  return {
+    ...shipped,
+    ...own,
+    dextools: { ...shipped.dextools, ...own.dextools },
+    moralis: { ...shipped.moralis, ...own.moralis },
+  };
+}
 
 /**
  * The parsers of the options that take a number, an url or text, made from
@@ -112,10 +190,12 @@ const PARSE = Object.freeze({
 
 /** What the help says after the options. */
 const HELP_AFTER = `
-Each option's default is set in chart-price-ratio/config.json. When
-config.json is refused, the help shows the defaults written in
-ratio-command.js, and any other run stops: on a mistake in its arguments
-when it has one, else on the file's problems.
+Each option's default comes from chart-price-ratio/: the shipped defaults
+in config-example.json, with config.json laid over them. When config.json
+is refused, the help shows the shipped defaults, and any other run stops:
+on a mistake in its arguments when it has one, else on the file's
+problems. When config-example.json is refused, every run stops on its
+problems, --help among them.
 
 The candles come from GeckoTerminal, which takes no key, or from Moralis,
 which reads two years of daily candles unless --moralis-days names another
@@ -131,8 +211,8 @@ stops with exit code 1. To save a key, in the repo's top folder:
   npm run api-keys
 
 Examples:
-  The ratio of HEX's price to wrapped PLS's, day by day, with the defaults
-  of config.json, from the repo's top folder:
+  The ratio of HEX's price to wrapped PLS's, day by day, with the
+  settings' defaults, from the repo's top folder:
     $ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27
   The same ratio hour by hour, also written to
   chart-price-ratio/output/csv/token_ratio.csv, where git keeps nothing but
@@ -146,7 +226,7 @@ Examples:
 
 Exit codes:
   0  the ratios were printed
-  1  no ratios were printed: a mistake in the arguments or in config.json,
+  1  no ratios were printed: a mistake in the arguments or in a settings file,
      no source chosen, no prices to be had, or a request that failed`;
 
 /**
@@ -167,20 +247,13 @@ function contractAddress(value) {
 }
 
 /**
- * Builds the command line, once config.json's settings hold to
- * `RATIO_SETTINGS_SCHEMA`.
+ * Builds the command line.
  *
- * @param {Object} config - config.json's settings, the options' defaults
+ * @param {Object} settings - The settings, every one of them, the options' defaults (`laidRatioSettings`)
  * @returns {import('commander').Command} The command, without its action
- * @throws {Error} When the settings have a problem the schema finds, every problem listed
  */
-export function buildRatioCommand(config) {
-  const problems = settingsProblems("config.json", checkSettings, config);
-  if (problems.length > 0) {
-    throw Object.assign(new Error(problems.join("\n")), { problems });
-  }
-  const dextools = config.dextools ?? {};
-  const moralis = config.moralis ?? {};
+export function buildRatioCommand(settings) {
+  const { dextools, moralis } = settings;
   return new Command("pulse-token-ratio")
     .description(
       "Charts the ratio of two PulseChain tokens' prices over time, in the terminal: from Moralis's or GeckoTerminal's candles, or, when those cannot be had, from DexTools' current prices.",
@@ -196,7 +269,7 @@ export function buildRatioCommand(config) {
     .addOption(
       new Option("--interval <interval>", "the candles' interval")
         .choices(INTERVALS)
-        .default(config.interval ?? "daily"),
+        .default(settings.interval),
     )
     .option("--csv", "also write the ratios to a CSV file", false)
     .addOption(
@@ -206,11 +279,8 @@ export function buildRatioCommand(config) {
       )
         .argParser(PARSE.text)
         .default(
-          path.resolve(
-            CHART_FOLDER,
-            config.csvFilename ?? DEFAULT_CSV_FILENAME,
-          ),
-          `config.json's csvFilename, ${config.csvFilename ?? DEFAULT_CSV_FILENAME}, read from chart-price-ratio/`,
+          path.resolve(CHART_FOLDER, settings.csvFilename),
+          `the settings' csvFilename, ${settings.csvFilename}, read from chart-price-ratio/`,
         ),
     )
     .addOption(
@@ -224,61 +294,56 @@ export function buildRatioCommand(config) {
     .option(
       "--useDexToolsOnly",
       "ask DexTools alone, for the current prices",
-      config.useDexToolsOnly ?? false,
+      settings.useDexToolsOnly,
     )
     .option(
       "--network <network>",
       "GeckoTerminal's name for the network",
       PARSE.text,
-      config.network ?? "pulsechain",
+      settings.network,
     )
     .option(
       "--chain <chain>",
       "DexTools' name for the chain",
       PARSE.text,
-      config.chain ?? "pulse",
+      settings.chain,
     )
     .option(
       "--moralis-chain <chain>",
       "Moralis's id for the chain",
       PARSE.text,
-      moralis.chain ?? "0x171",
+      moralis.chain,
     )
     .option(
       "--moralis-days <number>",
       "the days of daily candles a run reads from Moralis",
       PARSE.wholeAbove0,
-      moralis.days ?? 730,
+      moralis.days,
     )
     .option(
       "--subscription <plan>",
       "the DexTools plan",
       PARSE.text,
-      dextools.subscription ?? "standard",
+      dextools.subscription,
     )
-    .option(
-      "--host <url>",
-      "DexTools' api address",
-      PARSE.url,
-      dextools.host ?? "https://public-api.dextools.io",
-    )
+    .option("--host <url>", "DexTools' api address", PARSE.url, dextools.host)
     .option(
       "--version <version>",
       "DexTools' api version",
       PARSE.text,
-      dextools.version ?? "v2",
+      dextools.version,
     )
     .option(
       "--max-candles <number>",
       "the most candles to fetch from each pool at GeckoTerminal, and the hours an hourly run reads from Moralis",
       PARSE.wholeAbove0,
-      config.maxCandles ?? 1000,
+      settings.maxCandles,
     )
     .option(
       "--weekly-days <number>",
       "the days in each point of the weekly chart",
       PARSE.wholeAbove0,
-      config.weeklyResampleDays ?? 7,
+      settings.weeklyResampleDays,
     )
     .hook("preAction", (command) => checkConflicts(command, "config.json"))
     .addHelpText("after", HELP_AFTER)
@@ -289,23 +354,27 @@ export function buildRatioCommand(config) {
 }
 
 /**
- * Builds the command line from the settings `readConfig` gives. When
- * reading them fails, or the schema refuses them, it builds the command
- * from the defaults written here, with a hook before the action that stops
- * the run, with exit code 1 and every problem listed: `--help` still
- * prints the help, and a mistake in the arguments is still named first.
+ * Builds the command line from the shipped defaults, with the settings
+ * `readOwn` gives laid over them. When reading those fails, or the schema
+ * refuses them, it builds the command from the shipped defaults alone,
+ * with a hook before the action that stops the run, with exit code 1 and
+ * every problem listed: `--help` still prints the help, and a mistake in
+ * the arguments is still named first.
  *
- * @param {function(): Object} readConfig - Reads config.json's settings
+ * @param {Object} shipped - The shipped defaults (`readShippedRatioSettings`)
+ * @param {function(): Object} readOwn - Reads the settings laid over them (`readOwnRatioSettings`)
  * @returns {import('commander').Command} The command, without its action
  */
-export function ratioCommandFrom(readConfig) {
+export function ratioCommandFrom(shipped, readOwn) {
+  let own;
   try {
-    return buildRatioCommand(readConfig());
+    own = readOwn();
   } catch (err) {
-    return buildRatioCommand({}).hook("preAction", (command) =>
+    return buildRatioCommand(shipped).hook("preAction", (command) =>
       command.error(`Error: ${err.message}`),
     );
   }
+  return buildRatioCommand(laidRatioSettings(shipped, own));
 }
 
 /**

@@ -163,7 +163,7 @@ tool runs through its start file in `bin/end-user/`.
 
 | Folder | Command | Description | Example |
 | ------ | ------- | ----------- | ------- |
-| `chart-price-ratio/` | `start`, `ratio` | Run the ratio chart, through `bin/end-user/pulse-token-ratio.js`. With a Moralis key saved, a run asks which source to read, Moralis or GeckoTerminal, unless `--source` names one. `npm start -- --help` lists its options, each with its default from `config.json`, examples of its common uses, and its exit codes. `--csv` writes the ratios to `output/csv/token_ratio.csv` in `chart-price-ratio/`, where git keeps nothing but the folder, unless `--csv-filename` names another file. | `npm start -- <tokenA> <tokenB> daily` · `npm start -- <tokenA> <tokenB> --source moralis` |
+| `chart-price-ratio/` | `start`, `ratio` | Run the ratio chart, through `bin/end-user/pulse-token-ratio.js`. With a Moralis key saved, a run asks which source to read, Moralis or GeckoTerminal, unless `--source` names one. `npm start -- --help` lists its options, each with its default from the shipped defaults in `config-example.json`, with `config.json` laid over them, examples of its common uses, and its exit codes. `--csv` writes the ratios to `output/csv/token_ratio.csv` in `chart-price-ratio/`, where git keeps nothing but the folder, unless `--csv-filename` names another file. | `npm start -- <tokenA> <tokenB> daily` · `npm start -- <tokenA> <tokenB> --source moralis` |
 
 The balance checker has no npm command: it runs with `node`
 ([Commands Run Without npm](#commands-run-without-npm)).
