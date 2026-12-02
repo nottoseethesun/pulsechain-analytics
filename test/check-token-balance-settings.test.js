@@ -28,11 +28,10 @@ import {
   readShippedSettings,
 } from "../check-token-balance/settings.js";
 
-/** The balance checker's folder, its committed config.json, and its shipped defaults. */
+/** The balance checker's folder, and its shipped defaults. */
 const CHECKER_FOLDER = fileURLToPath(
   new URL("../check-token-balance/", import.meta.url),
 );
-const COMMITTED = path.join(CHECKER_FOLDER, "config.json");
 const SHIPPED = path.join(CHECKER_FOLDER, "config-example.json");
 
 /** Shipped defaults of the test's own, whose endpoint no code holds. */
@@ -144,10 +143,13 @@ describe("readShippedSettings", () => {
 });
 
 describe("defaultRpcFrom", () => {
-  it("takes the committed config.json's endpoint, which holds to the schema", () => {
+  it("takes config.json's endpoint, in place of the shipped one", () => {
     assert.equal(
-      defaultRpcFrom(TEST_SHIPPED, COMMITTED),
-      JSON.parse(fs.readFileSync(COMMITTED, "utf8")).defaultRpc,
+      defaultRpcFrom(
+        TEST_SHIPPED,
+        writeConfig(JSON.stringify({ defaultRpc: "https://rpc.example.com" })),
+      ),
+      "https://rpc.example.com",
     );
   });
 

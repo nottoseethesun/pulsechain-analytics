@@ -357,12 +357,10 @@ npm ci --prefix check-token-balance
 ```
 
 The api keys, in `api-keys.json`, and your settings in the files git
-ignores stay as they are. Three settings files are files git keeps: the
-top `config.json`, `chart-price-ratio/config.json` and
-`check-token-balance/config.json`. When you changed one and a newer
-commit changes it too, `git pull` stops rather than write over your
-change, and `git stash`, then `git pull`, then `git stash pop` carries
-your change across. A sheet that added the library runs the version it
+ignores stay as they are. One settings file is a file git keeps: the top
+`config.json`. When you changed it and a newer commit changes it too,
+`git pull` stops rather than write over your change, and `git stash`,
+then `git pull`, then `git stash pop` carries your change across. A sheet that added the library runs the version it
 chose: to take a newer one, choose it under **Libraries** in the
 sheet's Apps Script project. A pasted copy changes only when it is pasted
 again.
@@ -694,8 +692,8 @@ stops the run, with every problem listed, one line each.
 | File | Read by | Holds |
 | ---- | ------- | ----- |
 | `config.json`, at the repo's top | the key store and the Summ sweep | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts the sweep reads: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests and the most asked in one batch |
-| `chart-price-ratio/config.json` | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
-| `check-token-balance/config.json` | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
+| `chart-price-ratio/config.json`, optional, which git ignores | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
+| `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, in place of PulseChain's own, which the script is written with; `config-example.json` beside it shows the shape |
 | `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the path of an LP Ranger checkout, whose bookkeeping tool reads each withdrawal from a position, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
 

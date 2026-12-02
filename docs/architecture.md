@@ -704,10 +704,10 @@ every setting, and lay their `config.json` over it, so that file needs
 only the settings that differ (`readShippedRatioSettings` and
 `laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
 `dextools` and `moralis` settings are laid one by one;
-`readShippedSettings` in `check-token-balance/settings.js`). A
-`config.json` git keeps, the top one, the ratio chart's and the balance
-checker's, holds the repo's defaults, so its example holds the same
-settings. The Summ sweep's file holds the owner's own settings, which
+`readShippedSettings` in `check-token-balance/settings.js`). Their
+`config.json` files are the owner's, which git ignores. The top
+`config.json`, which git keeps, holds the repo's defaults, so its example
+holds the same settings. The Summ sweep's file holds the owner's own settings, which
 git ignores, and its example shows the shape with made-up values. The
 Sheets script's Node version's file, which git ignores too, may name
 another endpoint; its example holds the endpoint written in the `.gs`.

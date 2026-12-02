@@ -216,9 +216,9 @@ with the owner's go-ahead.
 
 Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores, and which holds the file's settings
-with their default values. A `config.json` git keeps holds the repo's
-defaults, so its example holds the same settings: the top one's, the
-ratio chart's and the balance checker's. The Summ sweep's example shows
+with their default values. The owner's rule is that no `config.json` is
+committed: the tools' are the owner's, which git ignores, and the top
+one, which git still keeps, holds the same settings as its example. The Summ sweep's example shows
 the shape of the owner's own settings with made-up values. The Sheets
 script's Node version's example holds the endpoint written in the `.gs`.
 The repo checks (crypto-price-fetchers, above) find a `config.json` with

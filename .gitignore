@@ -3,8 +3,11 @@
 api-keys.json
 api-keys.json.tmp
 
-# The config file of the Node version of the Sheets script, beside the
-# script and its committed config-example.json
+# The owner's settings, which no commit holds: the ratio chart's, the
+# balance checker's and the Sheets script's Node version's, each laid
+# over its shipped defaults, the config-example.json beside it
+/chart-price-ratio/config.json
+/check-token-balance/config.json
 /src/for-google-apps/check-token-balance/config.json
 
 # The owner's settings of the sweep against Summ (his paths and token

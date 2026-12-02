@@ -47,8 +47,7 @@ function chartFile(name) {
   );
 }
 
-/** The chart's committed config.json, and its shipped defaults. */
-const COMMITTED = chartFile("config.json");
+/** The chart's shipped defaults. */
 const SHIPPED = chartFile("config-example.json");
 
 let folder;
@@ -109,8 +108,8 @@ const CHART_FOLDER = fileURLToPath(
 );
 
 describe("buildRatioCommand, with the CSV file's path", () => {
-  it("writes --csv's file at config.json's csvFilename, read from the chart's folder, in its output/csv/, which git ignores", () => {
-    const { options } = parse(COMMITTED);
+  it("writes --csv's file at the shipped csvFilename, read from the chart's folder, in its output/csv/, which git ignores", () => {
+    const { options } = parse(SHIPPED);
     assert.equal(
       options.csvFilename,
       path.join(CHART_FOLDER, "output", "csv", "token_ratio.csv"),
@@ -123,16 +122,17 @@ describe("buildRatioCommand, with the CSV file's path", () => {
     );
   });
 
-  it("writes it at the shipped csvFilename when config.json names no file", () => {
+  it("writes it at config.json's csvFilename, read from the chart's folder, when config.json names one", () => {
     assert.equal(
-      parse(laidRatioSettings(SHIPPED, {})).options.csvFilename,
-      path.join(CHART_FOLDER, SHIPPED.csvFilename),
+      parse(laidRatioSettings(SHIPPED, { csvFilename: "output/csv/my.csv" }))
+        .options.csvFilename,
+      path.join(CHART_FOLDER, "output", "csv", "my.csv"),
     );
   });
 
   it("takes a typed --csv-filename as it is typed, a path from the folder the chart runs in", () => {
     assert.equal(
-      parse(COMMITTED, ["--csv-filename", "ratios.csv"]).options.csvFilename,
+      parse(SHIPPED, ["--csv-filename", "ratios.csv"]).options.csvFilename,
       "ratios.csv",
     );
   });
@@ -178,12 +178,16 @@ describe("the settings files", () => {
 });
 
 describe("buildRatioCommand, with the settings", () => {
-  it("takes the committed config.json, which holds to the schema, as the options' defaults", () => {
-    const { options } = parse(laidRatioSettings(SHIPPED, COMMITTED));
-    assert.equal(options.maxCandles, COMMITTED.maxCandles);
-    assert.equal(options.moralisDays, COMMITTED.moralis.days);
-    assert.equal(options.host, COMMITTED.dextools.host);
-    assert.equal(options.useDexToolsOnly, COMMITTED.useDexToolsOnly);
+  it("takes the settings, the shipped defaults with config.json laid over them, as the options' defaults", () => {
+    const own = readOwnRatioSettings(
+      writeSettings("config.json", { maxCandles: 500, moralis: { days: 30 } }),
+    );
+    const { options } = parse(laidRatioSettings(SHIPPED, own));
+    assert.equal(options.maxCandles, 500);
+    assert.equal(options.moralisDays, 30);
+    assert.equal(options.moralisChain, SHIPPED.moralis.chain);
+    assert.equal(options.host, SHIPPED.dextools.host);
+    assert.equal(options.useDexToolsOnly, SHIPPED.useDexToolsOnly);
   });
 
   it("refuses a maxCandles of 0 in config.json, as it refuses --max-candles 0", () => {
