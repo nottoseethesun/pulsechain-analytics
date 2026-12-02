@@ -23,9 +23,9 @@
  *
  * Fit: every function of `wallet-history/` takes the paced provider this
  * returns, which a program's entry point builds once, from an ethers
- * provider of an endpoint that keeps past state and offers the debug
- * methods, such as g4mm4's, and the spacing LP Ranger uses, 222
- * milliseconds.
+ * provider of an endpoint that keeps past state and offers the trace
+ * methods, such as rpc.pulsechain.com, and the spacing LP Ranger uses,
+ * 222 milliseconds.
  */
 
 /**

@@ -187,7 +187,7 @@ function receivedIn(history, chain) {
  * Sweeps a wallet's range of blocks against Summ's rows.
  *
  * @param {object} paced - The paced provider of an endpoint that keeps
- *   past state and offers the debug methods
+ *   past state and offers the trace methods
  * @param {object} sweep - What to sweep
  * @param {string} sweep.wallet - The wallet
  * @param {number} sweep.fromBlock - The range's first block

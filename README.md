@@ -194,10 +194,11 @@ name the pools it picked.
   such as the default, g4mm4's, a PulseChain node operator's public
   endpoint.
 - For the Summ sweep: an rpc endpoint that keeps past state and offers
-  the debug methods `debug_traceTransaction` and `debug_traceBlockByNumber`,
-  as g4mm4's does; a checkout of LP Ranger, the owner's bot that manages
-  his 9mm V3 liquidity positions, whose bookkeeping tool the sweep runs;
-  and a copy of Summ's csv template.
+  the trace methods `trace_transaction` and `trace_block`, as
+  rpc.pulsechain.com, PulseChain's own public endpoint, does; a checkout
+  of LP Ranger, the owner's bot that manages his 9mm V3 liquidity
+  positions, whose bookkeeping tool the sweep runs; and a copy of Summ's
+  csv template.
 - Optional: the api keys of the ratio chart ([Api Keys](#api-keys)).
 
 ---

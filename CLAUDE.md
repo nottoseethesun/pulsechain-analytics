@@ -407,8 +407,9 @@ indexer makes, which nothing holds to the chain. Its nonce search and request
 pacing are second copies of LP Ranger's wallet report's, since those files
 load LP Ranger's settings as they load and LP Ranger is never changed.
 Counts and balances at past blocks need an endpoint that keeps past state,
-and traces one that offers the debug methods, as that of g4mm4, a
-PulseChain node operator that serves public endpoints, does.
+and traces one that offers the trace methods, `trace_transaction` and
+`trace_block`, as rpc.pulsechain.com, PulseChain's own public endpoint,
+does.
 
 ## The Summ sweep
 

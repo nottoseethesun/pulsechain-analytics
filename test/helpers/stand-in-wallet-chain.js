@@ -7,8 +7,9 @@
  * block's withdrawals and fee recipient. The stand-in answers the requests
  * a wallet's history makes from that description, as an ethers provider
  * would: block numbers and blocks, log searches, counts of transactions
- * and balances at past blocks, receipts, traces from the call tracer,
- * blocks and their receipts as json-rpc gives them, and contract calls:
+ * and balances at past blocks, receipts, traces as the `trace_` methods
+ * give them, blocks and their receipts as json-rpc gives them, and
+ * contract calls:
  * a token's `symbol()` and `decimals()`, and the position manager's
  * `positions(tokenId)`, whose coins owed a test gives.
  *
@@ -50,9 +51,6 @@ const POSITION_TYPES = Object.freeze([
 /** The time of block 0 in the stand-in, in seconds since 1970. */
 export const FIRST_BLOCK_TIME = 1_700_000_000;
 
-/** The kinds of call that move PLS to their recipient. */
-const PAYING = ["CALL", "CREATE", "CREATE2", "SELFDESTRUCT"];
-
 /**
  * A number as json-rpc writes it, in hex.
  *
@@ -77,29 +75,32 @@ function isSame(a, b) {
 }
 
 /**
- * The trace of a transaction, as the call tracer gives it: the
- * transaction's own call, with a call under it for each of its `pays`.
+ * The trace of a transaction, as `trace_transaction` gives it: an entry
+ * for the transaction's own call, then one under it for each of its
+ * `pays`.
  *
  * @param {object} transaction - The transaction, as the test describes it
- * @returns {object} The trace
+ * @returns {object[]} The trace
  */
 function traceOf(transaction) {
-  const failed =
-    transaction.status === 0 ? { error: "execution reverted" } : {};
-  return {
-    type: transaction.to === null ? "CREATE" : "CALL",
-    from: transaction.from,
-    to: transaction.to,
-    value: hex(transaction.value),
-    ...failed,
-    calls: transaction.pays.map((pay) => ({
-      type: pay.type ?? "CALL",
-      from: pay.from,
-      to: pay.to,
-      value: hex(pay.amount),
-      ...(pay.failed === true ? { error: "execution reverted" } : {}),
+  const call = (from, to, value) => ({
+    action: { callType: "call", from, to, value: hex(value) },
+    transactionHash: transaction.hash,
+    type: "call",
+  });
+  return [
+    {
+      ...call(transaction.from, transaction.to, transaction.value),
+      ...(transaction.status === 0 ? { error: "Reverted" } : {}),
+      subtraces: transaction.pays.length,
+      traceAddress: [],
+    },
+    ...transaction.pays.map((pay, at) => ({
+      ...call(pay.from, pay.to, pay.amount),
+      subtraces: 0,
+      traceAddress: [at],
     })),
-  };
+  ];
 }
 
 /**
@@ -190,10 +191,8 @@ export function standInWalletChain(description) {
       if (succeeded && isSame(transaction.to, address))
         change += transaction.value;
       for (const pay of succeeded ? transaction.pays : []) {
-        const moves =
-          PAYING.includes(pay.type ?? "CALL") && pay.failed !== true;
-        if (moves && isSame(pay.to, address)) change += pay.amount;
-        if (moves && isSame(pay.from, address)) change -= pay.amount;
+        if (isSame(pay.to, address)) change += pay.amount;
+        if (isSame(pay.from, address)) change -= pay.amount;
       }
       if (isSame(block.miner, address))
         change += transaction.gasUsed * (transaction.gasPrice - block.baseFee);
@@ -205,13 +204,12 @@ export function standInWalletChain(description) {
   }
 
   const answers = {
-    debug_traceTransaction: ([hash]) =>
+    trace_transaction: ([hash]) =>
       traceOf(transactions().find((one) => isSame(one.hash, hash))),
-    debug_traceBlockByNumber: ([number]) =>
-      blockAt(Number(number)).transactions.map((transaction) => ({
-        txHash: transaction.hash,
-        result: traceOf(transaction),
-      })),
+    trace_block: ([number]) =>
+      blockAt(Number(number)).transactions.flatMap((transaction) =>
+        traceOf(transaction),
+      ),
     eth_getBlockByNumber: ([number]) => {
       const block = blockAt(Number(number));
       return {

@@ -279,9 +279,8 @@ keeps:
    transactions do not explain, and reads each block left for those
    payments: its trace, its withdrawals, and its tips. A block whose
    payments still do not explain its change is reported, never guessed
-   at. A transaction in the block that the endpoint could not trace, such
-   as one whose tracer ran out of time, stops the sweep, with an error
-   that names it, since the PLS it paid cannot be read.
+   at. A block the endpoint could not trace stops the sweep, with the
+   endpoint's error, since the PLS paid in it cannot be read.
 
 `readReceipts` reads each receipt once, and `tokenFacts` asks each token's
 contract once for its symbol and decimals. A contract refuses a call with
@@ -303,10 +302,9 @@ LP Ranger, the owner's bot that manages his 9mm V3 liquidity positions and
 whose coding standards this repo follows, paces its own; requests made
 together in one turn go as one
 json-rpc batch. The counts and balances at past blocks need an endpoint
-that keeps past state, and the traces one that offers the debug methods:
-the endpoint of g4mm4, a PulseChain node operator that serves public
-endpoints, does both; rpc.pulsechain.com, PulseChain's own public endpoint,
-keeps past state but does not trace.
+that keeps past state, and the traces one that offers the trace methods,
+`trace_transaction` and `trace_block`: rpc.pulsechain.com, PulseChain's
+own public endpoint, does both.
 LP Ranger's wallet report has its own nonce search and pacing, but its
 files load LP Ranger's settings as they load, and LP Ranger cannot change,
 so `wallet-history/` holds a second copy of each rather than importing
@@ -388,7 +386,7 @@ and in a csv, where they differ from its contract's own
 (`owner-lists.js`). `summ-sweep/config-example.json` shows the shape.
 `summ-sweep/settings.js` checks both files against their JSON Schemas
 before the sweep takes a setting (see [Settings Files](#settings-files)).
-The endpoint must keep past state and offer the debug methods, as for the
+The endpoint must keep past state and offer the trace methods, as for the
 history.
 
 ### Legs and the Match
