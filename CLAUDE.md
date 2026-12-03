@@ -26,6 +26,23 @@ into Apps Script and deploys them as a library. The deployed library has
 a function this repo's copy lacks, `getTokenTransferredUseCache`, which
 `wrapper.gs` calls.
 
+## Dependencies
+
+A program here runs only code this repo installs, the owner's rule for
+all his projects: every package it imports and every program it runs is
+this repo's own or a dependency one of its `package.json` files lists,
+which `npm ci` installs. No setting, path or environment variable names
+another project's checkout, or any folder outside the repo, for its code
+to be run or imported. Code needed from a project that is not a
+dependency is copied here, though LP Ranger's rules otherwise forbid a
+second copy: the copy's JSDoc names the file and the release it copies,
+and a nice-to-have is filed, a page in `docs/roadmap/nice-to-haves/` and
+a row in the README's Nice to Have's table, to break the code out into a
+project both install. LP Ranger is not a dependency, by the owner's
+decision of 2026-12-03, as an app too complex to install as a package;
+its second copies here, and why, are in
+[Share LP Ranger's Code Through a Project of Its Own](docs/roadmap/nice-to-haves/project_share_lp_ranger_code.md).
+
 ## Where things are
 
 The programs a reader runs from a terminal are in `bin/`. Those only an
@@ -398,14 +415,15 @@ holds the stand-ins:
 - `summ-pages.js` writes pages of Summ's results as Summ's connector
   returns them.
 - `summ-sweep-case.js` is the made-up wallet history the Summ sweep's tests
-  sweep: its chain, LP Ranger's records, Summ's rows, the header of Summ's
-  csv template, and temp folders. The tests hold no amount, id, name or
+  sweep: its chain, whose receipts hold the position manager's events of
+  its withdrawals, the records of those events, Summ's rows, the header
+  of Summ's csv template, and temp folders. The tests hold no amount, id, name or
   address from the owner's own books, since the repo is public.
 - `summ-gaps.js` builds the legs and transactions the tests of the gap
   rules book, and runs `rowsForGaps` on them.
 - `summ-sweep-command-run.js` runs the Summ sweep's command line on a repo
-  top in a temp folder, with the stand-in chain, a saved page of Summ's
-  results and LP Ranger's records.
+  top in a temp folder, with the stand-in chain and a saved page of Summ's
+  results.
 
 ## A wallet's history
 
@@ -415,7 +433,8 @@ and its balance. The explorer, the website that shows PulseChain's blocks
 and transactions, is never asked: its lists are a copy its own
 indexer makes, which nothing holds to the chain. Its nonce search and request
 pacing are second copies of LP Ranger's wallet report's, since those files
-load LP Ranger's settings as they load and LP Ranger is never changed.
+load LP Ranger's settings as they load, LP Ranger is never changed, and it
+is not a dependency ([Dependencies](#dependencies)).
 Counts and balances at past blocks need an endpoint that keeps past state,
 and traces one that offers the trace methods, `trace_transaction` and
 `trace_block`, as rpc.pulsechain.com, PulseChain's own public endpoint,
@@ -443,10 +462,11 @@ them in lower case.
 utility** (`crypto-price-fetchers/summ-csv`), as the sweep writes its csv:
 never by a script written for the occasion. The owner's rule.
 
-The sweep reads each withdrawal through LP Ranger's
-`util/bookkeeping/coins-in-transaction.js`, which prints what one
-transaction moved for a wallet, run as a program of its own in the
-owner's LP Ranger checkout, since LP Ranger is never changed. A position
+The sweep reads each withdrawal's liquidity events from the receipts it
+read for the history, with `summ-sweep/liquidity-events.js`, a second
+copy of the reading in LP Ranger's
+`util/bookkeeping/coins-in-transaction.js`
+([Dependencies](#dependencies)). A position
 owed coins when the range began, as the position manager's `positions`
 shows at the block before it (`summ-sweep/owed.js`), may pay principal
 from before the range in its first collect within it: that collect is
@@ -455,7 +475,7 @@ is each later collect until the range's Collect events have paid out all
 it was owed then. The
 chain's facts are in the top `config-example.json`, under `pulsechain`,
 with the owner's top `config.json` laid over them; the owner's
-settings (his template's path, his LP Ranger checkout, his own wallets,
+settings (his template's path, his own wallets,
 his spam and income tokens, each token's symbols in Summ and in a csv) are
 in `summ-sweep/config.json`, which git ignores; `config-example.json`
 beside it shows the shape.

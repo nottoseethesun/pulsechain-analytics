@@ -1,13 +1,14 @@
 /**
  * Tests for the whole sweep of `summ-sweep/` (`sweep.js`).
  * `summ-sweep.test.js` tests the reading and the match,
- * `summ-sweep-splits.test.js` the withdrawals and LP Ranger's tool, and
- * `summ-sweep-command.test.js` the command line.
+ * `summ-sweep-splits.test.js` the reading of the withdrawals and what is
+ * done with their splits, and `summ-sweep-command.test.js` the command
+ * line.
  * @module test/summ-sweep-run.test
  *
  * The history swept is that of `helpers/summ-sweep-case.js`, on its
- * stand-in chain, with LP Ranger's records given as the case writes
- * them.
+ * stand-in chain, whose receipts hold the position manager's events of
+ * its withdrawals.
  */
 
 import { describe, it } from "node:test";
@@ -28,6 +29,7 @@ import {
   WALLET,
   event,
   hashOf,
+  liquidityLog,
   paid,
   summRows,
   sweepChain,
@@ -50,8 +52,6 @@ describe("sweepWallet", () => {
         timestamp: Date.parse(row.date) / 1000,
       })),
       syncedTo: SYNCED_TO,
-      readRecords: async (hashes) =>
-        new Map(hashes.map((hash) => [hash, RECORDS.get(hash)])),
     });
 
     assert.deepEqual(result.problems, []);
@@ -134,25 +134,17 @@ describe("sweepWallet", () => {
         10: {
           transactions: [
             transaction(0, {
-              logs: [paid(HEX, POOL, 2n * ONE)],
+              logs: [
+                paid(HEX, POOL, 2n * ONE),
+                liquidityLog(event("DecreaseLiquidity", 11, ONE, 2n * plsWei)),
+                liquidityLog(event("Collect", 11, 2n * ONE, 3n * plsWei)),
+              ],
               pays: [{ from: PM, to: WALLET, amount: 3n * plsWei }],
             }),
           ],
         },
       },
     });
-    const records = new Map([
-      [
-        hashOf(0),
-        {
-          kind: "drain",
-          liquidity: [
-            event("DecreaseLiquidity", 11, ONE, 2n * plsWei),
-            event("Collect", 11, 2n * ONE, 3n * plsWei),
-          ],
-        },
-      ],
-    ]);
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
       wallet: WALLET,
@@ -162,7 +154,6 @@ describe("sweepWallet", () => {
       owner: { summSymbols: {}, csvSymbols: {} },
       summRows: [],
       syncedTo: SYNCED_TO,
-      readRecords: async () => records,
     });
 
     assert.deepEqual(
@@ -193,8 +184,8 @@ describe("sweepWallet", () => {
      * collect at hashOf(2) then pays principal from before the range,
      * which the position manager shows as coins owed when it began. */
     const records = new Map(RECORDS);
-    records.set(hashOf(1), { kind: "other", liquidity: [] });
-    const chain = sweepChain({ 9: [ONE, 0n] });
+    records.set(hashOf(1), { liquidity: [] });
+    const chain = sweepChain({ 9: [ONE, 0n] }, records);
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
       wallet: WALLET,
@@ -207,8 +198,6 @@ describe("sweepWallet", () => {
         timestamp: Date.parse(row.date) / 1000,
       })),
       syncedTo: SYNCED_TO,
-      readRecords: async (hashes) =>
-        new Map(hashes.map((hash) => [hash, records.get(hash)])),
     });
 
     assert.deepEqual(result.problems, [
@@ -252,7 +241,6 @@ describe("sweepWallet", () => {
       owner: { summSymbols: {}, csvSymbols: {} },
       summRows: [],
       syncedTo: SYNCED_TO,
-      readRecords: async () => new Map(),
     });
 
     assert.deepEqual(result.problems, [
@@ -281,7 +269,6 @@ describe("sweepWallet", () => {
         owner: { summSymbols: {}, csvSymbols: {} },
         summRows: [],
         syncedTo: SYNCED_TO,
-        readRecords: async () => new Map(),
       }),
       /changed in a way no payment explains, in blocks 50/,
     );

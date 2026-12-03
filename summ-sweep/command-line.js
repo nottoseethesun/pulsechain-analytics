@@ -24,7 +24,7 @@
  * log search, spacing and size of requests) are in the top
  * `config-example.json`, which git keeps, with the owner's top
  * `config.json`, which git ignores, laid over them; the owner's own settings (the path of his Summ
- * template and of his LP Ranger checkout, his own wallets, his spam and
+ * template, his own wallets, his spam and
  * income tokens, and each token's symbols in Summ and in a csv) are in
  * `summ-sweep/config.json`, which git ignores, since this repo is public;
  * `summ-sweep/config-example.json` shows its shape. Both files are
@@ -45,7 +45,7 @@
  * as decimal text, json having no BigInt.
  *
  * Fit: `bin/end-user/summ-sweep.js` runs `runSummSweep`. The tests
- * give it a stand-in chain and a stand-in LP Ranger.
+ * give it a stand-in chain.
  */
 
 import fs from "node:fs";
@@ -63,7 +63,6 @@ import { fileToWriteArgument } from "crypto-price-fetchers/lib/file-to-write";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
 import { blockAtOrAfter } from "../wallet-history/blocks.js";
 import { parseSummResults } from "./summ-results.js";
-import { readThroughLpRanger } from "./lp-ranger.js";
 import { sweepWallet } from "./sweep.js";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { readSweepSettings } from "./settings.js";
@@ -291,11 +290,12 @@ async function madeAt(paced, number) {
  * Runs the sweep the options describe.
  *
  * @param {object} options - The parsed options
- * @param {object} context - The settings, the output and the stand-ins
+ * @param {object} context - The settings, the output, and what makes the
+ *   chain's provider
  * @returns {Promise<void>} Settles once both files are written
  */
 async function sweepWith(options, context) {
-  const { chain, owner, say, makeProvider, run } = context;
+  const { chain, owner, say, makeProvider } = context;
   const summRows = checkBeforeReading(options, owner);
   const paced = pacedProvider(makeProvider(chain), {
     spacingMs: chain.requestSpacingMs,
@@ -320,14 +320,6 @@ async function sweepWith(options, context) {
     owner,
     summRows,
     syncedTo: options.summSyncedTo,
-    readRecords: (hashes) =>
-      readThroughLpRanger(hashes, {
-        lpRangerDir: owner.lpRangerDir,
-        wallet: options.wallet,
-        rpcEndpoint: chain.rpcEndpoint,
-        positionManager: chain.positionManager,
-        run,
-      }),
   });
   checkBeforeWriting(result, options, owner);
   const replace = options.replace === true;
@@ -448,8 +440,7 @@ function sweepCommand(stdout, stderr) {
  * @param {string[]} argv - The arguments, as `process.argv` holds them
  * @param {object} [deps] - Stand-ins for the tests: `stdout`, `stderr`,
  *   `repoTop`, the folder whose `config.json` and `summ-sweep/config.json`
- *   are read, `makeProvider`, which makes the chain's provider, and `run`,
- *   which runs LP Ranger's tool
+ *   are read, and `makeProvider`, which makes the chain's provider
  * @returns {Promise<number>} The exit code: 0 when the report was written,
  *   and the csv with it when there were rows; 1 when they were not
  */
@@ -475,7 +466,6 @@ export async function runSummSweep(argv, deps = {}) {
       owner,
       say: (line) => stdout.write(`${line}\n`),
       makeProvider: deps.makeProvider ?? chainProvider,
-      run: deps.run,
     });
   } catch (thrown) {
     if (thrown instanceof CommanderError) return thrown.exitCode;

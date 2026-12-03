@@ -142,6 +142,7 @@ with your password, and asks for that order while none is saved.
   - [Architecture and Engineering References](#architecture-and-engineering-references)
 - [License](#license)
 - [Road Map](#road-map)
+  - [Nice to Have's](#nice-to-haves)
 - [Donations](#donations)
 - [Contributing](#contributing)
 
@@ -195,9 +196,7 @@ name the pools it picked.
   endpoint.
 - For the Summ sweep: an rpc endpoint that keeps past state and offers
   the trace methods `trace_transaction` and `trace_block`, as the default
-  does; a checkout of LP Ranger, the owner's bot that manages his 9mm V3
-  liquidity positions, whose bookkeeping tool the sweep runs; and a copy
-  of Summ's csv template.
+  does, and a copy of Summ's csv template.
 - Optional: the api keys of the ratio chart ([Api Keys](#api-keys)).
 
 ---
@@ -682,8 +681,8 @@ npm run api-keys -- check-password
 ## Configure
 
 The tools run as they come, but for the Summ sweep, which needs the
-owner's settings in `summ-sweep/config.json`, with the paths of his Summ
-csv template and his LP Ranger checkout set. A settings file changes how
+owner's settings in `summ-sweep/config.json`, with the path of his Summ
+csv template set. A settings file changes how
 a tool runs. Each file is JSON, checked against its JSON Schema, a description of the keys
 the file may hold and the kind of value each takes, before the tool takes
 any setting: a key the tool does not read, or a value of the wrong kind,
@@ -695,7 +694,7 @@ stops the run, with every problem listed, one line each.
 | `chart-price-ratio/config.json`, optional, which git ignores | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
 | `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
-| `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the path of an LP Ranger checkout, whose bookkeeping tool reads each withdrawal from a position, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
+| `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
 
 Beside each `config.json` is a `config-example.json`, which git keeps,
 holding its settings with their default values, or, for the Summ
@@ -801,6 +800,9 @@ The `docs/` folder holds four references:
 - [`docs/project-commands.md`](docs/project-commands.md): every command,
   with its flags and an example.
 
+`docs/roadmap/nice-to-haves/` holds a page for each nice-to-have of the
+[Road Map](#road-map).
+
 ---
 
 ## License
@@ -811,7 +813,17 @@ Licensed under the MIT License. See [LICENSE](LICENSE) for the full text.
 
 ## Road Map
 
-The repo lists no planned work yet, and no bug is known.
+Have no expectation that these items will be done. They are presented
+for the purpose of future focus. No bug is known.
+
+### Nice to Have's
+
+These are refinements, not bugs: the tools work correctly today, and
+each item below is a change considered and deliberately deferred.
+
+| Item | Description |
+| ---- | ----------- |
+| [Share LP Ranger's Code Through a Project of Its Own](docs/roadmap/nice-to-haves/project_share_lp_ranger_code.md) | LP Ranger, the owner's bot that manages his 9mm V3 liquidity positions, is not a dependency of this repo, so the Summ sweep reads the position manager's liquidity events with a second copy of LP Ranger's reading, and `wallet-history/` holds second copies of LP Ranger's nonce search and request pacing. A project of its own, which both install, would hold one copy. |
 
 ---
 

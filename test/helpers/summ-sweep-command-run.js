@@ -1,9 +1,8 @@
 /**
  * Runs the Summ sweep's command line (`summ-sweep/command-line.js`) as
  * its tests do: on a repo top in a temp folder of its own, with the
- * stand-in chain of `summ-sweep-case.js`, Summ's page written by
- * `summ-pages.js`, and LP Ranger's tool a stand-in that answers with the
- * case's records.
+ * stand-in chain of `summ-sweep-case.js` and Summ's page written by
+ * `summ-pages.js`.
  * @module test/helpers/summ-sweep-command-run
  */
 
@@ -13,7 +12,6 @@ import { runSummSweep } from "../../summ-sweep/command-line.js";
 import { summPage } from "./summ-pages.js";
 import {
   CHAIN,
-  RECORDS,
   TEMPLATE_HEADER,
   WALLET,
   summRows,
@@ -51,7 +49,6 @@ export function repo(owner = true) {
       path.join(top, "summ-sweep", "config.json"),
       JSON.stringify({
         templatePath: path.join(top, "template.csv"),
-        lpRangerDir: "/lp",
         summSymbols: {},
         csvSymbols: {},
       }),
@@ -85,7 +82,6 @@ export async function runOn(top, args, { makeChain = sweepChain } = {}) {
         output.chainMade = true;
         return makeChain();
       },
-      run: async (_file, args) => JSON.stringify(RECORDS.get(args[1])),
     },
   );
   return { code, ...output };

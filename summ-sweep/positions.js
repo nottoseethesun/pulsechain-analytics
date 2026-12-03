@@ -24,11 +24,10 @@
  * later collect of the position while its events have not paid out, past
  * the range's own principal, all it was owed when the range began.
  *
- * How: the transactions the wallet sent to the position manager are read
- * in the order sent, through LP Ranger's tool (`summ-sweep/lp-ranger.js`),
- * whose record gives each liquidity event's NFT id and amounts as strings
- * of digits; a record of another shape stops the sweep, naming the
- * transaction. Each NFT's DecreaseLiquidity amounts are added to the
+ * How: the records of the transactions the wallet sent to the position
+ * manager (`summ-sweep/liquidity-events.js`) are taken in the order sent,
+ * each event with its NFT id and amounts as strings of digits. Each NFT's
+ * DecreaseLiquidity amounts are added to the
  * principal it is owed; its next Collect takes all of that as its
  * principal, and what the Collect event's amounts leave of it stays owed
  * for the collect after. A transaction with more than one Collect event,
@@ -47,9 +46,6 @@
  * Fit: `summ-sweep/splits.js` uses each split to fix Summ's legs that hold
  * principal and fees together, and to write the fees as income rows.
  */
-
-/** Text of digits only: how LP Ranger's record writes an NFT id or amount. */
-const DIGITS = /^\d+$/;
 
 /**
  * The contracts of a collect's two coins, lowest first, from the coins the
@@ -73,22 +69,6 @@ function sidesOf(coins, collected) {
 }
 
 /**
- * A value of LP Ranger's record that must be a string of digits.
- *
- * @param {*} value - The value
- * @param {string} name - What it is, for the error
- * @param {string} hash - The transaction the record is of
- * @returns {string} The value
- * @throws {Error} When it is not a string of digits
- */
-function digitsOf(value, name, hash) {
-  if (typeof value === "string" && DIGITS.test(value)) return value;
-  throw new Error(
-    `LP Ranger's record of ${hash} gives an event's ${name} as ${JSON.stringify(value)}, not a string of digits`,
-  );
-}
-
-/**
  * What is left of an amount once another is taken off it, never below 0.
  *
  * @param {bigint} amount - The amount
@@ -106,26 +86,17 @@ function leftOf(amount, taken) {
  * takes off what the position is owed, whoever receives the coins, so
  * the rest waits for the next collect.
  *
- * @param {string} hash - The transaction
- * @param {object|undefined} record - LP Ranger's record of it
+ * @param {{liquidity: object[]}} record - The transaction's record
  * @param {Map<string, bigint[]>} waiting - Each NFT's principal waiting
  *   for its next collect, which this updates
  * @returns {Array<{nftId: string, principal: bigint[],
  *   collected: bigint[]}>} The transaction's collects
- * @throws {Error} When the record is missing, or of another shape
  */
-function collectsOf(hash, record, waiting) {
-  if (record === undefined || !Array.isArray(record.liquidity))
-    throw new Error(
-      `LP Ranger's record of ${hash} holds no list of liquidity events`,
-    );
+function collectsOf(record, waiting) {
   const collects = [];
   for (const event of record.liquidity) {
-    const nftId = digitsOf(event.nftId, "nftId", hash);
-    const amounts = [
-      BigInt(digitsOf(event.amount0, "amount0", hash)),
-      BigInt(digitsOf(event.amount1, "amount1", hash)),
-    ];
+    const nftId = event.nftId;
+    const amounts = [BigInt(event.amount0), BigInt(event.amount1)];
     const before = waiting.get(nftId) ?? [0n, 0n];
     if (event.event === "DecreaseLiquidity")
       waiting.set(nftId, [before[0] + amounts[0], before[1] + amounts[1]]);
@@ -167,15 +138,14 @@ function payOwed(owedLeft, collect) {
  *
  * @param {string[]} order - The transactions the wallet sent to the
  *   position manager, by hash, in the order sent
- * @param {Map<string, object>} records - LP Ranger's record of each, by
- *   hash in lower case
+ * @param {Map<string, object>} records - The record of each
+ *   (`summ-sweep/liquidity-events.js`), by hash in lower case
  * @returns {string[]} The NFT ids, as digits
- * @throws {Error} When a record is missing, or of another shape
  */
 export function collectedNftIds(order, records) {
   const ids = new Set();
   for (const hash of order)
-    for (const collect of collectsOf(hash, records.get(hash), new Map()))
+    for (const collect of collectsOf(records.get(hash), new Map()))
       ids.add(collect.nftId);
   return [...ids];
 }
@@ -187,8 +157,8 @@ export function collectedNftIds(order, records) {
  * @param {object} reading - What was read
  * @param {string[]} reading.order - The transactions the wallet sent to
  *   the position manager, by hash, in the order sent
- * @param {Map<string, object>} reading.records - LP Ranger's record of
- *   each, by hash in lower case
+ * @param {Map<string, object>} reading.records - The record of each
+ *   (`summ-sweep/liquidity-events.js`), by hash in lower case
  * @param {function(string): Map<string, bigint>} reading.receivedIn - The
  *   coins the wallet received in a transaction, by contract
  * @param {Map<string, bigint[]>} [reading.owedAtStart] - The coins each
@@ -210,7 +180,7 @@ export function splitCollects({
   const splits = [];
   const problems = [];
   for (const hash of order) {
-    const collects = collectsOf(hash, records.get(hash), waiting);
+    const collects = collectsOf(records.get(hash), waiting);
     if (collects.length === 0) continue;
     const firsts = [];
     const owed = collects.map((one) => {

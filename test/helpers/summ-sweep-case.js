@@ -1,6 +1,6 @@
 /**
  * The made-up wallet history the tests of `summ-sweep/` sweep: its chain,
- * LP Ranger's records of its withdrawals, and Summ's rows of it.
+ * the records of its withdrawals, and Summ's rows of it.
  * @module test/helpers/summ-sweep-case
  *
  * What: in block 10 the wallet drains 9mm V3 position #7, which pays out
@@ -13,9 +13,13 @@
  *
  * How: the chain is the stand-in of `stand-in-wallet-chain.js`; the
  * wallets, the pool, TKN and the hashes are made up, and HEX, WPLS and
- * the position manager are PulseChain's public contracts. The temp
- * folders the tests make are listed here, so a test file removes them
- * once its tests end.
+ * the position manager are PulseChain's public contracts. The records of
+ * the withdrawals list each one's liquidity events, as
+ * `summ-sweep/liquidity-events.js` reads them, and the chain's receipts
+ * hold those events as the position manager's logs, which `liquidityLog`
+ * writes with each event's topic as its own constant, so a test of the
+ * reading holds it to the events' signatures. The temp folders the tests
+ * make are listed here, so a test file removes them once its tests end.
  *
  * Fit: `test/summ-sweep.test.js`, `test/summ-sweep-splits.test.js`,
  * `test/summ-sweep-positions.test.js`, `test/summ-sweep-run.test.js` and
@@ -129,7 +133,8 @@ export function paid(token, from, amount) {
 }
 
 /**
- * An event of LP Ranger's record.
+ * A liquidity event of a withdrawal's record, as
+ * `summ-sweep/liquidity-events.js` reads it from a receipt.
  *
  * @param {string} event - Its name
  * @param {number} nftId - The position
@@ -145,6 +150,67 @@ export function event(event, nftId, amount0, amount1) {
     amount1: String(amount1),
   };
 }
+
+/*-
+ * The first topic of each of the position manager's liquidity events: the
+ * keccak256 of its signature, `IncreaseLiquidity(uint256,uint128,uint256,uint256)`,
+ * `DecreaseLiquidity(uint256,uint128,uint256,uint256)` and
+ * `Collect(uint256,address,uint256,uint256)`.
+ */
+const LIQUIDITY_TOPICS = Object.freeze({
+  IncreaseLiquidity:
+    "0x3067048beee31b25b2f1681f88dac838c8bba36af25bfb2b7cf7473a5847e35f",
+  DecreaseLiquidity:
+    "0x26f6a048ee9138f2c0ce266f322cb99228e8d619ae2bff30c67f8dcf9d2377b4",
+  Collect: "0x40d0efd1a53d60ecbf40971b9daf7dc90178c3aadc7aab1765632738fa8b8f01",
+});
+
+/** The liquidity an IncreaseLiquidity or a DecreaseLiquidity log states. */
+const LIQUIDITY = 1000n;
+
+/**
+ * The position manager's log of a liquidity event: its topics, the event's
+ * and the NFT id, and its data, the event's other values, ABI-encoded: the
+ * liquidity and two amounts, or, for a Collect, the recipient, which is
+ * the wallet, and two amounts.
+ *
+ * @param {object} one - The event, as `event` makes it
+ * @returns {object} The log
+ */
+export function liquidityLog(one) {
+  const coder = ethers.AbiCoder.defaultAbiCoder();
+  const amounts = [BigInt(one.amount0), BigInt(one.amount1)];
+  const data =
+    one.event === "Collect"
+      ? coder.encode(["address", "uint256", "uint256"], [WALLET, ...amounts])
+      : coder.encode(
+          ["uint128", "uint256", "uint256"],
+          [LIQUIDITY, ...amounts],
+        );
+  return {
+    address: PM,
+    topics: [
+      LIQUIDITY_TOPICS[one.event],
+      ethers.toBeHex(BigInt(one.nftId), 32),
+    ],
+    data,
+  };
+}
+
+/** The records of the history's transactions to the position manager. */
+export const RECORDS = new Map([
+  [
+    hashOf(0),
+    {
+      liquidity: [
+        event("DecreaseLiquidity", 7, 2n * ONE, 4n * ONE),
+        event("Collect", 7, 3n * ONE, 5n * ONE),
+      ],
+    },
+  ],
+  [hashOf(1), { liquidity: [event("DecreaseLiquidity", 9, ONE, 0n)] }],
+  [hashOf(2), { liquidity: [event("Collect", 9, (3n * ONE) / 2n, 0n)] }],
+]);
 
 /**
  * A token's answers to `symbol()` and `decimals()`.
@@ -166,9 +232,13 @@ export function tokenAnswers(symbol) {
  * @param {Object<string, bigint[]>} [positions] - The coins each position
  *   was owed before the history, by NFT id, which the position manager's
  *   `positions` gives; without them, the position manager answers no call
+ * @param {Map<string, object>} [records] - The records of the
+ *   transactions to the position manager, whose events their receipts
+ *   hold, after their payments' logs
  * @returns {object} A stand-in chain
  */
-export function sweepChain(positions) {
+export function sweepChain(positions, records = RECORDS) {
+  const events = (n) => records.get(hashOf(n)).liquidity.map(liquidityLog);
   return standInWalletChain({
     latest: 1000,
     contracts: {
@@ -180,14 +250,20 @@ export function sweepChain(positions) {
       10: {
         transactions: [
           transaction(0, {
-            logs: [paid(HEX, POOL, 3n * ONE), paid(TKN, POOL, 5n * ONE)],
+            logs: [
+              paid(HEX, POOL, 3n * ONE),
+              paid(TKN, POOL, 5n * ONE),
+              ...events(0),
+            ],
           }),
         ],
       },
-      20: { transactions: [transaction(1)] },
+      20: { transactions: [transaction(1, { logs: events(1) })] },
       30: {
         transactions: [
-          transaction(2, { logs: [paid(HEX, POOL, (3n * ONE) / 2n)] }),
+          transaction(2, {
+            logs: [paid(HEX, POOL, (3n * ONE) / 2n), ...events(2)],
+          }),
         ],
       },
       40: {
@@ -202,28 +278,6 @@ export function sweepChain(positions) {
     },
   });
 }
-
-/** LP Ranger's records of the history's transactions to the position manager. */
-export const RECORDS = new Map([
-  [
-    hashOf(0),
-    {
-      kind: "drain",
-      liquidity: [
-        event("DecreaseLiquidity", 7, 2n * ONE, 4n * ONE),
-        event("Collect", 7, 3n * ONE, 5n * ONE),
-      ],
-    },
-  ],
-  [
-    hashOf(1),
-    { kind: "decrease", liquidity: [event("DecreaseLiquidity", 9, ONE, 0n)] },
-  ],
-  [
-    hashOf(2),
-    { kind: "collect", liquidity: [event("Collect", 9, (3n * ONE) / 2n, 0n)] },
-  ],
-]);
 
 /**
  * Summ's rows of the history, as `helpers/summ-pages.js` takes them.
