@@ -108,17 +108,15 @@ export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
 });
 
 /**
- * The JSON Schema of `summ-sweep/config.json`: the paths of the owner's
- * Summ template and LP Ranger checkout, each required, and his lists, each
- * of which may be left out.
+ * The JSON Schema of `summ-sweep/config.json`: the path of the owner's
+ * Summ template, required, and his lists, each of which may be left out.
  */
 export const OWNER_SETTINGS_SCHEMA = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["templatePath", "lpRangerDir"],
+  required: ["templatePath"],
   properties: {
     templatePath: KINDS.text,
-    lpRangerDir: KINDS.text,
     ownWallets: {
       type: "object",
       propertyNames: OWNER_ADDRESS,

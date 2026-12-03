@@ -75,8 +75,9 @@ function amountOf(amount, leg, symbol) {
 
 /**
  * The number of the position a deposit went into: the NFT its
- * IncreaseLiquidity event names, in LP Ranger's record, or else the NFT
- * the position manager minted to the wallet in the transaction.
+ * IncreaseLiquidity event names, in the transaction's record
+ * (`summ-sweep/liquidity-events.js`), or else the NFT the position
+ * manager minted to the wallet in the transaction.
  *
  * @param {object} transaction - The transaction
  * @returns {string} Such as ` #12345`, or the empty text when neither
@@ -624,8 +625,8 @@ function bookGroup(group, transaction, env) {
  *
  * @param {object} transaction - The transaction: `hash`; `legs`, every
  *   leg the wallet has in it; `gaps`, those Summ lacks; `flow`, its PLS,
- *   when the wallet sent it; `toPositionManager`; `record`, LP Ranger's
- *   record of it; `splits`, its coins of collects; and `problem`, why its
+ *   when the wallet sent it; `toPositionManager`; `record`, its liquidity
+ *   events; `splits`, its coins of collects; and `problem`, why its
  *   collect could not be split, when it could not
  * @param {object} env - `wallet`; `lists`, the owner's lists; `chain`,
  *   the chain's facts, `positionManager` among them; every address in

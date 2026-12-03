@@ -7,9 +7,10 @@
  * from the chain alone (`wallet-history/`), turns it into legs, one per
  * token in or out of each transaction (`summ-sweep/legs.js`), and matches
  * them with Summ's legs (`summ-sweep/match.js`). Each withdrawal from a
- * 9mm V3 position is read through LP Ranger's own tool and split into
- * principal and fees (`summ-sweep/positions.js`), and reconciled with
- * Summ (`summ-sweep/splits.js`). The legs and parts Summ lacks become
+ * 9mm V3 position is read from the position manager's events in its
+ * receipt (`summ-sweep/liquidity-events.js`), split into principal and
+ * fees (`summ-sweep/positions.js`), and reconciled with Summ
+ * (`summ-sweep/splits.js`). The legs and parts Summ lacks become
  * rows or questions (`summ-sweep/gaps.js`). What it gives back is what a
  * sweep acts on: the splits to fix in Summ, the rows for the csv (the
  * fixes' income rows and the gaps' rows), the questions for the owner,
@@ -48,6 +49,7 @@ import { walletCoinInflows } from "../wallet-history/coin-inflows.js";
 import { decimalText } from "./amounts.js";
 import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
+import { liquidityRecords } from "./liquidity-events.js";
 import { attachManualRows, matchLegs, summLegsOf } from "./match.js";
 import { csvSymbolOf, ownerLists } from "./owner-lists.js";
 import { owedWhenRangeBegan } from "./owed.js";
@@ -89,8 +91,11 @@ function paidAsCoinProblem(split) {
  *
  * @param {object} paced - The paced provider
  * @param {object} range - The wallet, the range and the chain's facts
- * @returns {Promise<object>} The logs, the wallet's transactions, their
- *   flows of PLS, the PLS from elsewhere, and the token legs
+ * @returns {Promise<object>} `sent`, the wallet's transactions;
+ *   `receipts`, the receipt of each transaction the history names, by
+ *   hash in lower case; `own`, the PLS each transaction the wallet sent
+ *   moved; `payments`, the PLS from elsewhere; `legs`, the token legs; and
+ *   `oddLogs`, the Transfer logs from which no leg is read
  */
 async function readHistory(paced, range) {
   const { wallet, fromBlock, toBlock, chain } = range;
@@ -201,11 +206,11 @@ function receivedIn(history, chain) {
  *   `parseSummResults`
  * @param {number} sweep.syncedTo - The time Summ's sync of the wallet has
  *   read its transactions to, in seconds since 1970
- * @param {function(string[]): Promise<Map<string, object>>}
- *   sweep.readRecords - Reads transactions through LP Ranger's tool
- * @returns {Promise<object>} `history`; `records`; `unmatched`, the legs
- *   and parts Summ lacks; `summUnmatched`; `fixes`, the splits to fix in
- *   Summ; `rows`, for the csv; `questions`, for the owner; and `problems`
+ * @returns {Promise<object>} `history`; `records`, the liquidity events
+ *   of each transaction the wallet sent to the position manager, by hash;
+ *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`; `fixes`,
+ *   the splits to fix in Summ; `rows`, for the csv; `questions`, for the
+ *   owner; and `problems`
  */
 export async function sweepWallet(paced, sweep) {
   const wallet = getAddress(sweep.wallet);
@@ -222,7 +227,11 @@ export async function sweepWallet(paced, sweep) {
   const order = history.sent
     .filter((one) => sameAddress(one.to, chain.positionManager))
     .map((one) => one.hash.toLowerCase());
-  const records = await sweep.readRecords(order);
+  const records = liquidityRecords(
+    order,
+    history.receipts,
+    chain.positionManager,
+  );
   const minted = new Set(
     history.legs
       .filter(

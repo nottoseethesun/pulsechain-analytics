@@ -5,8 +5,8 @@
  *
  * What: `rowsForGaps` takes what the sweep has read by the time the match
  * is done: the wallet's legs, the transactions it sent and their PLS, the
- * legs and parts Summ lacks, the coins of collects, LP Ranger's records
- * and Summ's rows. These builders make each from the values a test sets,
+ * legs and parts Summ lacks, the coins of collects, the records of the
+ * transactions to the position manager, and Summ's rows. These builders make each from the values a test sets,
  * with made-up wallets, tokens and hashes, every address in EIP-55's
  * mixed case, and `runGaps` fills in what a test leaves out: no Summ
  * rows, no collects, empty owner's lists, and a time reached by Summ's

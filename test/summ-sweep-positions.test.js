@@ -8,7 +8,8 @@
  * @module test/summ-sweep-positions.test
  *
  * The withdrawals are those of `helpers/summ-sweep-case.js`, or made up
- * in a test, as LP Ranger's record gives them.
+ * in a test, as records of their liquidity events
+ * (`summ-sweep/liquidity-events.js`).
  */
 
 import { describe, it } from "node:test";
@@ -396,37 +397,6 @@ describe("splitCollects", () => {
         [OTHER, 1n, 1n],
         [POOL, 3n, 1n],
       ],
-    );
-  });
-
-  it("stops on a record that is missing, or of another shape, naming the transaction", () => {
-    const run = (records) =>
-      splitCollects({
-        order: [hashOf(8)],
-        records,
-        receivedIn: received([]),
-      });
-
-    assert.throws(() => run(new Map()), {
-      message: `LP Ranger's record of ${hashOf(8)} holds no list of liquidity events`,
-    });
-    assert.throws(
-      () =>
-        run(
-          new Map([
-            [
-              hashOf(8),
-              {
-                liquidity: [
-                  { event: "Collect", nftId: 7, amount0: "1", amount1: "1" },
-                ],
-              },
-            ],
-          ]),
-        ),
-      {
-        message: `LP Ranger's record of ${hashOf(8)} gives an event's nftId as 7, not a string of digits`,
-      },
     );
   });
 

@@ -306,9 +306,11 @@ that keeps past state, and the traces one that offers the trace methods,
 `trace_transaction` and `trace_block`: rpc.pulsechain.com, PulseChain's
 own public endpoint, does both.
 LP Ranger's wallet report has its own nonce search and pacing, but its
-files load LP Ranger's settings as they load, and LP Ranger cannot change,
-so `wallet-history/` holds a second copy of each rather than importing
-them.
+files load LP Ranger's settings as they load, LP Ranger cannot change,
+and it is not a dependency of this repo, so `wallet-history/` holds a
+second copy of each rather than importing them;
+[Share LP Ranger's Code Through a Project of Its Own](roadmap/nice-to-haves/project_share_lp_ranger_code.md)
+would leave one copy.
 
 ---
 
@@ -381,8 +383,8 @@ manager, WPLS, the widest span of a log search, and the spacing and size
 of requests. The owner's own
 settings are in `summ-sweep/config.json`, which git, the version-control
 program that keeps the repo's history, ignores, since the
-repo is public: the path of his Summ template and of his LP Ranger
-checkout; his own wallets, each with its name; the tokens he counts as
+repo is public: the path of his Summ template; his own wallets, each
+with its name; the tokens he counts as
 spam, and those he receives as income; and each token's symbols in Summ
 and in a csv, where they differ from its contract's own
 (`owner-lists.js`). `summ-sweep/config-example.json` shows the shape.
@@ -464,15 +466,19 @@ DecreaseLiquidity amounts since its last collect, and what earlier Collect
 events left owed (item 2 below); its fees are the rest of what the wallet
 received.
 
-1. Each transaction the wallet sent to the position manager is read by
-   LP Ranger's own tool, `util/bookkeeping/coins-in-transaction.js`, which
-   prints, as json, what one transaction moved for a wallet: its kind, the
-   position manager's liquidity events, the wallet's coin transfers and
-   approvals, and its gas. The sweep runs it as a program of its own in
-   the owner's LP Ranger checkout (`lp-ranger.js`). Its files load LP
-   Ranger's settings as they load, and LP Ranger is never changed, so the
-   sweep runs the tool rather than importing it, and reads the json it
-   prints.
+1. `liquidity-events.js` reads the position manager's liquidity events
+   from the receipt of each transaction the wallet sent to the position
+   manager, a receipt the history read already, so no endpoint is asked
+   again: IncreaseLiquidity, DecreaseLiquidity and Collect, each with the
+   position's NFT id and its two amounts, in the order of the receipt's
+   logs. A liquidity event is a log of the position manager's with two
+   topics, the event's and the NFT id; its NFT's Transfer and Approval
+   carry four, and are passed over. The reading is a second copy of LP
+   Ranger's, in its bookkeeping tool,
+   `util/bookkeeping/coins-in-transaction.js`, since LP Ranger is not a
+   dependency of this repo;
+   [Share LP Ranger's Code Through a Project of Its Own](roadmap/nice-to-haves/project_share_lp_ranger_code.md)
+   would leave one copy.
 2. `positions.js` works out each coin's principal and fees. A pool holds
    two coins, ordered by their contract addresses read as numbers, lowest
    first, so each coin the wallet received is placed on its side by its
@@ -480,9 +486,7 @@ received.
    other way. The fee comes from what the wallet received, its legs,
    rather than from the Collect event: that event states the amounts the
    position manager asked the pool for, and the pool sends what it owes
-   the position, which can be less. LP Ranger's record gives each event's
-   NFT id and amounts as strings of digits, and a record of another shape
-   stops the sweep, naming the transaction. A collect it cannot split is
+   the position, which can be less. A collect it cannot split is
    reported, never guessed at: one of a transaction with more than one
    Collect event, of two positions or of one, one whose coins cannot be
    placed on the two sides, and one whose coins the
@@ -681,7 +685,7 @@ config.json → colour is not a setting this tool reads
 | `chart-price-ratio/config.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional | `buildRatioCommand`, before it takes a default |
 | `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives PulseChain's own endpoint, with a notice |
 | The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, its two contracts in EIP-55's form, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
-| `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's and LP Ranger's paths, required, and the owner's lists, whose addresses may be in lower case | The Summ sweep |
+| `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists, whose addresses may be in lower case | The Summ sweep |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
 A command line whose options take their defaults from a settings file

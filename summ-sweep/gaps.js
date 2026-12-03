@@ -201,8 +201,9 @@ function byHash(items, hashOf) {
  *   `splitCollects`
  * @param {object[]} gaps.problems - The collects `splitCollects` could not
  *   split
- * @param {Map<string, object>} gaps.records - LP Ranger's records, by
- *   hash
+ * @param {Map<string, object>} gaps.records - The liquidity events of
+ *   each transaction the wallet sent to the position manager
+ *   (`summ-sweep/liquidity-events.js`), by hash
  * @param {object[]} gaps.summRows - Summ's rows of the wallet
  * @param {number} gaps.syncedTo - The time Summ's sync of the wallet has
  *   read its transactions to, in seconds since 1970

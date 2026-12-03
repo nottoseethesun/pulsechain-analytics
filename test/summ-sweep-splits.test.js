@@ -1,115 +1,122 @@
 /**
- * Tests for how `summ-sweep/` runs LP Ranger's tool (`lp-ranger.js`),
- * sorts the splits of withdrawals from 9mm V3 positions into Summ's cases
- * (`splits.js`), and reads what each position was owed when the range
- * began (`owed.js`). `summ-sweep-positions.test.js` tests the split
- * itself, `summ-sweep.test.js` the reading and the match,
+ * Tests for how `summ-sweep/` reads the liquidity events of the
+ * transactions the wallet sent to the position manager
+ * (`liquidity-events.js`), sorts the splits of withdrawals from 9mm V3
+ * positions into Summ's cases (`splits.js`), and reads what each position
+ * was owed when the range began (`owed.js`).
+ * `summ-sweep-positions.test.js` tests the split itself,
+ * `summ-sweep.test.js` the reading and the match,
  * `summ-sweep-run.test.js` the whole sweep, and
  * `summ-sweep-command.test.js` its command line.
  * @module test/summ-sweep-splits.test
  *
- * The withdrawals are those of `helpers/summ-sweep-case.js`, and LP
- * Ranger's tool is a stand-in that answers with records the test writes,
- * or a program the test writes in a temp folder of its own.
+ * The withdrawals are those of `helpers/summ-sweep-case.js`, whose
+ * chain's receipts hold the position manager's events, or receipts a test
+ * writes.
  */
 
-import { after, describe, it } from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { readThroughLpRanger } from "../summ-sweep/lp-ranger.js";
+import { ZeroAddress, ethers } from "ethers";
+import { liquidityRecords } from "../summ-sweep/liquidity-events.js";
 import { sortSplits } from "../summ-sweep/splits.js";
 import { csvSymbolOf, ownerLists } from "../summ-sweep/owner-lists.js";
 import { owedWhenRangeBegan } from "../summ-sweep/owed.js";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
+import { readReceipts } from "../wallet-history/receipts.js";
+import { TRANSFER_TOPIC, addressTopic } from "../wallet-history/transfers.js";
 import {
   HEX,
   ONE,
+  OTHER,
   PM,
+  POOL,
+  RECORDS,
   WALLET,
   WPLS,
+  event,
   hashOf,
-  removeTempFolders,
+  liquidityLog,
+  paid,
   sweepChain,
-  tempFolder,
 } from "./helpers/summ-sweep-case.js";
 
-after(removeTempFolders);
+// keccak256 of "Approval(address,address,uint256)": the Approval event's first topic.
+const APPROVAL_TOPIC =
+  "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";
 
-describe("readThroughLpRanger", () => {
-  it("runs LP Ranger's tool once a transaction, from its checkout, with the sweep's endpoint and manager", async () => {
-    const runs = [];
-    const records = await readThroughLpRanger([hashOf(0)], {
-      lpRangerDir: "/lp-ranger",
-      wallet: WALLET,
-      rpcEndpoint: "https://rpc.example",
-      positionManager: PM,
-      run: async (file, args, cwd) => {
-        runs.push({ file, args, cwd });
-        return JSON.stringify({ kind: "collect", liquidity: [] });
-      },
-    });
+describe("liquidityRecords", () => {
+  it("reads the case's records from its chain's receipts, as the sweep read them", async () => {
+    const order = [hashOf(0), hashOf(1), hashOf(2)];
+    const receipts = await readReceipts(
+      pacedProvider(sweepChain(), { spacingMs: 0 }),
+      order,
+      { batchSize: 50 },
+    );
 
-    assert.deepEqual(runs, [
-      {
-        file: process.execPath,
-        args: [
-          path.join("util", "bookkeeping", "coins-in-transaction.js"),
-          hashOf(0),
-          "--wallet",
-          WALLET,
-          "--rpc-endpoint",
-          "https://rpc.example",
-          "--position-manager",
-          PM,
-        ],
-        cwd: "/lp-ranger",
-      },
-    ]);
-    assert.deepEqual(records.get(hashOf(0)), {
-      kind: "collect",
-      liquidity: [],
-    });
+    assert.deepEqual(liquidityRecords(order, receipts, PM), RECORDS);
   });
 
-  it("names the transaction a run could not read", async () => {
-    await assert.rejects(
-      readThroughLpRanger([hashOf(1)], {
-        lpRangerDir: "/lp-ranger",
-        wallet: WALLET,
-        rpcEndpoint: "https://rpc.example",
-        positionManager: PM,
-        run: async () => {
-          throw new Error("endpoint failed");
+  it("reads the position manager's liquidity events alone, in the order of the logs, its address in any case", () => {
+    const nft = ethers.toBeHex(12n, 32);
+    const receipt = {
+      logs: [
+        // The position's NFT minted to the wallet: a Transfer of the
+        // position manager's, with four topics
+        {
+          address: PM,
+          topics: [
+            TRANSFER_TOPIC,
+            addressTopic(ZeroAddress),
+            addressTopic(WALLET),
+            nft,
+          ],
+          data: "0x",
         },
-      }),
-      {
-        message: `LP Ranger's coins-in-transaction.js could not read ${hashOf(1)}: endpoint failed`,
-      },
-    );
-  });
-
-  it("runs a real program, and passes on what it says when it fails", async () => {
-    const folder = tempFolder("summ-sweep-lp-");
-    const tool = path.join(folder, "util", "bookkeeping");
-    fs.mkdirSync(tool, { recursive: true });
-    fs.writeFileSync(
-      path.join(tool, "coins-in-transaction.js"),
-      "if (process.argv[2].endsWith('1')) { console.error('no such receipt'); process.exit(1); }\nconsole.log(JSON.stringify({ hash: process.argv[2] }));\n",
-    );
-    const reading = {
-      lpRangerDir: folder,
-      wallet: WALLET,
-      rpcEndpoint: "x",
-      positionManager: PM,
+        liquidityLog(event("IncreaseLiquidity", 12, 5n, 6n)),
+        // A log of another contract's, of a Collect's shape
+        { ...liquidityLog(event("Collect", 12, 1n, 1n)), address: POOL },
+        paid(HEX, POOL, ONE),
+        // The NFT's Approval, with four topics
+        {
+          address: PM,
+          topics: [
+            APPROVAL_TOPIC,
+            addressTopic(WALLET),
+            addressTopic(OTHER),
+            nft,
+          ],
+          data: "0x",
+        },
+        // A log of the position manager's with two topics, of no
+        // liquidity event
+        {
+          address: PM,
+          topics: [ethers.id("Refunded(uint256)"), nft],
+          data: "0x",
+        },
+        liquidityLog(event("Collect", 12, 2n, 3n)),
+      ],
     };
+    const receipts = new Map([
+      [hashOf(5), receipt],
+      [hashOf(6), { logs: [] }],
+    ]);
 
-    const records = await readThroughLpRanger([hashOf(2)], reading);
-
-    assert.deepEqual(records.get(hashOf(2)), { hash: hashOf(2) });
-    await assert.rejects(
-      readThroughLpRanger([hashOf(1)], reading),
-      /no such receipt/,
+    assert.deepEqual(
+      liquidityRecords([hashOf(5), hashOf(6)], receipts, PM.toLowerCase()),
+      new Map([
+        [
+          hashOf(5),
+          {
+            liquidity: [
+              event("IncreaseLiquidity", 12, 5n, 6n),
+              event("Collect", 12, 2n, 3n),
+            ],
+          },
+        ],
+        [hashOf(6), { liquidity: [] }],
+      ]),
     );
   });
 });

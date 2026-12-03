@@ -5,9 +5,8 @@
  * @module test/summ-sweep-command.test
  *
  * The command line runs on a repo top in a temp folder of its own, with
- * the stand-in chain of `helpers/summ-sweep-case.js`, Summ's page written
- * by `helpers/summ-pages.js`, and LP Ranger's tool a stand-in that answers
- * with the case's records (`helpers/summ-sweep-command-run.js`).
+ * the stand-in chain of `helpers/summ-sweep-case.js` and Summ's page
+ * written by `helpers/summ-pages.js` (`helpers/summ-sweep-command-run.js`).
  */
 
 import { after, describe, it } from "node:test";
