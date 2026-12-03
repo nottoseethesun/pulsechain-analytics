@@ -1,14 +1,18 @@
 /**
  * Tests of the ratio chart and the balance checker run whole, through
- * their start files in `bin/end-user/`, in child processes, when their `config.json`
- * is refused: `--help` still gives
- * the help, and any other run stops on the file's problems.
+ * their start files in `bin/end-user/`, in child processes, when a
+ * settings file is refused. When their `config.json` is, `--help` still
+ * gives the help, with the shipped defaults, and any other run stops on
+ * the file's problems; when their shipped defaults, `config-example.json`,
+ * are, every run stops on that file's problems, `--help` among them.
  * @module test/refused-settings.test
  *
- * Each tool reads the `config.json` beside its own files, a file git keeps,
- * so the test hands it a refused one through
- * `helpers/stand-in-settings-preload.js`, never by writing the file. Each
- * run has a key file of its own and no `API_KEYS_PASSWORD`.
+ * Each tool reads the settings files beside its own files, so the test
+ * hands it a refused one through crypto-price-fetchers' preload of
+ * stand-in settings (`crypto-price-fetchers/lib/stand-in-settings`), never
+ * by writing the file, and hands it the top `config.json`, whose `apiKeys`
+ * the key store reads, empty, in place of the owner's. Each run has a key
+ * file of its own and no `API_KEYS_PASSWORD`.
  */
 
 import { describe, it } from "node:test";
@@ -18,42 +22,63 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  STAND_IN_SETTINGS_PRELOAD,
+  standInSettings,
+} from "crypto-price-fetchers/lib/stand-in-settings";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
-/** The preload that hands a tool a settings file of the test's own. */
-const SETTINGS_PRELOAD = fileURLToPath(
-  new URL("./helpers/stand-in-settings-preload.js", import.meta.url),
-);
-
 /**
- * Runs a command line with its settings file standing in with text the
- * test gives.
+ * Runs a command line with settings files standing in with text the test
+ * gives, and the top `config.json` empty.
  *
  * @param {string} script - The command line, from the repo's top folder
- * @param {string} settingsFile - Its settings file, from the repo's top folder
- * @param {string} settingsText - The text that file is to give
+ * @param {Object<string, string>} standIns - Each settings file, by its path from the repo's top folder, with the text it is to give
  * @param {string[]} args - The arguments
  * @returns {import('node:child_process').SpawnSyncReturns<string>} The run
  */
-function runWithSettings(script, settingsFile, settingsText, args) {
+function runWithSettings(script, standIns, args) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-refused-"));
+  const files = { "config.json": "{}", ...standIns };
   const env = {
     ...process.env,
     API_KEYS_FILE_PATH: path.join(folder, "no-api-keys.json"),
-    STAND_IN_SETTINGS: JSON.stringify({ [settingsFile]: settingsText }),
+    ...standInSettings(
+      Object.fromEntries(
+        Object.entries(files).map(([file, text]) => [
+          path.join(REPO_TOP, file),
+          text,
+        ]),
+      ),
+    ),
   };
   delete env.API_KEYS_PASSWORD;
   try {
     return spawnSync(
       process.execPath,
-      ["--import", SETTINGS_PRELOAD, path.join(REPO_TOP, script), ...args],
+      [
+        "--import",
+        STAND_IN_SETTINGS_PRELOAD,
+        path.join(REPO_TOP, script),
+        ...args,
+      ],
       { env, cwd: folder, encoding: "utf8", timeout: 30000 },
     );
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
   }
+}
+
+/**
+ * A tool's shipped defaults, as committed.
+ *
+ * @param {string} file - The file, from the repo's top folder
+ * @returns {Object} Its settings
+ */
+function shipped(file) {
+  return JSON.parse(fs.readFileSync(path.join(REPO_TOP, file), "utf8"));
 }
 
 /** Two tokens' contracts, for a ratio. */
@@ -64,18 +89,24 @@ const TOKENS = [
 
 describe("the ratio chart, with config.json refused", () => {
   const refused = JSON.stringify({ maxCandles: 0 });
-  const run = (args) =>
+  const run = (args, standIns = {}) =>
     runWithSettings(
       "bin/end-user/pulse-token-ratio.js",
-      "chart-price-ratio/config.json",
-      refused,
+      { "chart-price-ratio/config.json": refused, ...standIns },
       args,
     );
 
-  it("answers --help with its help", () => {
-    const help = run(["--help"]);
+  it("answers --help with its help, its defaults the shipped ones, read from config-example.json", () => {
+    const moved = {
+      ...shipped("chart-price-ratio/config-example.json"),
+      maxCandles: 77,
+    };
+    const help = run(["--help"], {
+      "chart-price-ratio/config-example.json": JSON.stringify(moved),
+    });
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^Usage: pulse-token-ratio/);
+    assert.ok(help.stdout.includes("(default: 77)"), help.stdout);
   });
 
   it("stops any other run, with exit code 1, on the file's problems", () => {
@@ -88,20 +119,49 @@ describe("the ratio chart, with config.json refused", () => {
   });
 });
 
+describe("the ratio chart, with its shipped defaults refused", () => {
+  it("stops every run, --help among them, on the file's problems", () => {
+    const { maxCandles, ...rest } = shipped(
+      "chart-price-ratio/config-example.json",
+    );
+    assert.equal(typeof maxCandles, "number");
+    const help = runWithSettings(
+      "bin/end-user/pulse-token-ratio.js",
+      { "chart-price-ratio/config-example.json": JSON.stringify(rest) },
+      ["--help"],
+    );
+    assert.equal(help.status, 1);
+    assert.equal(help.stdout, "");
+    assert.equal(
+      help.stderr,
+      "Error: chart-price-ratio/config-example.json → maxCandles is missing\n",
+    );
+  });
+});
+
 describe("the balance checker, with config.json refused", () => {
   const refused = JSON.stringify({ defaultRpc: "not an url" });
-  const run = (args) =>
+  const run = (args, standIns = {}) =>
     runWithSettings(
       "bin/end-user/check-token-balance.js",
-      "check-token-balance/config.json",
-      refused,
+      { "check-token-balance/config.json": refused, ...standIns },
       args,
     );
 
-  it("answers --help with its help", () => {
-    const help = run(["--help"]);
+  it("answers --help with its help, its default the shipped one, read from config-example.json", () => {
+    const moved = {
+      ...shipped("check-token-balance/config-example.json"),
+      defaultRpc: "https://rpc.moved.example",
+    };
+    const help = run(["--help"], {
+      "check-token-balance/config-example.json": JSON.stringify(moved),
+    });
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^Usage: check-token-balance/);
+    assert.ok(
+      help.stdout.includes('(default: "https://rpc.moved.example")'),
+      help.stdout,
+    );
   });
 
   it("stops any other run, with exit code 1, on the file's problems", () => {

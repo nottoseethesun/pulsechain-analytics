@@ -32,7 +32,7 @@
  * Due to a known issue where the Google Apps Script debugger crashes when encountering raw BigInt values, all BigInt instances are wrapped in new Object(BigInt(...)) to enable proper debugging and breakpoint functionality without runtime errors in the development environment.
  *
  * Setup Instructions:
- * 1. Configure the config object in the script with the appropriate RPC URL (set to "https://rpc-pulsechain.g4mm4.io", which needs no API key).
+ * 1. Configure the config object in the script with the appropriate RPC URL (set to "https://rpc.pulsechain.com", which needs no API key).
  * 2. In Google Sheets, use the custom function like: =getTokenTransferred(L2, "0xTokenAddress", "0xWalletAddress")
  *    where L2 contains the transaction ID.
  * 3. Added a test function testGetTokenTransferred() at the bottom using the provided example transaction, wallet, and token.
@@ -73,7 +73,7 @@
  */
 
 const config = {
-  rpcUrl: "https://rpc-pulsechain.g4mm4.io",
+  rpcUrl: "https://rpc.pulsechain.com",
 };
 
 // keccak256 of "Transfer(address,address,uint256)": the topic an ERC20 Transfer event leads with.

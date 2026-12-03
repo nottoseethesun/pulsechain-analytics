@@ -19,10 +19,11 @@
  *    `getTokenTransferred(txId, tokenAddress, walletAddress)` in an async context, awaiting the result.
  * 3. The tests in `test/` check it against a stand-in chain: `npm test`.
  *
- * Note: This module connects to a public Pulsechain RPC endpoint ('https://rpc-pulsechain.g4mm4.io'). Ensure the endpoint is reliable;
- *       you may replace it with another RPC provider if needed (e.g., for rate limiting or privacy). Each call makes its own
- *       provider, set to PulseChain's chain id, 369, so it never asks the endpoint which network it is, and closes it when
- *       the call ends, whether the read worked or not.
+ * Note: This module asks the rpc endpoint a caller names as the fourth argument, or else the one the repo's top
+ *       settings name under `pulsechain.rpcEndpoint` (`readChainSettings`, `summ-sweep/settings.js`), read when it is
+ *       called, so no endpoint is written in the code; to ask another provider, as for rate limits or privacy, set
+ *       it there. Each call makes its own provider, set to PulseChain's chain id, 369, so it never asks the endpoint
+ *       which network it is, and closes it when the call ends, whether the read worked or not.
  *
  * Limitations:
  * - Counts a Transfer event only when the token's own contract emitted it, with the sender and receiver indexed and the
@@ -36,8 +37,13 @@
  * - Assumes the token is ERC-20 compliant with the `decimals()` function and the Transfer event.
  */
 
+import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
 import { decimalFromRaw } from "crypto-price-fetchers/summ-csv";
+import { readChainSettings } from "./summ-sweep/settings.js";
+
+/** The repo's top folder, whose settings name PulseChain's rpc endpoint. */
+const REPO_TOP = fileURLToPath(new URL(".", import.meta.url));
 
 /**
  * PulseChain's network, which the provider takes as it is made rather
@@ -136,20 +142,25 @@ function cutOffDecimals(wholeTokens) {
  * @param {string} txId - The transaction hash (e.g., '0xb2a141e14663bf69a0dcade663c836543c618bcd039fa6de92c2567e4f1ad8e6').
  * @param {string} tokenAddress - The address of the ERC-20 token contract (e.g., '0x8a7FDcA264e87b6da72D000f22186B4403081A2a').
  * @param {string} walletAddress - The wallet address to check transfers to (e.g., '0x61C8D2DeE20F8e303B999D485cFa577054196B40').
+ * @param {string} [rpcEndpoint] - The rpc endpoint to ask; when absent, the one the repo's top settings name (`readChainSettings`)
  * @returns {Promise<number>} The amount, cut off at 7 decimal places, or 0 if the transaction transferred none of the token to the wallet.
- * @throws {Error} When a read fails or the transaction is not found.
+ * @throws {Error} When a read fails or the transaction is not found, or, with no endpoint given, when the top settings are refused.
  */
-export async function getTokenTransferred(txId, tokenAddress, walletAddress) {
+export async function getTokenTransferred(
+  txId,
+  tokenAddress,
+  walletAddress,
+  rpcEndpoint,
+) {
   const tokenGiven = checkAddress("token", tokenAddress);
   const walletGiven = checkAddress("wallet", walletAddress);
   // As the Sheets copy takes it: without the spaces around it, which a
   // node refuses
   const transaction = String(txId).trim().toLowerCase();
-  const provider = new ethers.JsonRpcProvider(
-    "https://rpc-pulsechain.g4mm4.io",
-    PULSECHAIN,
-    { staticNetwork: PULSECHAIN },
-  );
+  const endpoint = rpcEndpoint ?? readChainSettings(REPO_TOP).rpcEndpoint;
+  const provider = new ethers.JsonRpcProvider(endpoint, PULSECHAIN, {
+    staticNetwork: PULSECHAIN,
+  });
   // The provider is closed whatever happens, so it leaves no timer
   // running that would keep the program from ending
   try {

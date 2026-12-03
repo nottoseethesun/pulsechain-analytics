@@ -39,12 +39,14 @@ export const NATIVE_TOKEN = "Pulse_Native_Gas_Token";
 
 /** What the help says after the options: examples and exit codes. */
 const HELP_AFTER = `
-The rpc endpoint's default comes from config.json in check-token-balance/,
-beside the checker's files, whichever folder it runs in. When
-config.json is refused, the help shows g4mm4's endpoint, the default
-written in settings.js, and any other run stops: on a mistake in its
-options when it has one, else on the file's problems. A balance at a past
-block needs an endpoint that keeps past state.
+The rpc endpoint's default comes from check-token-balance/, beside the
+checker's files, whichever folder it runs in: the shipped defaults in
+config-example.json, with config.json laid over them. When config.json
+is refused, the help shows the shipped default, and any other run stops:
+on a mistake in its options when it has one, else on the file's
+problems. When config-example.json is refused, every run stops on its
+problems, --help among them. A balance at a past block needs an endpoint
+that keeps past state.
 
 Examples:
   A wallet's PLS and HEX at the start of 1 November 2026, UTC, from the
@@ -52,12 +54,12 @@ Examples:
     $ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --tokens ${NATIVE_TOKEN},0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39
   The same wallet's PLS at one block, from another rpc endpoint that keeps
   past state:
-    $ node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens ${NATIVE_TOKEN} --rpc https://rpc.pulsechain.com
+    $ node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens ${NATIVE_TOKEN} --rpc https://369.rpc.thirdweb.com
 
 Exit codes:
   0  each balance was printed
   1  an option was wrong or missing, neither --block nor --date was given,
-     config.json was refused, or a read from the chain failed`;
+     a settings file was refused, or a read from the chain failed`;
 
 /**
  * An address in EIP-55's form.

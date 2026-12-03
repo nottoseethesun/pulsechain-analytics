@@ -16,15 +16,20 @@
  * PLS it sent, the PLS handed back, and the change in the wallet's balance
  * that adds up to.
  *
- * How: `paidTo` walks a trace's tree of calls and keeps each call that
- * paid the wallet: a call, a contract's creation or a contract's
- * self-destruction whose recipient is the wallet and whose value is above
- * zero. A delegate call or a static call moves no PLS, and a call that
- * failed was undone with everything under it, so neither counts. A
+ * How: the endpoint gives a transaction's trace as a list, one entry for
+ * each call the transaction made, the transaction's own call first. Each
+ * entry names its place by its path down from that first call
+ * (`traceAddress`), so the entries under a call are those whose path
+ * begins with that call's. `paidTo` keeps each entry that paid the
+ * wallet: a call, a contract's creation or a contract's self-destruction
+ * whose recipient is the wallet and whose value is above zero. A delegate
+ * call names the value of the call it runs for, and moves none; a static
+ * call moves none either. A call that failed was undone with every call
+ * under it, though the list still holds them, so none of those counts. A
  * transaction that reverted moved nothing but its gas. The traces are
  * asked for in sets, each set in one turn of the paced provider. Tracing
- * needs an endpoint that offers `debug_traceTransaction`, as g4mm4's does
- * and rpc.pulsechain.com's does not.
+ * needs an endpoint that offers `trace_transaction`, as
+ * rpc.pulsechain.com, PulseChain's own public endpoint, does.
  *
  * Fit: `walletCoinInflows` (`wallet-history/coin-inflows.js`) sets the
  * changes these transactions made against the wallet's balance, to find
@@ -34,44 +39,85 @@
 import { getAddress } from "ethers";
 import { sameAddress } from "./sent.js";
 
-/** The kinds of call that move PLS to their recipient. */
-const PAYING_CALLS = Object.freeze([
-  "CALL",
-  "CREATE",
-  "CREATE2",
-  "SELFDESTRUCT",
-]);
-
 /**
- * The PLS a call of a trace carries, as a BigInt.
+ * The PLS an entry of a trace names, as a BigInt.
  *
- * @param {{value?: string}} frame - The call, as the call tracer gives it
- * @returns {bigint} Its value, 0 when it names none
+ * @param {string|undefined} value - The value, in hex, as the entry gives
+ *   it
+ * @returns {bigint} The value, 0 when the entry names none
  */
-function valueOf(frame) {
-  return typeof frame.value === "string" ? BigInt(frame.value) : 0n;
+function amountOf(value) {
+  return typeof value === "string" ? BigInt(value) : 0n;
 }
 
 /**
- * Every call in a trace's tree that paid a wallet PLS.
+ * What one entry of a trace moved, when it is of a kind that moves PLS: a
+ * call, a contract's creation, or a contract's self-destruction.
  *
- * @param {object} frame - A call, as the call tracer gives it, with the
- *   calls it made under `calls`
+ * @param {object} entry - The entry, as `trace_transaction` gives it
+ * @returns {{from: string, to: string|undefined,
+ *   value: string|undefined}|null} Who paid, who was paid, and how much,
+ *   in hex; null for a kind that moves none, such as a delegate call or a
+ *   static call
+ */
+function movedBy(entry) {
+  const { action, result } = entry;
+  if (entry.type === "call")
+    return action.callType === "call"
+      ? { from: action.from, to: action.to, value: action.value }
+      : null;
+  if (entry.type === "create")
+    return { from: action.from, to: result?.address, value: action.value };
+  if (entry.type === "suicide")
+    return {
+      from: action.address,
+      to: action.refundAddress,
+      value: action.balance,
+    };
+  return null;
+}
+
+/**
+ * Whether an entry is a call, or sits under it.
+ *
+ * @param {number[]} path - The entry's path (`traceAddress`)
+ * @param {number[]} call - The call's path
+ * @returns {boolean} Whether the entry's path begins with the call's
+ */
+function isAtOrUnder(path, call) {
+  return (
+    call.length <= path.length && call.every((step, at) => step === path[at])
+  );
+}
+
+/**
+ * Every entry of a transaction's trace that paid a wallet PLS.
+ *
+ * @param {object[]} trace - The transaction's trace, as `trace_transaction`
+ *   gives it: an entry for each call, each with its `traceAddress`
  * @param {string} wallet - The wallet
  * @returns {Array<{from: string, amount: bigint}>} Each payment: who paid,
  *   in EIP-55's mixed case, and how much, in the PLS's smallest units
  */
-export function paidTo(frame, wallet) {
-  if (typeof frame.error === "string") return [];
-  const value = valueOf(frame);
-  const own =
-    PAYING_CALLS.includes(frame.type) &&
-    sameAddress(frame.to, wallet) &&
-    value > 0n
-      ? [{ from: getAddress(frame.from), amount: value }]
-      : [];
-  const inner = Array.isArray(frame.calls) ? frame.calls : [];
-  return [...own, ...inner.flatMap((call) => paidTo(call, wallet))];
+export function paidTo(trace, wallet) {
+  const failed = trace
+    .filter((entry) => typeof entry.error === "string")
+    .map((entry) => entry.traceAddress);
+  return trace
+    .filter(
+      (entry) => !failed.some((call) => isAtOrUnder(entry.traceAddress, call)),
+    )
+    .map(movedBy)
+    .filter(
+      (move) =>
+        move !== null &&
+        sameAddress(move.to, wallet) &&
+        amountOf(move.value) > 0n,
+    )
+    .map((move) => ({
+      from: getAddress(move.from),
+      amount: amountOf(move.value),
+    }));
 }
 
 /**
@@ -82,7 +128,7 @@ export function paidTo(frame, wallet) {
  *   gives it
  * @param {object} receipt - Its receipt: `status`, `gasUsed`, and
  *   `gasPrice`, the price paid per unit of gas
- * @param {object} trace - Its trace, from the call tracer
+ * @param {object[]} trace - Its trace, from `trace_transaction`
  * @param {string} wallet - The wallet
  * @returns {object} The transaction's flows
  */
@@ -138,10 +184,7 @@ export async function ownCoinFlows(
     const batch = sent.slice(start, start + batchSize);
     const traces = await paced.askAll(
       "send",
-      batch.map((transaction) => [
-        "debug_traceTransaction",
-        [transaction.hash, { tracer: "callTracer" }],
-      ]),
+      batch.map((transaction) => ["trace_transaction", [transaction.hash]]),
     );
     batch.forEach((transaction, at) => {
       const receipt = receipts.get(transaction.hash.toLowerCase());

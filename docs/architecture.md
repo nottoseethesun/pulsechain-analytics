@@ -119,9 +119,9 @@ so a block that is no whole number, a date no calendar has, an address that
 is not 0x and 40 hex digits, or an endpoint that is not an http or https
 url stops the run, naming the option, before the chain is asked anything.
 The endpoint's default is `defaultRpc` in the `config.json` beside
-`index.js`, whichever folder the command runs in, which `settings.js`
-checks against its JSON Schema (see [Settings Files](#settings-files)),
-else g4mm4's public endpoint.
+`index.js`, whichever folder the command runs in, else in the shipped
+defaults, `config-example.json`, beside it; `settings.js` checks each
+file against its JSON Schema (see [Settings Files](#settings-files)).
 It holds addresses in EIP-55's mixed case. It reads each balance once and
 writes it twice: with commas between the thousands, and again as plain
 digits (`format-balance.js`). A balance at a past block needs an archive
@@ -279,9 +279,8 @@ keeps:
    transactions do not explain, and reads each block left for those
    payments: its trace, its withdrawals, and its tips. A block whose
    payments still do not explain its change is reported, never guessed
-   at. A transaction in the block that the endpoint could not trace, such
-   as one whose tracer ran out of time, stops the sweep, with an error
-   that names it, since the PLS it paid cannot be read.
+   at. A block the endpoint could not trace stops the sweep, with the
+   endpoint's error, since the PLS paid in it cannot be read.
 
 `readReceipts` reads each receipt once, and `tokenFacts` asks each token's
 contract once for its symbol and decimals. A contract refuses a call with
@@ -303,10 +302,9 @@ LP Ranger, the owner's bot that manages his 9mm V3 liquidity positions and
 whose coding standards this repo follows, paces its own; requests made
 together in one turn go as one
 json-rpc batch. The counts and balances at past blocks need an endpoint
-that keeps past state, and the traces one that offers the debug methods:
-the endpoint of g4mm4, a PulseChain node operator that serves public
-endpoints, does both; rpc.pulsechain.com, PulseChain's own public endpoint,
-keeps past state but does not trace.
+that keeps past state, and the traces one that offers the trace methods,
+`trace_transaction` and `trace_block`: rpc.pulsechain.com, PulseChain's
+own public endpoint, does both.
 LP Ranger's wallet report has its own nonce search and pacing, but its
 files load LP Ranger's settings as they load, and LP Ranger cannot change,
 so `wallet-history/` holds a second copy of each rather than importing
@@ -376,9 +374,11 @@ a run once the day has ended sweeps the rest. A `--summ-synced-to` after
 now is refused, since Summ's sync cannot have reached a time still to
 come.
 
-The chain's facts are in the top `config.json`, under `pulsechain`: the
-endpoint, the chain's id, the position manager, WPLS, the widest span of
-a log search, and the spacing and size of requests. The owner's own
+The chain's facts are in the top `config-example.json`, under
+`pulsechain`, with the owner's top `config.json`, which git ignores, laid
+over them fact by fact: the endpoint, the chain's id, the position
+manager, WPLS, the widest span of a log search, and the spacing and size
+of requests. The owner's own
 settings are in `summ-sweep/config.json`, which git, the version-control
 program that keeps the repo's history, ignores, since the
 repo is public: the path of his Summ template and of his LP Ranger
@@ -388,7 +388,7 @@ and in a csv, where they differ from its contract's own
 (`owner-lists.js`). `summ-sweep/config-example.json` shows the shape.
 `summ-sweep/settings.js` checks both files against their JSON Schemas
 before the sweep takes a setting (see [Settings Files](#settings-files)).
-The endpoint must keep past state and offer the debug methods, as for the
+The endpoint must keep past state and offer the trace methods, as for the
 history.
 
 ### Legs and the Match
@@ -657,8 +657,10 @@ of the wrong kind it bends to fit, runs the tool on a setting the owner
 did not choose. So each settings file is checked against its JSON Schema,
 a description in JSON of the keys the file may hold and the kind of value
 each takes, before a tool takes a setting, as LP Ranger checks its
-settings. crypto-price-fetchers' `readSettingsFile`
-(`crypto-price-fetchers/lib/settings-file`) reads the file, and each
+settings. crypto-price-fetchers' shared reader of settings files
+(`crypto-price-fetchers/lib/settings-file`), which every tool of the
+owner's projects reads its settings with, reads a tool's shipped
+defaults with its `config.json` laid over them, and each
 schema is built from its kinds of value
 (`crypto-price-fetchers/lib/settings-schema`), each with the words a
 refusal uses, such as "a whole number above 0". Ajv, an npm package that
@@ -677,19 +679,21 @@ config.json → colour is not a setting this tool reads
 | File | Schema | Read by |
 | --- | --- | --- |
 | `chart-price-ratio/config.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional | `buildRatioCommand`, before it takes a default |
-| `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives g4mm4's endpoint, with a notice |
-| The top `config.json` | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each required, its two contracts in EIP-55's form | The Summ sweep, and crypto-price-fetchers' key store for `apiKeys` |
+| `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives PulseChain's own endpoint, with a notice |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, its two contracts in EIP-55's form, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's and LP Ranger's paths, required, and the owner's lists, whose addresses may be in lower case | The Summ sweep |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
 A command line whose options take their defaults from a settings file
 makes each option's parser from the kind the schema gives the same
-setting, so a typed value and the file's meet one rule. When the file is
-refused, the ratio chart (`ratioCommandFrom`) and the balance checker
-build their command lines from the defaults written in their code, so
-`--help` still answers, and a hook before the action stops any other
-run on the file's problems, after commander has named any mistake in the
-arguments. Commander refuses
+setting, so a typed value and the file's meet one rule. The ratio chart
+and the balance checker read their shipped defaults first. When those
+are refused, every run stops on their problems, `--help` among them.
+When `config.json` is refused, the two build their command lines from
+the shipped defaults alone (`ratioCommandFrom`), so `--help` still
+answers, and a hook before the action stops any other run on the file's
+problems, after commander has named any mistake in the arguments.
+Commander refuses
 two conflicting options only when both are typed, so the ratio chart
 refuses, with crypto-price-fetchers' `checkConflicts`
 (`crypto-price-fetchers/lib/option-conflicts`), `--source` beside a
@@ -697,13 +701,21 @@ refuses, with crypto-price-fetchers' `checkConflicts`
 
 Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores: the file's settings with their default
-values, so the owner sees every setting a file may hold and copies the
-example to make his own. A `config.json` git keeps, the top one, the ratio
-chart's and the balance checker's, holds the repo's defaults, so its
-example holds the same settings. The Summ sweep's and the Sheets script's
-Node version's files hold the owner's own settings, which git ignores,
-and their examples show the shape with made-up values. No program reads
-an example. crypto-price-fetchers' `configExampleProblems`
+values, so the owner sees every setting a file may hold. No setting's
+default is written in a program's code. The ratio chart and the balance
+checker read their example as their shipped defaults, which must hold
+every setting, and lay their `config.json` over it, so that file needs
+only the settings that differ (`readShippedRatioSettings` and
+`laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
+`dextools` and `moralis` settings are laid one by one;
+`readShippedSettings` in `check-token-balance/settings.js`). Their
+`config.json` files are the owner's, which git ignores. The top
+`config.json`, which git keeps, holds the repo's defaults, so its example
+holds the same settings. The Summ sweep's file holds the owner's own settings, which
+git ignores, and its example shows the shape with made-up values. The
+Sheets script's Node version's file, which git ignores too, may name
+another endpoint; its example holds the endpoint written in the `.gs`.
+crypto-price-fetchers' `configExampleProblems`
 (`crypto-price-fetchers/lib/repo-checks`), in `test/repo-checks.test.js`,
 finds a `config.json` with no example, and an example that differs from
 the committed `config.json` beside it.
@@ -712,8 +724,9 @@ the committed `config.json` beside it.
 
 ## Api Keys
 
-The keys this repo's programs send are listed in its top `config.json`,
-under `apiKeys`: DexTools', for the ratio chart's fallback to current
+The keys this repo's programs send are listed in its top
+`config-example.json`, under `apiKeys`, which the owner's top
+`config.json` may replace: DexTools', for the ratio chart's fallback to current
 prices, and Moralis's, for the ratio chart's candles. They are kept in
 `api-keys.json` beside it, which git ignores, encrypted with one password,
 by crypto-price-fetchers' key store, a module built on LP Ranger's design

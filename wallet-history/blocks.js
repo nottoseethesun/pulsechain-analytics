@@ -9,8 +9,8 @@
  * is at or after a moment, so a search starts at the block of its first
  * date rather than at the chain's first block, which LP Ranger's rules
  * forbid. `spansOf` cuts a range of blocks into spans no wider than an
- * endpoint takes in one log search: g4mm4's endpoint refuses a span wider
- * than 10,000 blocks, and LP Ranger asks for 9,000 at most. A log names
+ * endpoint takes in one log search: an endpoint may refuse a span wider
+ * than its limit, and LP Ranger asks for 9,000 at most. A log names
  * its block but not the block's time, which a row for Summ needs, so
  * `blockTimes` reads the time of each block the logs fall in, once each.
  *

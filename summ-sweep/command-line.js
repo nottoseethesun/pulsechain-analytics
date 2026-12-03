@@ -21,8 +21,9 @@
  * no day before `--start-date`'s. A mistake there is
  * refused before anything is read, with the option named. The chain's
  * facts (endpoint, chain id, position manager, wrapped coin, span of a
- * log search, spacing and size of requests) are in the top `config.json`,
- * which git keeps; the owner's own settings (the path of his Summ
+ * log search, spacing and size of requests) are in the top
+ * `config-example.json`, which git keeps, with the owner's top
+ * `config.json`, which git ignores, laid over them; the owner's own settings (the path of his Summ
  * template and of his LP Ranger checkout, his own wallets, his spam and
  * income tokens, and each token's symbols in Summ and in a csv) are in
  * `summ-sweep/config.json`, which git ignores, since this repo is public;
@@ -88,7 +89,8 @@ is refused, as is a range whose first day begins after the chain's newest
 block; a range whose last day ends after that block is swept up to it,
 and the run says so.
 
-The chain's facts come from the top config.json, and the owner's settings
+The chain's facts come from the top config-example.json, with the top
+config.json, which git ignores, laid over them, and the owner's settings
 from summ-sweep/config.json, which git ignores; summ-sweep/config-example.json
 shows its shape.
 

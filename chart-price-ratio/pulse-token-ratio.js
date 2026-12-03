@@ -61,7 +61,7 @@
  * saved, or when DexTools gives no price, the run ends with exit code 1.
  * An api key is no setting and no command-line argument.
  *
- * The code: this file reads config.json and runs the command line, which
+ * The code: this file reads the settings and runs the command line, which
  * `ratio-command.js` declares with commander; `ratio-source.js` settles the
  * source; `ratio-series.js` fetches the prices and works out the ratios;
  * `ratio-output.js` prints them.
@@ -69,7 +69,8 @@
  * Installation:
  *   1. Ensure Node.js v24+ is installed.
  *   2. Run: npm install
- *   3. (Optional) Edit config.json
+ *   3. (Optional) Set, in config.json, the settings that differ from the
+ *      shipped defaults in config-example.json
  *   4. (Optional) For two years of daily candles from Moralis, save a
  *      Moralis api key, and for the DexTools fallback, a DexTools api key,
  *      in the repo's top folder: npm run api-keys. The chart opens each the
@@ -78,11 +79,13 @@
  *      for.
  *
  * Configuration:
- *   - All settings are loaded from config.json in the same directory, and
- *     checked against their JSON Schema, `RATIO_SETTINGS_SCHEMA` in
- *     `ratio-command.js`, before any is taken: a key the schema does not
- *     name, or a value of the wrong kind, stops the run, with every problem
- *     listed.
+ *   - The settings are the shipped defaults, config-example.json in the
+ *     same directory, which holds every setting, with config.json, beside
+ *     it, laid over them. Both are checked against their JSON Schema,
+ *     `RATIO_SETTINGS_SCHEMA` in `ratio-command.js`, before any is taken: a
+ *     key the schema does not name, a value of the wrong kind, or a
+ *     setting the shipped defaults leave out stops the run, with every
+ *     problem listed.
  *   - Command-line options override them for one run:
  *     node bin/end-user/pulse-token-ratio.js --help lists them, each with its default.
  *     A typed option meets the rule its setting meets in config.json, and
@@ -132,40 +135,53 @@
  *  - CSV includes columns: date, price_tokenA, price_tokenB, ratio. The date
  *    is the day, YYYY-MM-DD in UTC, and for an hourly run the hour too,
  *    YYYY-MM-DD HH:MM, as the chart's "Recent ratios" lines give it.
- *  - Edit config.json for persistent changes; use flags for one-off overrides.
+ *  - Set config.json for persistent changes; use flags for one-off overrides.
  *  - Exit codes: 0 when the ratios were printed; 1 when none were, from a
- *    mistake in the arguments or in config.json, no source chosen, no
+ *    mistake in the arguments or in a settings file, no source chosen, no
  *    prices, or a failed request.
  */
 
-import path from "path";
-import { fileURLToPath } from "url";
-
-import { readSettingsFile } from "crypto-price-fetchers/lib/settings-file";
 import { keySaved, openKey, SAVE_KEY_HELP } from "./api-keys.js";
-import { ratioCommandFrom, ratioSettings } from "./ratio-command.js";
+import {
+  ratioCommandFrom,
+  ratioSettings,
+  readOwnRatioSettings,
+  readShippedRatioSettings,
+} from "./ratio-command.js";
 import { printRatios } from "./ratio-output.js";
 import { fetchSeries, ratioRows } from "./ratio-series.js";
 import { askAtTerminal, chooseSource } from "./ratio-source.js";
 import { endQuietlyWhenOutputCloses } from "crypto-price-fetchers/lib/closed-output";
 
 /**
- * Builds the command line from config.json, beside this file, read with
- * crypto-price-fetchers' `readSettingsFile` and checked against its JSON
- * Schema (`ratio-command.js`). When the file is refused, `--help` still
+ * Builds the command line from the shipped defaults, with config.json,
+ * beside this file, laid over them, checked against its JSON Schema
+ * (`ratio-command.js`). When config.json is refused, `--help` still
  * answers, and every other run stops, with exit code 1 and every problem
  * listed.
  *
+ * @param {Object} shipped - The shipped defaults (`readShippedRatioSettings`)
  * @returns {import('commander').Command} The command, without its action
  */
-function ratioCommand() {
-  const configPath = path.join(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "config.json",
-  );
-  return ratioCommandFrom(() =>
-    readSettingsFile(configPath, { required: true }),
-  );
+function ratioCommand(shipped) {
+  return ratioCommandFrom(shipped, () => readOwnRatioSettings());
+}
+
+/**
+ * Reads the shipped defaults, config-example.json, beside this file. When
+ * they are refused, it says why on stderr and sets exit code 1, and the
+ * chart runs nothing, `--help` among the runs it refuses.
+ *
+ * @returns {?Object} The shipped defaults, or null when they are refused
+ */
+function shippedSettings() {
+  try {
+    return readShippedRatioSettings();
+  } catch (err) {
+    console.error(`Error: ${err.message}`);
+    process.exitCode = 1;
+    return null;
+  }
 }
 
 /** Warns, as a run starts, when no DexTools api key is saved. */
@@ -247,16 +263,19 @@ async function settleSource(settings, command) {
 }
 
 endQuietlyWhenOutputCloses();
-await ratioCommand()
-  .action(async (tokenA, tokenB, interval, options, command) => {
-    const settings = ratioSettings(tokenA, tokenB, interval, options);
-    warnWhenNoKeySaved();
-    const source = await settleSource(settings, command);
-    try {
-      process.exitCode = (await chartRatio({ ...settings, source })) ? 0 : 1;
-    } catch (err) {
-      console.error("Fatal error:", err.message);
-      process.exitCode = 1;
-    }
-  })
-  .parseAsync(process.argv);
+const shipped = shippedSettings();
+if (shipped !== null) {
+  await ratioCommand(shipped)
+    .action(async (tokenA, tokenB, interval, options, command) => {
+      const settings = ratioSettings(tokenA, tokenB, interval, options);
+      warnWhenNoKeySaved();
+      const source = await settleSource(settings, command);
+      try {
+        process.exitCode = (await chartRatio({ ...settings, source })) ? 0 : 1;
+      } catch (err) {
+        console.error("Fatal error:", err.message);
+        process.exitCode = 1;
+      }
+    })
+    .parseAsync(process.argv);
+}

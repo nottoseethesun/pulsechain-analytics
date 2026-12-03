@@ -191,13 +191,13 @@ name the pools it picked.
   working, [Google's release notes](https://developers.google.com/apps-script/release-notes)
   may say what changed.
 - For a balance at a past block: an rpc endpoint that keeps past state,
-  such as the default, g4mm4's, a PulseChain node operator's public
+  such as the default, rpc.pulsechain.com, PulseChain's own public
   endpoint.
 - For the Summ sweep: an rpc endpoint that keeps past state and offers
-  the debug methods `debug_traceTransaction` and `debug_traceBlockByNumber`,
-  as g4mm4's does; a checkout of LP Ranger, the owner's bot that manages
-  his 9mm V3 liquidity positions, whose bookkeeping tool the sweep runs;
-  and a copy of Summ's csv template.
+  the trace methods `trace_transaction` and `trace_block`, as the default
+  does; a checkout of LP Ranger, the owner's bot that manages his 9mm V3
+  liquidity positions, whose bookkeeping tool the sweep runs; and a copy
+  of Summ's csv template.
 - Optional: the api keys of the ratio chart ([Api Keys](#api-keys)).
 
 ---
@@ -294,7 +294,8 @@ the store's key manager. To save the keys, from the repo's top folder:
 npm run api-keys
 ```
 
-It lists each key the top `config.json` names, numbered in the services'
+It lists each key the project's `apiKeys` names, in the top
+`config-example.json` or your `config.json` beside it, numbered in the services'
 order of priority, saved or not, never showing its characters, and asks
 for each one not saved: the key, then the password, showing nothing of
 what is typed. The password is typed twice while no key is saved, and
@@ -356,13 +357,10 @@ npm ci --prefix chart-price-ratio
 npm ci --prefix check-token-balance
 ```
 
-The api keys, in `api-keys.json`, and your settings in the files git
-ignores stay as they are. Three settings files are files git keeps: the
-top `config.json`, `chart-price-ratio/config.json` and
-`check-token-balance/config.json`. When you changed one and a newer
-commit changes it too, `git pull` stops rather than write over your
-change, and `git stash`, then `git pull`, then `git stash pop` carries
-your change across. A sheet that added the library runs the version it
+The api keys, in `api-keys.json`, and your settings, in the `config.json`
+files, which git ignores, stay as they are; a newer commit's defaults
+reach you through each `config-example.json`, under the settings your
+files set. A sheet that added the library runs the version it
 chose: to take a newer one, choose it under **Libraries** in the
 sheet's Apps Script project. A pasted copy changes only when it is pasted
 again.
@@ -508,7 +506,7 @@ This prints how much HEX one transaction sent a wallet.
 Node, unchanged, and prints what its cell would show, with exit code 0,
 or the script's message on stderr, with exit code 1. It asks the rpc
 endpoint the optional `config.json` beside the Sheets script names, or
-else the one the script is written with, g4mm4's
+else the one the script is written with, PulseChain's own
 ([Configure](#configure)).
 
 #### Usage of fetch-amount-of-token-transferred.js
@@ -543,10 +541,11 @@ folder it runs in.
 #### Usage of check-token-balance.js
 
 The same wallet's PLS at one block, from another rpc endpoint that keeps
-past state:
+past state, that of thirdweb, a company that makes tools for building
+apps on blockchains:
 
 ```bash
-node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://rpc.pulsechain.com
+node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://369.rpc.thirdweb.com
 ```
 
 The same wallet's wrapped PLS and HEX at the start of 2026, from a node
@@ -648,7 +647,7 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-
 npm run api-keys
 ```
 
-This lists each key the top `config.json` names, numbered in the
+This lists each key the project's `apiKeys` names, numbered in the
 services' order of priority, saved or not, never showing its characters,
 with a question for each one not saved, and then, while no order of
 priority is saved, a question for one ([Api Keys](#api-keys)):
@@ -692,16 +691,19 @@ stops the run, with every problem listed, one line each.
 
 | File | Read by | Holds |
 | ---- | ------- | ----- |
-| `config.json`, at the repo's top | the key store and the Summ sweep | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts the sweep reads: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests and the most asked in one batch |
-| `chart-price-ratio/config.json` | the ratio chart | the default of each of its options; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
-| `check-token-balance/config.json` | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another |
-| `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, in place of g4mm4's, which the script is written with; `config-example.json` beside it shows the shape |
+| `config.json`, at the repo's top, optional, which git ignores | the key store, the Summ sweep and `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests and the most asked in one batch, each laid over the shipped defaults in `config-example.json` |
+| `chart-price-ratio/config.json`, optional, which git ignores | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
+| `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
+| `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
 | `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the path of an LP Ranger checkout, whose bookkeeping tool reads each withdrawal from a position, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
 
 Beside each `config.json` is a `config-example.json`, which git keeps,
-holding its settings with their default values, or, for your own
-settings, made-up ones that show the shape: copy it to `config.json`,
-beside it, and change what you need.
+holding its settings with their default values, or, for the Summ
+sweep's, made-up ones that show the shape. Each tool reads its example
+as its shipped defaults, and each setting in its `config.json` takes the
+place of the same one there, so that file needs only the settings you
+change. For `summ-sweep/config.json`, your own paths and lists, copy its
+example to `config.json`, beside it, and change what you need.
 [Settings Files](docs/architecture.md#settings-files) explains the
 schemas.
 

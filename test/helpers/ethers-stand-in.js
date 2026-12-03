@@ -16,9 +16,11 @@ import { ethers } from "ethers";
  * Sends every http request ethers makes to a stand-in chain.
  *
  * @param {{answer: function(Object): Object}} chain - The stand-in chain
+ * @param {string[]} [urls] - A list each request's url is added to, for a test that checks which endpoint was asked
  */
-export function useStandInChain(chain) {
+export function useStandInChain(chain, urls = []) {
   ethers.FetchRequest.registerGetUrl(async (request) => {
+    urls.push(request.url);
     const body = JSON.parse(Buffer.from(request.body).toString("utf8"));
     const reply = Array.isArray(body)
       ? body.map((one) => chain.answer(one))

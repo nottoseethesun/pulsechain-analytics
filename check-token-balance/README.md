@@ -21,8 +21,8 @@ In this folder, `npm ci` (npm is Node's package manager) installs its
 packages, at the versions `package-lock.json` keeps. It runs through its
 start file, `bin/end-user/check-token-balance.js`, in the repo's
 `bin/end-user/`, the folder of the programs only an end user runs, and
-reads the `config.json` here whichever
-folder it runs in.
+reads its settings here whichever folder it runs in: the shipped
+defaults in `config-example.json`, with `config.json` laid over them.
 
 ### Usage of check-token-balance.js
 
@@ -31,10 +31,11 @@ of its common uses and its exit codes, and the file header in `index.js`
 gives the details.
 
 The same wallet's PLS at one block, from another rpc endpoint that keeps
-past state:
+past state, that of thirdweb, a company that makes tools for building
+apps on blockchains:
 
 ```bash
-node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://rpc.pulsechain.com
+node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://369.rpc.thirdweb.com
 ```
 
 The same wallet's wrapped PLS and HEX at the start of 2026, from a node

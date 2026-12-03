@@ -20,8 +20,13 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
+import {
+  STAND_IN_SETTINGS_PRELOAD,
+  standInSettings,
+} from "crypto-price-fetchers/lib/stand-in-settings";
 import {
   NATIVE_TOKEN,
   buildBalanceCommand,
@@ -29,6 +34,13 @@ import {
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
+
+/** The settings the checker reads in place of the owner's `config.json`: none, so it runs on its shipped defaults. */
+const NO_OWN_SETTINGS = Object.freeze(
+  standInSettings({
+    [path.join(REPO_TOP, "check-token-balance", "config.json")]: "{}",
+  }),
+);
 
 /** An rpc endpoint on this computer that refuses every connection. */
 const REFUSING_RPC = "http://127.0.0.1:1";
@@ -167,7 +179,10 @@ async function startStandInEndpoint(firstBlockTime = FIRST_BLOCK_TIME) {
 
 /**
  * Runs the balance checker, as its owner runs it, through its start file,
- * from the repo's top folder.
+ * from the repo's top folder, with an empty `config.json` of the test's
+ * own in place of the owner's, through crypto-price-fetchers' preload of
+ * stand-in settings (`crypto-price-fetchers/lib/stand-in-settings`), so it
+ * runs on its shipped defaults.
  *
  * @param {string[]} args - Its arguments
  * @returns {Promise<{status: number, stdout: string, stderr: string}>} How it ended, and what it printed
@@ -176,9 +191,15 @@ function runChecker(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      ["bin/end-user/check-token-balance.js", ...args],
+      [
+        "--import",
+        STAND_IN_SETTINGS_PRELOAD,
+        "bin/end-user/check-token-balance.js",
+        ...args,
+      ],
       {
         cwd: REPO_TOP,
+        env: { ...process.env, ...NO_OWN_SETTINGS },
         timeout: 30_000,
       },
     );

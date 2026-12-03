@@ -22,7 +22,8 @@
  * up is halved, a balance read at its middle, until single blocks are
  * left. Each such block is read for each kind of payment: its trace,
  * every transaction replayed call by call, for calls paying the wallet
- * in transactions the wallet did not send; its withdrawals, whose amounts
+ * in transactions the wallet did not send, each transaction's calls read
+ * apart from the others'; its withdrawals, whose amounts
  * are in gwei, 10^9 of PLS's smallest units; and, when the wallet is the
  * block's fee recipient, the tips of every transaction in it, each its
  * gas used times what it paid per unit above the block's base fee. A
@@ -32,7 +33,8 @@
  * Fit: the Summ sweep uses the search to stop on a block whose balance
  * change no payment explains; it books no row from the payments. Balances and
  * traces at past blocks need an endpoint that keeps past state and offers
- * the debug methods, as g4mm4's does.
+ * `trace_block`, as rpc.pulsechain.com, PulseChain's own public endpoint,
+ * does.
  */
 
 import { hexBlock } from "./blocks.js";
@@ -80,6 +82,13 @@ async function tipsOf(paced, block) {
  * Every payment of PLS to the wallet in one block, from transactions it
  * did not send, its withdrawals and its fee recipient's tips.
  *
+ * The endpoint gives the block's trace as one list, each entry naming its
+ * transaction, so the entries are set apart by transaction before
+ * `paidTo` reads them: a path among a transaction's calls means nothing
+ * in another's. An entry that names no transaction, as a block's reward
+ * does on a chain that pays one, is no call of a transaction, and is
+ * passed over.
+ *
  * @param {{ask: function}} paced - The paced provider
  * @param {object} search - The search: `wallet`, and `ownHashes`, the
  *   hashes of the wallet's own transactions, in lower case
@@ -91,26 +100,21 @@ async function paymentsIn(paced, search, number) {
     hexBlock(number),
     false,
   ]);
-  const traces = await paced.ask("send", "debug_traceBlockByNumber", [
-    hexBlock(number),
-    { tracer: "callTracer" },
-  ]);
+  const entries = await paced.ask("send", "trace_block", [hexBlock(number)]);
   const at = { blockNumber: number, timestamp: Number(block.timestamp) };
-  const others = traces.filter(
-    (trace) => !search.ownHashes.has(trace.txHash.toLowerCase()),
+  const others = Map.groupBy(
+    entries.filter(
+      (entry) =>
+        typeof entry.transactionHash === "string" &&
+        !search.ownHashes.has(entry.transactionHash.toLowerCase()),
+    ),
+    (entry) => entry.transactionHash,
   );
-  // The endpoint gives a transaction it could not trace, such as one whose
-  // tracer ran out of time, an error in place of its calls
-  for (const trace of others)
-    if (trace.result === undefined)
-      throw new Error(
-        `The endpoint could not trace transaction ${trace.txHash} in block ${number}: ${trace.error ?? "it gave no result"}`,
-      );
-  const calls = others.flatMap((trace) =>
-    paidTo(trace.result, search.wallet).map((payment) => ({
+  const calls = [...others].flatMap(([hash, trace]) =>
+    paidTo(trace, search.wallet).map((payment) => ({
       kind: "call",
       ...at,
-      hash: trace.txHash,
+      hash,
       ...payment,
     })),
   );

@@ -1,13 +1,15 @@
 /**
  * Tests of how pulsechain-analytics keeps its api keys: crypto-price-fetchers'
  * key store, with the keys this repo's programs send listed in its top
- * `config.json`, its key manager, which also saves the services' order of
- * priority, and its copy of `bin/unlock-api-keys.sh`.
+ * `config-example.json`, which the owner's `config.json` may replace, its
+ * key manager, which also saves the services' order of priority, and its
+ * copy of `bin/unlock-api-keys.sh`.
  * @module test/api-keys.test
  *
  * The manager runs with a key file of its own in a temp folder, removed
  * afterwards, and no `API_KEYS_PASSWORD` but the tests' own made-up one,
- * where a test sets it.
+ * where a test sets it. No test reads the owner's `config.json`: each
+ * names, in `PROJECT_CONFIG_FILE_PATH`, a settings file no test writes.
  */
 
 import { describe, it } from "node:test";
@@ -20,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import {
   projectPriority,
   readNeededKeys,
+  SERVICES,
 } from "crypto-price-fetchers/api-key-store";
 import {
   assertKeysNotShown,
@@ -37,9 +40,11 @@ const STAND_IN_WEB = fileURLToPath(
 );
 
 describe("the api keys", () => {
-  it("are DexTools', for the ratio chart's fallback, and Moralis's, for its candles, as config.json lists them", () => {
+  it("are DexTools', for the ratio chart's fallback, and Moralis's, for its candles, as config-example.json lists them", () => {
     assert.deepEqual(
-      readNeededKeys(REPO_TOP).map(({ service }) => service),
+      readNeededKeys(REPO_TOP, SERVICES, {
+        PROJECT_CONFIG_FILE_PATH: path.join(os.tmpdir(), "no-such-config.json"),
+      }).map(({ service }) => service),
       ["dextools", "moralis"],
     );
   });
@@ -74,6 +79,7 @@ describe("the api keys", () => {
       const env = {
         ...process.env,
         API_KEYS_FILE_PATH: path.join(folder, "api-keys.json"),
+        PROJECT_CONFIG_FILE_PATH: path.join(folder, "config.json"),
         API_KEYS_PASSWORD: PASSWORD,
         STAND_IN_WEB_ANSWERS: answers,
         STAND_IN_WEB_LOG: log,
@@ -90,7 +96,8 @@ describe("the api keys", () => {
           { env, input, encoding: "utf8", timeout: 15000 },
         );
       /*- Enter skips the DexTools key, the Moralis key is saved, and Enter
-       * at the question of the order of priority keeps config.json's order. */
+       * at the question of the order of priority keeps config-example.json's
+       * order. */
       const first = manage(`\n${MORALIS_KEY}\n\n`);
       assert.equal(first.status, 0, first.stderr);
       assert.match(

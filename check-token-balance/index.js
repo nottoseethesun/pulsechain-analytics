@@ -22,9 +22,9 @@
  *   block's time is later than the time of the block before it.
  * - A balance at a past block needs an rpc endpoint, the json-rpc api of a
  *   PulseChain node, that keeps past state. The default endpoint is
- *   `defaultRpc` in the config.json beside this file, else g4mm4's public
- *   endpoint; `settings.js` checks the file against its JSON Schema before
- *   the checker takes it.
+ *   `defaultRpc` in the config.json beside this file, else in the shipped
+ *   defaults, `config-example.json`, beside it; `settings.js` checks each
+ *   file against its JSON Schema before the checker takes it.
  * - Each balance is read once, then written in both forms.
  */
 
@@ -35,7 +35,7 @@ import {
   formatBalanceWithCommas,
 } from "./format-balance.js";
 import { endQuietlyWhenOutputCloses } from "crypto-price-fetchers/lib/closed-output";
-import { defaultRpcFrom, FALLBACK_RPC } from "./settings.js";
+import { defaultRpcFrom, readShippedSettings } from "./settings.js";
 
 /** The two calls of an ERC-20 contract the checker makes. */
 const ERC20_ABI = Object.freeze([
@@ -44,22 +44,40 @@ const ERC20_ABI = Object.freeze([
 ]);
 
 /**
- * The command line, with `--rpc` defaulting to the endpoint config.json
- * names (`settings.js`). When the file cannot be taken, `--rpc` defaults
- * to g4mm4's endpoint, written in `settings.js`, and a hook before the
- * action stops the run, with exit code 1 and every problem of config.json
- * listed: `--help` still prints the help, and a mistake in an option is
- * still named first.
+ * The command line, with `--rpc` defaulting to the endpoint the settings
+ * name (`settings.js`). When config.json cannot be taken, `--rpc` defaults
+ * to the shipped default, and a hook before the action stops the run,
+ * with exit code 1 and every problem of config.json listed: `--help` still
+ * prints the help, and a mistake in an option is still named first.
  *
+ * @param {{defaultRpc: string}} shipped - The shipped defaults (`readShippedSettings`)
  * @returns {import('commander').Command} The command, without its action
  */
-function balanceCommand() {
+function balanceCommand(shipped) {
   try {
-    return buildBalanceCommand(defaultRpcFrom());
+    return buildBalanceCommand(defaultRpcFrom(shipped));
   } catch (error) {
-    return buildBalanceCommand(FALLBACK_RPC).hook("preAction", (command) =>
-      command.error(`Error: ${error.message}`),
+    return buildBalanceCommand(shipped.defaultRpc).hook(
+      "preAction",
+      (command) => command.error(`Error: ${error.message}`),
     );
+  }
+}
+
+/**
+ * Reads the shipped defaults, config-example.json, beside this file. When
+ * they are refused, it says why on stderr and sets exit code 1, and the
+ * checker runs nothing, `--help` among the runs it refuses.
+ *
+ * @returns {?{defaultRpc: string}} The shipped defaults, or null when they are refused
+ */
+function shippedSettings() {
+  try {
+    return readShippedSettings();
+  } catch (error) {
+    console.error(`Error: ${error.message}`);
+    process.exitCode = 1;
+    return null;
   }
 }
 
@@ -172,13 +190,16 @@ async function printBalances(options) {
 }
 
 endQuietlyWhenOutputCloses();
-await balanceCommand()
-  .action(async (options) => {
-    try {
-      await printBalances(options);
-    } catch (error) {
-      console.error("Error:", error.message);
-      process.exitCode = 1;
-    }
-  })
-  .parseAsync(process.argv);
+const shipped = shippedSettings();
+if (shipped !== null) {
+  await balanceCommand(shipped)
+    .action(async (options) => {
+      try {
+        await printBalances(options);
+      } catch (error) {
+        console.error("Error:", error.message);
+        process.exitCode = 1;
+      }
+    })
+    .parseAsync(process.argv);
+}

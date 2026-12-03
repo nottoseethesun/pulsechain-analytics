@@ -84,8 +84,11 @@ crypto-price-fetchers is installed, and how to change it, is in the repo's
 
 ## Configuration
 
-Edit `config.json` to set defaults; `config-example.json`, beside it,
-holds the same settings with their defaults:
+`config-example.json` holds the shipped defaults, every setting with its
+default, which the chart reads first. Each setting in `config.json`,
+beside it, takes the place of the same one, and each of `dextools` or
+`moralis` the place of the same one in its group, so `config.json`
+needs only the settings you change. The shipped defaults:
 
 ```json
 {
@@ -156,10 +159,11 @@ node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB>
 Run from the repo's top folder, this charts the daily ratio of two
 tokens, the default. The chart runs through its start file,
 `bin/end-user/pulse-token-ratio.js`, in the repo's `bin/end-user/`, the
-folder of the programs only an end user runs, after `npm ci` here. It reads the `config.json`
-here whichever folder it runs in. `npm start -- <options>`, here, runs
+folder of the programs only an end user runs, after `npm ci` here. It reads its settings
+here whichever folder it runs in: `config-example.json`, with any
+`config.json` laid over it. `npm start -- <options>`, here, runs
 the same command line. `node bin/end-user/pulse-token-ratio.js --help` lists every
-option, each with its default from `config.json`, examples of its common
+option, each with its default from those settings, examples of its common
 uses, and the exit codes: 0 when the ratios were printed, 1 when they
 were not.
 

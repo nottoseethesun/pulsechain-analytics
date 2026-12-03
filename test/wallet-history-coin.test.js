@@ -1,6 +1,6 @@
 /**
  * Tests for how `wallet-history/` follows PLS, which moves without a log:
- * the calls of a trace that pay the wallet (`paidTo`), the PLS each
+ * the entries of a trace that pay the wallet (`paidTo`), the PLS each
  * transaction the wallet sent moved (`ownCoinFlows`), and the PLS that
  * reached it from elsewhere (`walletCoinInflows`).
  * `wallet-history.test.js` tests the rest of the module.
@@ -92,35 +92,83 @@ async function ownFlows(paced, toBlock) {
   return ownCoinFlows(paced, { wallet: WALLET, sent, receipts, batchSize: 2 });
 }
 
+/**
+ * An entry of a trace, as `trace_transaction` gives one: a call, unless
+ * the test gives another kind.
+ *
+ * @param {number[]} traceAddress - Its path down from the transaction's
+ *   own call
+ * @param {object} action - What it did
+ * @param {object} [more] - The values to set beside those: its `type`,
+ *   `error`, `result` or `transactionHash`
+ * @returns {object} The entry
+ */
+function entry(traceAddress, action, more = {}) {
+  return { action, traceAddress, type: "call", ...more };
+}
+
+/**
+ * What a plain call did, as an entry's `action` holds it.
+ *
+ * @param {string} from - Who called
+ * @param {string} to - Who was called
+ * @param {string} value - The PLS it carried, in hex
+ * @returns {object} The action
+ */
+function plainCall(from, to, value) {
+  return { callType: "call", from, to, value };
+}
+
 describe("paidTo", () => {
-  it("keeps the calls that paid the wallet, and none undone or moving no PLS", () => {
-    const trace = {
-      type: "CALL",
-      from: WALLET,
-      to: ROUTER,
-      value: "0x0",
-      calls: [
-        { type: "CALL", from: ROUTER, to: WALLET, value: "0x5" },
-        { type: "DELEGATECALL", from: ROUTER, to: WALLET, value: "0x7" },
-        { type: "STATICCALL", from: ROUTER, to: WALLET },
-        {
-          type: "CALL",
-          from: ROUTER,
-          to: WALLET,
-          value: "0x9",
-          error: "execution reverted",
-          calls: [{ type: "CALL", from: OTHER, to: WALLET, value: "0x4" }],
-        },
-        { type: "SELFDESTRUCT", from: OTHER, to: WALLET, value: "0x3" },
-        { type: "CALL", from: ROUTER, to: OTHER, value: "0x2" },
-        { type: "CALL", from: ROUTER, to: WALLET.toLowerCase(), value: "0x0" },
-      ],
-    };
+  it("keeps the entries that paid the wallet, a call made under a delegatecall, as a proxy pays, among them, and none undone or moving no PLS", () => {
+    const trace = [
+      entry([], plainCall(WALLET, ROUTER, "0x0")),
+      entry([0], plainCall(ROUTER, WALLET, "0x5")),
+      entry([1], {
+        ...plainCall(ROUTER, WALLET, "0x7"),
+        callType: "delegatecall",
+      }),
+      entry([1, 0], plainCall(ROUTER, WALLET, "0xc")),
+      entry([2], { callType: "staticcall", from: ROUTER, to: WALLET }),
+      entry([3], plainCall(ROUTER, WALLET, "0x9"), { error: "Reverted" }),
+      entry([3, 0], plainCall(OTHER, WALLET, "0x4")),
+      entry(
+        [4],
+        { address: OTHER, refundAddress: WALLET, balance: "0x3" },
+        { type: "suicide" },
+      ),
+      entry([5], plainCall(ROUTER, OTHER, "0x2")),
+      entry([6], plainCall(ROUTER, WALLET.toLowerCase(), "0x0")),
+      entry(
+        [7],
+        { from: ROUTER, value: "0x6" },
+        { type: "create", result: { address: WALLET } },
+      ),
+      entry(
+        [8],
+        { from: ROUTER, value: "0x8" },
+        { type: "create", result: { address: OTHER } },
+      ),
+      entry([9], { author: WALLET, value: "0xa" }, { type: "reward" }),
+      entry([30], plainCall(ROUTER, WALLET, "0xb")),
+    ];
 
     assert.deepEqual(paidTo(trace, WALLET), [
       { from: ROUTER, amount: 5n },
+      { from: ROUTER, amount: 12n },
       { from: OTHER, amount: 3n },
+      { from: ROUTER, amount: 6n },
+      { from: ROUTER, amount: 11n },
     ]);
+  });
+
+  it("keeps nothing of a transaction whose own call failed", () => {
+    const trace = [
+      entry([], plainCall(OTHER, ROUTER, "0x0"), { error: "Reverted" }),
+      entry([0], plainCall(ROUTER, WALLET, "0x5")),
+    ];
+
+    assert.deepEqual(paidTo(trace, WALLET), []);
   });
 });
 
@@ -332,8 +380,17 @@ describe("walletCoinInflows", () => {
       { payments: [], unexplained: [{ blockNumber: 65, amount: 42n }] },
     );
   });
-  it("names the transaction and block the endpoint could not trace, rather than stop on a TypeError", async () => {
-    const hash = `0x${"ab".repeat(32)}`;
+
+  /**
+   * The payments found in block 10 of an endpoint whose balance for the
+   * wallet rises by 5 in that block, and which answers the block's trace
+   * as the test says.
+   *
+   * @param {function(): Promise<object[]>} traceBlock - Answers
+   *   `trace_block`
+   * @returns {Promise<object>} What `walletCoinInflows` found
+   */
+  function inflowsOfBlockTen(traceBlock) {
     const endpoint = {
       getBalance: async (_address, block) => (block === 9 ? 0n : 5n),
       send: async (method) =>
@@ -345,16 +402,55 @@ describe("walletCoinInflows", () => {
               baseFeePerGas: "0x1",
               withdrawals: [],
             }
-          : [{ txHash: hash, error: "execution timeout" }],
+          : traceBlock(),
     };
-    await assert.rejects(
-      walletCoinInflows(pacedProvider(endpoint, { spacingMs: 0 }), {
-        wallet: WALLET,
-        fromBlock: 10,
-        toBlock: 10,
-        own: [],
+    return walletCoinInflows(pacedProvider(endpoint, { spacingMs: 0 }), {
+      wallet: WALLET,
+      fromBlock: 10,
+      toBlock: 10,
+      own: [],
+    });
+  }
+
+  it("reads a block's trace transaction by transaction, and passes over an entry that names none", async () => {
+    const failed = { transactionHash: hashOf(30) };
+    const made = { transactionHash: hashOf(31) };
+    const found = await inflowsOfBlockTen(async () => [
+      entry([], plainCall(OTHER, ROUTER, "0x0"), {
+        ...failed,
+        error: "Reverted",
       }),
-      /The endpoint could not trace transaction 0x(ab){32} in block 10: execution timeout/,
+      entry([0], plainCall(ROUTER, WALLET, "0x9"), failed),
+      entry([], plainCall(OTHER, ROUTER, "0x0"), made),
+      entry([0], plainCall(ROUTER, WALLET, "0x5"), made),
+      entry(
+        [],
+        { author: WALLET, value: "0x7" },
+        { type: "reward", transactionHash: null },
+      ),
+    ]);
+
+    assert.deepEqual(found, {
+      payments: [
+        {
+          kind: "call",
+          blockNumber: 10,
+          timestamp: 100,
+          hash: hashOf(31),
+          from: ROUTER,
+          amount: 5n,
+        },
+      ],
+      unexplained: [],
+    });
+  });
+
+  it("stops on the endpoint's error for a block it could not trace", async () => {
+    await assert.rejects(
+      inflowsOfBlockTen(async () => {
+        throw new Error("could not find block 10");
+      }),
+      /could not find block 10/,
     );
   });
 });

@@ -11,7 +11,11 @@
  * daily candles, and `moralisAnswers` Moralis's, each token with the pairs
  * that trade it and their candles. The child gets a key file of the test's
  * own in `API_KEYS_FILE_PATH`, and no `API_KEYS_PASSWORD` the test did not
- * give. `runChartInTerminal` runs the chart with the preload
+ * give. Through crypto-price-fetchers' preload of stand-in settings
+ * (`crypto-price-fetchers/lib/stand-in-settings`), the chart reads an
+ * empty `config.json` of the test's own, its own and the top one, in place
+ * of the owner's, so it runs on its shipped defaults, unless a run hands it
+ * settings of its own in `STAND_IN_SETTINGS`. `runChartInTerminal` runs the chart with the preload
  * `stand-in-terminal-preload.js` too, which makes its stdin and stderr a
  * stand-in terminal, so the chart asks its questions there, as at the
  * owner's terminal.
@@ -24,6 +28,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { saveEncryptedKey } from "crypto-price-fetchers/api-key-store";
+import {
+  STAND_IN_SETTINGS_PRELOAD,
+  standInSettings,
+} from "crypto-price-fetchers/lib/stand-in-settings";
 
 /** The chart's start file. */
 const CHART = fileURLToPath(
@@ -38,6 +46,21 @@ const PRELOAD = fileURLToPath(
 /** The preload that makes stdin and stderr a stand-in terminal. */
 const TERMINAL_PRELOAD = fileURLToPath(
   new URL("./stand-in-terminal-preload.js", import.meta.url),
+);
+
+/** The repo's top folder. */
+const REPO_TOP = fileURLToPath(new URL("../..", import.meta.url));
+
+/**
+ * The settings the chart reads in place of the owner's: its own
+ * `config.json` and the top one, whose `apiKeys` the key store reads, each
+ * empty, so it runs on its shipped defaults.
+ */
+const NO_OWN_SETTINGS = Object.freeze(
+  standInSettings({
+    [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: "{}",
+    [path.join(REPO_TOP, "config.json")]: "{}",
+  }),
 );
 
 /** GeckoTerminal's api for PulseChain. */
@@ -399,12 +422,20 @@ export function runChart(args, { answers, env = {}, keyFile }) {
       API_KEYS_FILE_PATH: keyFile ?? path.join(folder, "no-api-keys.json"),
       STAND_IN_WEB_ANSWERS: answersFile,
       STAND_IN_WEB_LOG: log,
+      ...NO_OWN_SETTINGS,
       ...env,
     };
     if (env.API_KEYS_PASSWORD === undefined) delete childEnv.API_KEYS_PASSWORD;
     const run = spawnSync(
       process.execPath,
-      ["--import", PRELOAD, CHART, ...args],
+      [
+        "--import",
+        PRELOAD,
+        "--import",
+        STAND_IN_SETTINGS_PRELOAD,
+        CHART,
+        ...args,
+      ],
       { env: childEnv, cwd: folder, encoding: "utf8", timeout: 30000 },
     );
     const requests = fs.existsSync(log)
@@ -471,11 +502,21 @@ export async function runChartInTerminal(args, { answers, keyFile, replies }) {
       STAND_IN_WEB_ANSWERS: answersFile,
       STAND_IN_WEB_LOG: log,
       STAND_IN_TERMINAL_LOG: rawModeLog,
+      ...NO_OWN_SETTINGS,
     };
     delete env.API_KEYS_PASSWORD;
     const child = spawn(
       process.execPath,
-      ["--import", PRELOAD, "--import", TERMINAL_PRELOAD, CHART, ...args],
+      [
+        "--import",
+        PRELOAD,
+        "--import",
+        TERMINAL_PRELOAD,
+        "--import",
+        STAND_IN_SETTINGS_PRELOAD,
+        CHART,
+        ...args,
+      ],
       { cwd: folder, env },
     );
     let output = "";

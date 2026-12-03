@@ -3,11 +3,15 @@
  * Schema before the sweep takes a setting.
  * @module summ-sweep/settings
  *
- * What: the chain's facts are in the top `config.json`, under `pulsechain`,
- * and the owner's settings in `summ-sweep/config.json`, which git ignores
- * (`config-example.json` beside it shows the shape). `readSweepSettings`
- * reads both with crypto-price-fetchers' `readSettingsFile`
- * (`crypto-price-fetchers/lib/settings-file`) and holds each to its schema,
+ * What: the chain's facts are under `pulsechain` in the top settings: the
+ * shipped defaults, `config-example.json`, which git keeps and which holds
+ * every fact, with the owner's `config.json`, which git ignores, laid over
+ * them, fact by fact. The owner's settings are in `summ-sweep/config.json`,
+ * which git ignores (`config-example.json` beside it shows the shape).
+ * `readSweepSettings` reads them with crypto-price-fetchers' shared reader
+ * of settings files (`crypto-price-fetchers/lib/settings-file`), which
+ * every tool of the owner's projects reads its settings with, and holds
+ * each to its schema,
  * built from crypto-price-fetchers' kinds of value
  * (`crypto-price-fetchers/lib/settings-schema`), as LP Ranger checks its
  * settings: a file that is not JSON, a setting missing, a key the schema
@@ -24,13 +28,18 @@
  * `evm-address`.
  *
  * Fit: `command-line.js` calls `readSweepSettings` once the arguments are
- * parsed.
+ * parsed, and `fetch-amount-of-token-transferred.js`, at the repo's top,
+ * reads the chain's rpc endpoint with `readChainSettings`.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { isAddress } from "ethers";
-import { readSettingsFile } from "crypto-price-fetchers/lib/settings-file";
+import { projectConfigFileFor } from "crypto-price-fetchers/api-key-store";
+import {
+  readLaidSettings,
+  readSettingsFile,
+} from "crypto-price-fetchers/lib/settings-file";
 import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
 
 /**
@@ -65,14 +74,14 @@ const OWNER_ADDRESSES = Object.freeze({
 });
 
 /**
- * The JSON Schema of the top `config.json`, as the sweep reads it: the
- * chain's facts under `pulsechain`, each required, and `apiKeys`, which
- * crypto-price-fetchers' key store reads.
+ * The JSON Schema of the top settings, as the sweep reads them: the
+ * chain's facts under `pulsechain`, a group whose every fact the shipped
+ * defaults must hold, and `apiKeys`, which crypto-price-fetchers' key
+ * store reads.
  */
 export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["pulsechain"],
   properties: {
     apiKeys: {
       type: "array",
@@ -84,15 +93,6 @@ export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
     pulsechain: {
       type: "object",
       additionalProperties: false,
-      required: [
-        "chainId",
-        "rpcEndpoint",
-        "positionManager",
-        "wrappedCoin",
-        "spanBlocks",
-        "requestSpacingMs",
-        "batchSize",
-      ],
       properties: {
         chainId: KINDS.wholeAbove0,
         rpcEndpoint: KINDS.url,
@@ -170,19 +170,40 @@ function requiredSettings(file, name, schema, missing) {
 }
 
 /**
+ * Reads the chain's facts: `pulsechain` in the top `config-example.json`,
+ * with the owner's top `config.json` laid over it, fact by fact, or the
+ * file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its
+ * place, as a test names one of its own (crypto-price-fetchers'
+ * `projectConfigFileFor`, which its key store reads by too).
+ *
+ * @param {string} repoTop - The folder whose `config-example.json` and `config.json` are read
+ * @param {Object<string, string>} [env=process.env] - The environment, for `PROJECT_CONFIG_FILE_PATH`
+ * @returns {Object} The chain's facts, such as `rpcEndpoint`, PulseChain's rpc endpoint
+ * @throws {Error} When the shipped defaults are missing or leave a fact out, a file cannot be read or is not JSON, or has a problem its schema finds, every problem listed
+ */
+export function readChainSettings(repoTop, env = process.env) {
+  const ownFile = projectConfigFileFor(repoTop, env);
+  return readLaidSettings({
+    shippedFile: path.join(repoTop, "config-example.json"),
+    ownFile,
+    schema: CHAIN_SETTINGS_SCHEMA,
+    groups: ["pulsechain"],
+    formats: FORMATS,
+    shippedName: "config-example.json",
+    ownName:
+      ownFile === path.join(repoTop, "config.json") ? "config.json" : ownFile,
+  }).pulsechain;
+}
+
+/**
  * Reads the chain's facts and the owner's settings.
  *
- * @param {string} repoTop - The folder whose `config.json` and `summ-sweep/config.json` are read
- * @returns {{chain: Object, owner: Object}} The chain's facts, from the top `config.json`'s `pulsechain`, and the owner's settings
- * @throws {Error} When either file is missing, cannot be read, is not JSON, or has a problem its schema finds, every problem listed
+ * @param {string} repoTop - The folder whose `config-example.json`, `config.json` and `summ-sweep/config.json` are read
+ * @returns {{chain: Object, owner: Object}} The chain's facts, from the top settings' `pulsechain` (`readChainSettings`), and the owner's settings
+ * @throws {Error} When the shipped defaults or `summ-sweep/config.json` are missing, or a file cannot be read, is not JSON, or has a problem its schema finds, every problem listed
  */
 export function readSweepSettings(repoTop) {
-  const chain = requiredSettings(
-    path.join(repoTop, "config.json"),
-    "config.json",
-    CHAIN_SETTINGS_SCHEMA,
-    "The top config.json is missing",
-  ).pulsechain;
+  const chain = readChainSettings(repoTop);
   const owner = requiredSettings(
     path.join(repoTop, "summ-sweep", "config.json"),
     "summ-sweep/config.json",

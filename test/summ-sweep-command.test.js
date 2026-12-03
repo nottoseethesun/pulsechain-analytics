@@ -14,7 +14,10 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { readSweepSettings } from "../summ-sweep/settings.js";
+import {
+  readChainSettings,
+  readSweepSettings,
+} from "../summ-sweep/settings.js";
 import { argsFor, repo, runOn } from "./helpers/summ-sweep-command-run.js";
 import {
   POOL,
@@ -147,10 +150,10 @@ describe("runSummSweep", () => {
 
   it("refuses a requestSpacingMs Node's timers cannot keep, more than 2147483647 milliseconds", async () => {
     const top = repo();
-    const file = path.join(top, "config.json");
-    const settings = JSON.parse(fs.readFileSync(file, "utf8"));
-    settings.pulsechain.requestSpacingMs = 3000000000;
-    fs.writeFileSync(file, JSON.stringify(settings));
+    fs.writeFileSync(
+      path.join(top, "config.json"),
+      JSON.stringify({ pulsechain: { requestSpacingMs: 3000000000 } }),
+    );
 
     const run = await runOn(top, argsFor(top));
 
@@ -176,11 +179,12 @@ describe("runSummSweep", () => {
 
   it("refuses the chain's facts of the wrong kind in the top config.json, listing every problem, before it reads the chain", async () => {
     const top = repo();
-    const chain = JSON.parse(fs.readFileSync(path.join(top, "config.json")));
-    chain.pulsechain.batchSize = 0;
-    chain.pulsechain.wrappedCoin = WPLS.toLowerCase();
-    delete chain.pulsechain.spanBlocks;
-    fs.writeFileSync(path.join(top, "config.json"), JSON.stringify(chain));
+    fs.writeFileSync(
+      path.join(top, "config.json"),
+      JSON.stringify({
+        pulsechain: { batchSize: 0, wrappedCoin: WPLS.toLowerCase() },
+      }),
+    );
 
     const run = await runOn(top, argsFor(top));
 
@@ -188,11 +192,37 @@ describe("runSummSweep", () => {
     assert.equal(
       run.err,
       [
-        "config.json → pulsechain.spanBlocks is missing",
         `config.json → pulsechain.wrappedCoin must be an EIP-55 address; it is "${WPLS.toLowerCase()}"`,
         "config.json → pulsechain.batchSize must be a whole number above 0; it is 0",
         "",
       ].join("\n"),
+    );
+    assert.equal(run.chainMade, false);
+  });
+
+  it("lays the top config.json over the shipped chain's facts, fact by fact, and refuses shipped defaults that leave a fact out, before it reads the chain", async () => {
+    const top = repo();
+    const shippedFile = path.join(top, "config-example.json");
+    const shipped = JSON.parse(fs.readFileSync(shippedFile, "utf8"));
+    fs.writeFileSync(
+      path.join(top, "config.json"),
+      JSON.stringify({
+        pulsechain: { rpcEndpoint: "https://rpc.own.example" },
+      }),
+    );
+    assert.deepEqual(readChainSettings(top, {}), {
+      ...shipped.pulsechain,
+      rpcEndpoint: "https://rpc.own.example",
+    });
+    delete shipped.pulsechain.spanBlocks;
+    fs.writeFileSync(shippedFile, JSON.stringify(shipped));
+
+    const run = await runOn(top, argsFor(top));
+
+    assert.equal(run.code, 1);
+    assert.equal(
+      run.err,
+      "config-example.json → pulsechain.spanBlocks is missing\n",
     );
     assert.equal(run.chainMade, false);
   });
@@ -235,12 +265,12 @@ describe("runSummSweep", () => {
     });
   });
 
-  it("takes the committed top config.json and summ-sweep/config-example.json, which hold to their schemas", () => {
+  it("takes the committed top config-example.json and summ-sweep/config-example.json, which hold to their schemas", () => {
     const top = tempFolder("summ-sweep-committed-");
     fs.mkdirSync(path.join(top, "summ-sweep"));
     fs.copyFileSync(
-      path.join(REPO_TOP, "config.json"),
-      path.join(top, "config.json"),
+      path.join(REPO_TOP, "config-example.json"),
+      path.join(top, "config-example.json"),
     );
     fs.copyFileSync(
       path.join(REPO_TOP, "summ-sweep", "config-example.json"),

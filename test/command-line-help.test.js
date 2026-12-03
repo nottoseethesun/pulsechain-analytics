@@ -7,8 +7,11 @@
  * The checks are crypto-price-fetchers' (`crypto-price-fetchers/lib/command-line-help`),
  * the owner's repo of code his projects share, so every repo holds its help
  * to the same rule. Each command line runs in a child process, from the
- * repo's top folder, with no way to the owner's keys; a help is printed
- * before anything is asked of the chain or a service. `COMMAND_LINES`
+ * repo's top folder, with no way to the owner's keys, and with the owner's
+ * settings files handed to it empty through crypto-price-fetchers' preload
+ * of stand-in settings (`NO_OWN_SETTINGS`), named in each command line's
+ * own `env`; a help is
+ * printed before anything is asked of the chain or a service. `COMMAND_LINES`
  * lists the Summ sweep, the ratio chart, the balance checker, the Sheets
  * script's Node version, the key manager and its commands,
  * `bin/unlock-api-keys.sh`, which bash runs, and the bins of
@@ -35,9 +38,34 @@ import {
   helpOf,
   helpProblems,
 } from "crypto-price-fetchers/lib/command-line-help";
+import {
+  STAND_IN_SETTINGS_PRELOAD,
+  standInSettings,
+} from "crypto-price-fetchers/lib/stand-in-settings";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
+
+/**
+ * The owner's settings files a command line reads empty in their place,
+ * through crypto-price-fetchers' preload of stand-in settings: the ratio
+ * chart's and the balance checker's `config.json`, beside their files, and
+ * the top one, whose `apiKeys` the key store reads and whose chain facts
+ * the Summ sweep reads.
+ */
+const NO_OWN_SETTINGS = Object.freeze(
+  standInSettings({
+    [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: "{}",
+    [path.join(REPO_TOP, "check-token-balance", "config.json")]: "{}",
+    [path.join(REPO_TOP, "config.json")]: "{}",
+  }),
+);
+
+/** What each command line's help runs with: the preload, in NODE_OPTIONS, and the files it hands. */
+const HELP_ENV = Object.freeze({
+  NODE_OPTIONS: `--import=${STAND_IN_SETTINGS_PRELOAD}`,
+  ...NO_OWN_SETTINGS,
+});
 
 /** crypto-price-fetchers' bins, by name, each with the file it runs, from its package.json. */
 const DEPENDENCY_BINS = Object.freeze(
@@ -64,19 +92,21 @@ const DEPENDENCY_BINS = Object.freeze(
  * node unless `program` names a shell, and the subcommand, if any, whose
  * help is asked for.
  */
-const COMMAND_LINES = Object.freeze([
-  { file: "bin/end-user/summ-sweep.js", command: [] },
-  { file: "bin/end-user/pulse-token-ratio.js", command: [] },
-  { file: "bin/end-user/check-token-balance.js", command: [] },
-  { file: "bin/end-user/fetch-amount-of-token-transferred.js", command: [] },
-  { file: "bin/end-user/manage-api-keys.js", command: [] },
-  { file: "bin/end-user/manage-api-keys.js", command: ["set"] },
-  { file: "bin/end-user/manage-api-keys.js", command: ["rank"] },
-  { file: "bin/end-user/manage-api-keys.js", command: ["check-password"] },
-  { program: "bash", file: "bin/unlock-api-keys.sh", command: [] },
-  { file: DEPENDENCY_BINS["github-project-deps"], command: [] },
-  { file: DEPENDENCY_BINS["run-actionlint"], command: [] },
-]);
+const COMMAND_LINES = Object.freeze(
+  [
+    { file: "bin/end-user/summ-sweep.js", command: [] },
+    { file: "bin/end-user/pulse-token-ratio.js", command: [] },
+    { file: "bin/end-user/check-token-balance.js", command: [] },
+    { file: "bin/end-user/fetch-amount-of-token-transferred.js", command: [] },
+    { file: "bin/end-user/manage-api-keys.js", command: [] },
+    { file: "bin/end-user/manage-api-keys.js", command: ["set"] },
+    { file: "bin/end-user/manage-api-keys.js", command: ["rank"] },
+    { file: "bin/end-user/manage-api-keys.js", command: ["check-password"] },
+    { program: "bash", file: "bin/unlock-api-keys.sh", command: [] },
+    { file: DEPENDENCY_BINS["github-project-deps"], command: [] },
+    { file: DEPENDENCY_BINS["run-actionlint"], command: [] },
+  ].map((commandLine) => ({ ...commandLine, env: HELP_ENV })),
+);
 
 /**
  * The modules that declare a command for a command line run from another
@@ -149,7 +179,9 @@ describe("the list of command lines", () => {
  * `bin/end-user/` of a temp folder, beside a link to the tool's folder, with no
  * packages of the top folder's to resolve from. `--preserve-symlinks`
  * keeps the link's path, so the tool's modules look for packages in the
- * tool's folder, through the link, and in no folder of the repo.
+ * tool's folder, through the link, and in no folder of the repo. The
+ * settings preload hands the tool an empty config.json of the test's own
+ * in place of the owner's, which the tool would read through the link.
  *
  * @param {string} startFile - The start file's name in `bin/end-user/`
  * @param {string} toolFolder - The tool's folder, from the repo's top
@@ -170,10 +202,17 @@ function helpWithToolPackagesOnly(startFile, toolFolder) {
       process.execPath,
       [
         "--preserve-symlinks",
+        "--import",
+        STAND_IN_SETTINGS_PRELOAD,
         path.join(top, "bin", "end-user", startFile),
         "--help",
       ],
-      { cwd: top, encoding: "utf8", timeout: 30000 },
+      {
+        cwd: top,
+        env: { ...process.env, ...NO_OWN_SETTINGS },
+        encoding: "utf8",
+        timeout: 30000,
+      },
     );
   } finally {
     if (fs.existsSync(link)) fs.unlinkSync(link);
