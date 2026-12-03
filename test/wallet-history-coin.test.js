@@ -120,7 +120,7 @@ function plainCall(from, to, value) {
 }
 
 describe("paidTo", () => {
-  it("keeps the entries that paid the wallet, and none undone or moving no PLS", () => {
+  it("keeps the entries that paid the wallet, a call made under a delegatecall, as a proxy pays, among them, and none undone or moving no PLS", () => {
     const trace = [
       entry([], plainCall(WALLET, ROUTER, "0x0")),
       entry([0], plainCall(ROUTER, WALLET, "0x5")),
@@ -128,6 +128,7 @@ describe("paidTo", () => {
         ...plainCall(ROUTER, WALLET, "0x7"),
         callType: "delegatecall",
       }),
+      entry([1, 0], plainCall(ROUTER, WALLET, "0xc")),
       entry([2], { callType: "staticcall", from: ROUTER, to: WALLET }),
       entry([3], plainCall(ROUTER, WALLET, "0x9"), { error: "Reverted" }),
       entry([3, 0], plainCall(OTHER, WALLET, "0x4")),
@@ -154,6 +155,7 @@ describe("paidTo", () => {
 
     assert.deepEqual(paidTo(trace, WALLET), [
       { from: ROUTER, amount: 5n },
+      { from: ROUTER, amount: 12n },
       { from: OTHER, amount: 3n },
       { from: ROUTER, amount: 6n },
       { from: ROUTER, amount: 11n },

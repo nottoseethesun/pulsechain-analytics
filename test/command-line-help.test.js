@@ -7,8 +7,10 @@
  * The checks are crypto-price-fetchers' (`crypto-price-fetchers/lib/command-line-help`),
  * the owner's repo of code his projects share, so every repo holds its help
  * to the same rule. Each command line runs in a child process, from the
- * repo's top folder, with no way to the owner's keys; a help is printed
- * before anything is asked of the chain or a service. `COMMAND_LINES`
+ * repo's top folder, with no way to the owner's keys, and the ratio chart
+ * and the balance checker with an empty config.json of the test's own in
+ * place of the owner's (`helpers/stand-in-settings-preload.js`); a help is
+ * printed before anything is asked of the chain or a service. `COMMAND_LINES`
  * lists the Summ sweep, the ratio chart, the balance checker, the Sheets
  * script's Node version, the key manager and its commands,
  * `bin/unlock-api-keys.sh`, which bash runs, and the bins of
@@ -21,7 +23,12 @@
  * folder was installed.
  */
 
-import { describe, it } from "node:test";
+import {
+  after as afterAll,
+  before as beforeAll,
+  describe,
+  it,
+} from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -38,6 +45,17 @@ import {
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
+
+/** The preload that hands a tool a settings file of the test's own. */
+const SETTINGS_PRELOAD = fileURLToPath(
+  new URL("./helpers/stand-in-settings-preload.js", import.meta.url),
+);
+
+/** The settings the ratio chart and the balance checker read in place of the owner's `config.json`: none. */
+const NO_OWN_SETTINGS = JSON.stringify({
+  "chart-price-ratio/config.json": "{}",
+  "check-token-balance/config.json": "{}",
+});
 
 /** crypto-price-fetchers' bins, by name, each with the file it runs, from its package.json. */
 const DEPENDENCY_BINS = Object.freeze(
@@ -87,6 +105,33 @@ const COMMAND_MODULES = Object.freeze({
   "chart-price-ratio/ratio-command.js": "bin/end-user/pulse-token-ratio.js",
   "check-token-balance/balance-command.js":
     "bin/end-user/check-token-balance.js",
+});
+
+/** The two variables the tests set while they run, as they were before. */
+const ENVIRONMENT_BEFORE = Object.freeze({
+  NODE_OPTIONS: process.env.NODE_OPTIONS,
+  STAND_IN_SETTINGS: process.env.STAND_IN_SETTINGS,
+});
+
+/*-
+ *  TEST-ONLY change to this process's environment while this file's tests
+ *  run, put back after them: crypto-price-fetchers' `helpOf` and
+ *  `helpIntoClosedPipe` hand each command line this process's environment,
+ *  and no preload of their own, so the settings preload is named in
+ *  NODE_OPTIONS, and hands the ratio chart and the balance checker an empty
+ *  config.json of the test's own in place of the owner's.
+ */
+beforeAll(() => {
+  process.env.NODE_OPTIONS =
+    `${ENVIRONMENT_BEFORE.NODE_OPTIONS ?? ""} --import=${SETTINGS_PRELOAD}`.trim();
+  process.env.STAND_IN_SETTINGS = NO_OWN_SETTINGS;
+});
+
+afterAll(() => {
+  for (const [name, value] of Object.entries(ENVIRONMENT_BEFORE)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
 });
 
 describe("every command line's help", () => {
@@ -149,7 +194,9 @@ describe("the list of command lines", () => {
  * `bin/end-user/` of a temp folder, beside a link to the tool's folder, with no
  * packages of the top folder's to resolve from. `--preserve-symlinks`
  * keeps the link's path, so the tool's modules look for packages in the
- * tool's folder, through the link, and in no folder of the repo.
+ * tool's folder, through the link, and in no folder of the repo. The
+ * settings preload hands the tool an empty config.json of the test's own
+ * in place of the owner's, which the tool would read through the link.
  *
  * @param {string} startFile - The start file's name in `bin/end-user/`
  * @param {string} toolFolder - The tool's folder, from the repo's top
@@ -170,10 +217,17 @@ function helpWithToolPackagesOnly(startFile, toolFolder) {
       process.execPath,
       [
         "--preserve-symlinks",
+        "--import",
+        SETTINGS_PRELOAD,
         path.join(top, "bin", "end-user", startFile),
         "--help",
       ],
-      { cwd: top, encoding: "utf8", timeout: 30000 },
+      {
+        cwd: top,
+        env: { ...process.env, STAND_IN_SETTINGS: NO_OWN_SETTINGS },
+        encoding: "utf8",
+        timeout: 30000,
+      },
     );
   } finally {
     if (fs.existsSync(link)) fs.unlinkSync(link);

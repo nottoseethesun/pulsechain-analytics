@@ -17,7 +17,10 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { getTokenTransferred } from "../fetch-amount-of-token-transferred.js";
 import {
   TOKEN,
@@ -30,6 +33,9 @@ import {
   useStandInChain,
   useEthersOwnHttp,
 } from "./helpers/ethers-stand-in.js";
+
+/** The repo's top folder, whose settings name PulseChain's rpc endpoint. */
+const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
 describe("getTokenTransferred, the Node script", () => {
   after(useEthersOwnHttp);
@@ -58,6 +64,49 @@ describe("getTokenTransferred, the Node script", () => {
       }
     });
   }
+
+  it("asks the endpoint it is given, and, given none, the one the repo's top settings name", async () => {
+    const urls = [];
+    useStandInChain(standInChain(250n), urls);
+    await getTokenTransferred(
+      TRANSACTION,
+      TOKEN,
+      WALLET,
+      "https://rpc.given.example",
+    );
+    assert.deepEqual([...new Set(urls)], ["https://rpc.given.example"]);
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-endpoint-"));
+    const settings = path.join(folder, "config.json");
+    const shipped = JSON.parse(
+      fs.readFileSync(path.join(REPO_TOP, "config-example.json"), "utf8"),
+    );
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({
+        ...shipped,
+        pulsechain: {
+          ...shipped.pulsechain,
+          rpcEndpoint: "https://rpc.moved.example",
+        },
+      }),
+    );
+    urls.length = 0;
+    /*-
+     *  TEST-ONLY change to the process's environment, for this call alone:
+     *  the module reads the top settings when it is called, from the file
+     *  PROJECT_CONFIG_FILE_PATH names, and the variable is put back after.
+     */
+    const named = process.env.PROJECT_CONFIG_FILE_PATH;
+    process.env.PROJECT_CONFIG_FILE_PATH = settings;
+    try {
+      await getTokenTransferred(TRANSACTION, TOKEN, WALLET);
+    } finally {
+      if (named === undefined) delete process.env.PROJECT_CONFIG_FILE_PATH;
+      else process.env.PROJECT_CONFIG_FILE_PATH = named;
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+    assert.deepEqual([...new Set(urls)], ["https://rpc.moved.example"]);
+  });
 
   it("takes the addresses in any case", async () => {
     useStandInChain(standInChain(250n));

@@ -8,8 +8,10 @@
  * The settings files are written in a temp folder of the test's own,
  * removed afterwards. Since the checker reads the files beside its own
  * files, a run with a file of the test's is a run of a copy of the
- * checker's files in that folder, its committed config-example.json
- * among them, whose `node_modules` is a link to the checker's own. A run
+ * checker's files in that folder, whose `node_modules` is a link to the
+ * checker's own, and whose config-example.json holds the committed
+ * settings with an endpoint of the test's own, so a run tells the shipped
+ * default from one written in the code. A run
  * whose settings the checker takes is given `--block abc`, which the
  * checker refuses as it parses, so it asks no chain; a run whose settings
  * are refused stops before its action, on the file's problems, so it asks
@@ -39,6 +41,9 @@ const TEST_SHIPPED = Object.freeze({
   defaultRpc: "https://shipped.example.com",
 });
 
+/** The copy's shipped default endpoint, which no code holds. */
+const COPY_SHIPPED_RPC = "https://rpc.moved.example";
+
 /** A wallet. */
 const WALLET = `0x${"5e".repeat(20)}`;
 
@@ -50,14 +55,11 @@ before(() => {
   copy = path.join(folder, "check-token-balance");
   fs.mkdirSync(copy);
   for (const file of fs.readdirSync(CHECKER_FOLDER)) {
-    if (
-      file.endsWith(".js") ||
-      file === "package.json" ||
-      file === "config-example.json"
-    ) {
+    if (file.endsWith(".js") || file === "package.json") {
       fs.copyFileSync(path.join(CHECKER_FOLDER, file), path.join(copy, file));
     }
   }
+  writeCopyShipped();
   fs.symlinkSync(
     path.join(CHECKER_FOLDER, "node_modules"),
     path.join(copy, "node_modules"),
@@ -119,9 +121,18 @@ function runWith(configText, block = "abc") {
   ]);
 }
 
-/** The shipped default endpoint, as the committed config-example.json names it. */
-function shippedRpc() {
-  return JSON.parse(fs.readFileSync(SHIPPED, "utf8")).defaultRpc;
+/**
+ * Writes the copy's config-example.json: the committed settings, with the
+ * copy's own endpoint.
+ *
+ * @returns {void}
+ */
+function writeCopyShipped() {
+  const committed = JSON.parse(fs.readFileSync(SHIPPED, "utf8"));
+  fs.writeFileSync(
+    path.join(copy, "config-example.json"),
+    JSON.stringify({ ...committed, defaultRpc: COPY_SHIPPED_RPC }),
+  );
 }
 
 describe("readShippedSettings", () => {
@@ -226,11 +237,11 @@ describe("check-token-balance/index.js, with a config.json it refuses", () => {
     assert.doesNotMatch(ended.stderr, /defaultRpc/);
   });
 
-  it("shows the shipped default in --help", () => {
+  it("shows the shipped default, read from config-example.json, in --help", () => {
     const ended = runCopy("{ not json", ["--help"]);
     assert.equal(ended.status, 0, ended.stderr);
     assert.ok(
-      ended.stdout.includes(`(default: "${shippedRpc()}")`),
+      ended.stdout.includes(`(default: "${COPY_SHIPPED_RPC}")`),
       ended.stdout,
     );
   });
@@ -241,7 +252,7 @@ describe("check-token-balance/index.js, on its shipped defaults", () => {
     const ended = runCopy(null, ["--help"]);
     assert.equal(ended.status, 0, ended.stderr);
     assert.ok(
-      ended.stdout.includes(`(default: "${shippedRpc()}")`),
+      ended.stdout.includes(`(default: "${COPY_SHIPPED_RPC}")`),
       ended.stdout,
     );
     assert.match(ended.stderr, /--rpc defaults to the shipped default/);
@@ -262,7 +273,7 @@ describe("check-token-balance/index.js, on its shipped defaults", () => {
         "Error: check-token-balance/config-example.json → defaultRpc is missing\n",
       );
     } finally {
-      fs.copyFileSync(SHIPPED, shippedCopy);
+      writeCopyShipped();
     }
   });
 });

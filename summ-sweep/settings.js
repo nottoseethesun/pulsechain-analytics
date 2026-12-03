@@ -24,7 +24,8 @@
  * `evm-address`.
  *
  * Fit: `command-line.js` calls `readSweepSettings` once the arguments are
- * parsed.
+ * parsed, and `fetch-amount-of-token-transferred.js`, at the repo's top,
+ * reads the chain's rpc endpoint with `readChainSettings`.
  */
 
 import fs from "node:fs";
@@ -170,19 +171,46 @@ function requiredSettings(file, name, schema, missing) {
 }
 
 /**
+ * Reads the chain's facts: the top `config.json`'s `pulsechain`, or that
+ * of the file the environment variable `PROJECT_CONFIG_FILE_PATH` names
+ * in its place, as a test names one of its own.
+ *
+ * @param {string} repoTop - The folder whose `config.json` is read
+ * @param {Object<string, string>} [env=process.env] - The environment, for `PROJECT_CONFIG_FILE_PATH`
+ * @returns {Object} The chain's facts, such as `rpcEndpoint`, PulseChain's rpc endpoint
+ * @throws {Error} When the file is missing, cannot be read, is not JSON, or has a problem its schema finds, every problem listed
+ */
+export function readChainSettings(repoTop, env = process.env) {
+  const named = env.PROJECT_CONFIG_FILE_PATH;
+  const place =
+    typeof named === "string" && named !== ""
+      ? {
+          file: named,
+          name: named,
+          missing: `${named}, which PROJECT_CONFIG_FILE_PATH names, is missing`,
+        }
+      : {
+          file: path.join(repoTop, "config.json"),
+          name: "config.json",
+          missing: "The top config.json is missing",
+        };
+  return requiredSettings(
+    place.file,
+    place.name,
+    CHAIN_SETTINGS_SCHEMA,
+    place.missing,
+  ).pulsechain;
+}
+
+/**
  * Reads the chain's facts and the owner's settings.
  *
  * @param {string} repoTop - The folder whose `config.json` and `summ-sweep/config.json` are read
- * @returns {{chain: Object, owner: Object}} The chain's facts, from the top `config.json`'s `pulsechain`, and the owner's settings
+ * @returns {{chain: Object, owner: Object}} The chain's facts, from the top `config.json`'s `pulsechain` (`readChainSettings`), and the owner's settings
  * @throws {Error} When either file is missing, cannot be read, is not JSON, or has a problem its schema finds, every problem listed
  */
 export function readSweepSettings(repoTop) {
-  const chain = requiredSettings(
-    path.join(repoTop, "config.json"),
-    "config.json",
-    CHAIN_SETTINGS_SCHEMA,
-    "The top config.json is missing",
-  ).pulsechain;
+  const chain = readChainSettings(repoTop);
   const owner = requiredSettings(
     path.join(repoTop, "summ-sweep", "config.json"),
     "summ-sweep/config.json",

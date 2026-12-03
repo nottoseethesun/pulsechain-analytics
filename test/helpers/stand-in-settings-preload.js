@@ -32,6 +32,22 @@ const STAND_INS = new Map(
 
 const readFileSync = fs.readFileSync;
 
+/**
+ * The full path of a file read, through any link on its way, so a file a
+ * tool reads through a link to its folder, as a test of its start file
+ * makes one, is known as the tool's own; a file that is not there keeps
+ * the path it was read at.
+ *
+ * @param {string|URL} file - The file, as the read names it
+ * @returns {string} Its full path
+ */
+function realPathOf(file) {
+  const asPath = path.resolve(
+    file instanceof URL ? fileURLToPath(file) : String(file),
+  );
+  return fs.existsSync(asPath) ? fs.realpathSync(asPath) : asPath;
+}
+
 /*-
  *  TEST-ONLY global swap: the tools read their settings with
  *  `fs.readFileSync`, through crypto-price-fetchers' `readSettingsFile`, at
@@ -40,7 +56,5 @@ const readFileSync = fs.readFileSync;
  *  command line, so the swap is never seen outside that process, and it
  *  ends with the process.
  */
-fs.readFileSync = (file, ...rest) => {
-  const asPath = file instanceof URL ? fileURLToPath(file) : String(file);
-  return STAND_INS.get(path.resolve(asPath)) ?? readFileSync(file, ...rest);
-};
+fs.readFileSync = (file, ...rest) =>
+  STAND_INS.get(realPathOf(file)) ?? readFileSync(file, ...rest);

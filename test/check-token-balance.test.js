@@ -30,6 +30,11 @@ import {
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
+/** The preload that hands the checker a settings file of the test's own. */
+const SETTINGS_PRELOAD = fileURLToPath(
+  new URL("./helpers/stand-in-settings-preload.js", import.meta.url),
+);
+
 /** An rpc endpoint on this computer that refuses every connection. */
 const REFUSING_RPC = "http://127.0.0.1:1";
 
@@ -167,7 +172,9 @@ async function startStandInEndpoint(firstBlockTime = FIRST_BLOCK_TIME) {
 
 /**
  * Runs the balance checker, as its owner runs it, through its start file,
- * from the repo's top folder.
+ * from the repo's top folder, with an empty `config.json` of the test's
+ * own in place of the owner's (`helpers/stand-in-settings-preload.js`), so
+ * it runs on its shipped defaults.
  *
  * @param {string[]} args - Its arguments
  * @returns {Promise<{status: number, stdout: string, stderr: string}>} How it ended, and what it printed
@@ -176,9 +183,20 @@ function runChecker(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
-      ["bin/end-user/check-token-balance.js", ...args],
+      [
+        "--import",
+        SETTINGS_PRELOAD,
+        "bin/end-user/check-token-balance.js",
+        ...args,
+      ],
       {
         cwd: REPO_TOP,
+        env: {
+          ...process.env,
+          STAND_IN_SETTINGS: JSON.stringify({
+            "check-token-balance/config.json": "{}",
+          }),
+        },
         timeout: 30_000,
       },
     );

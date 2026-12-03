@@ -30,21 +30,20 @@ const SETTINGS_PRELOAD = fileURLToPath(
 );
 
 /**
- * Runs a command line with a settings file standing in with text the
- * test gives.
+ * Runs a command line with settings files standing in with text the test
+ * gives.
  *
  * @param {string} script - The command line, from the repo's top folder
- * @param {string} settingsFile - The settings file, from the repo's top folder
- * @param {string} settingsText - The text that file is to give
+ * @param {Object<string, string>} standIns - Each settings file, by its path from the repo's top folder, with the text it is to give
  * @param {string[]} args - The arguments
  * @returns {import('node:child_process').SpawnSyncReturns<string>} The run
  */
-function runWithSettings(script, settingsFile, settingsText, args) {
+function runWithSettings(script, standIns, args) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-refused-"));
   const env = {
     ...process.env,
     API_KEYS_FILE_PATH: path.join(folder, "no-api-keys.json"),
-    STAND_IN_SETTINGS: JSON.stringify({ [settingsFile]: settingsText }),
+    STAND_IN_SETTINGS: JSON.stringify(standIns),
   };
   delete env.API_KEYS_PASSWORD;
   try {
@@ -76,20 +75,24 @@ const TOKENS = [
 
 describe("the ratio chart, with config.json refused", () => {
   const refused = JSON.stringify({ maxCandles: 0 });
-  const run = (args) =>
+  const run = (args, standIns = {}) =>
     runWithSettings(
       "bin/end-user/pulse-token-ratio.js",
-      "chart-price-ratio/config.json",
-      refused,
+      { "chart-price-ratio/config.json": refused, ...standIns },
       args,
     );
 
-  it("answers --help with its help, its defaults the shipped ones", () => {
-    const help = run(["--help"]);
+  it("answers --help with its help, its defaults the shipped ones, read from config-example.json", () => {
+    const moved = {
+      ...shipped("chart-price-ratio/config-example.json"),
+      maxCandles: 77,
+    };
+    const help = run(["--help"], {
+      "chart-price-ratio/config-example.json": JSON.stringify(moved),
+    });
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^Usage: pulse-token-ratio/);
-    const { maxCandles } = shipped("chart-price-ratio/config-example.json");
-    assert.ok(help.stdout.includes(`(default: ${maxCandles})`), help.stdout);
+    assert.ok(help.stdout.includes("(default: 77)"), help.stdout);
   });
 
   it("stops any other run, with exit code 1, on the file's problems", () => {
@@ -110,8 +113,7 @@ describe("the ratio chart, with its shipped defaults refused", () => {
     assert.equal(typeof maxCandles, "number");
     const help = runWithSettings(
       "bin/end-user/pulse-token-ratio.js",
-      "chart-price-ratio/config-example.json",
-      JSON.stringify(rest),
+      { "chart-price-ratio/config-example.json": JSON.stringify(rest) },
       ["--help"],
     );
     assert.equal(help.status, 1);
@@ -125,20 +127,27 @@ describe("the ratio chart, with its shipped defaults refused", () => {
 
 describe("the balance checker, with config.json refused", () => {
   const refused = JSON.stringify({ defaultRpc: "not an url" });
-  const run = (args) =>
+  const run = (args, standIns = {}) =>
     runWithSettings(
       "bin/end-user/check-token-balance.js",
-      "check-token-balance/config.json",
-      refused,
+      { "check-token-balance/config.json": refused, ...standIns },
       args,
     );
 
-  it("answers --help with its help, its default the shipped one", () => {
-    const help = run(["--help"]);
+  it("answers --help with its help, its default the shipped one, read from config-example.json", () => {
+    const moved = {
+      ...shipped("check-token-balance/config-example.json"),
+      defaultRpc: "https://rpc.moved.example",
+    };
+    const help = run(["--help"], {
+      "check-token-balance/config-example.json": JSON.stringify(moved),
+    });
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /^Usage: check-token-balance/);
-    const { defaultRpc } = shipped("check-token-balance/config-example.json");
-    assert.ok(help.stdout.includes(`(default: "${defaultRpc}")`), help.stdout);
+    assert.ok(
+      help.stdout.includes('(default: "https://rpc.moved.example")'),
+      help.stdout,
+    );
   });
 
   it("stops any other run, with exit code 1, on the file's problems", () => {

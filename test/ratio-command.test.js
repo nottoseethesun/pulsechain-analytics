@@ -84,8 +84,20 @@ function writeSettings(name, settings) {
  * @returns {{options?: Object, code?: string, error?: string}} The options parsed, or the code and message of the refusal
  */
 function parse(settings, args = []) {
+  return parseWith(buildRatioCommand(settings), args);
+}
+
+/**
+ * Parses an argument list with a command already built, in the test's
+ * thread.
+ *
+ * @param {import('commander').Command} built - The command
+ * @param {string[]} args - The arguments after the two tokens
+ * @returns {{options?: Object, code?: string, error?: string}} The options parsed, or the code and message of the refusal
+ */
+function parseWith(built, args = []) {
   let error = "";
-  const command = buildRatioCommand(settings)
+  const command = built
     .exitOverride()
     .configureOutput({
       writeOut: () => {},
@@ -178,11 +190,11 @@ describe("the settings files", () => {
 });
 
 describe("buildRatioCommand, with the settings", () => {
-  it("takes the settings, the shipped defaults with config.json laid over them, as the options' defaults", () => {
+  it("takes the settings, the shipped defaults with a config.json it accepts laid over them, as the options' defaults (ratioCommandFrom)", () => {
     const own = readOwnRatioSettings(
       writeSettings("config.json", { maxCandles: 500, moralis: { days: 30 } }),
     );
-    const { options } = parse(laidRatioSettings(SHIPPED, own));
+    const { options } = parseWith(ratioCommandFrom(SHIPPED, () => own));
     assert.equal(options.maxCandles, 500);
     assert.equal(options.moralisDays, 30);
     assert.equal(options.moralisChain, SHIPPED.moralis.chain);
@@ -273,7 +285,7 @@ describe("ratioCommandFrom, when config.json is refused", () => {
   function parseRefused(args) {
     let error = "";
     let out = "";
-    const command = ratioCommandFrom(SHIPPED, () => {
+    const command = ratioCommandFrom({ ...SHIPPED, maxCandles: 77 }, () => {
       throw new Error(
         "chart-price-ratio/config.json → maxCandles must be a whole number above 0; it is 0",
       );
@@ -296,10 +308,10 @@ describe("ratioCommandFrom, when config.json is refused", () => {
     return { code: "parsed", error, out };
   }
 
-  it("answers --help with the help, its defaults the shipped ones", () => {
+  it("answers --help with the help, its defaults the shipped ones it is handed", () => {
     const run = parseRefused(["--help"]);
     assert.equal(run.code, "commander.helpDisplayed");
-    assert.ok(run.out.includes(`(default: ${SHIPPED.maxCandles})`), run.out);
+    assert.ok(run.out.includes("(default: 77)"), run.out);
   });
 
   it("stops a run before its action, on the file's problems", () => {

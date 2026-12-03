@@ -193,7 +193,9 @@ schemas:
   run from the top folder never reads the top `config.json`:
   `check-token-balance/settings.js`.
 - The top `config.json`'s `pulsechain` and `summ-sweep/config.json`:
-  `summ-sweep/settings.js`.
+  `summ-sweep/settings.js`, whose `readChainSettings` also gives
+  `fetch-amount-of-token-transferred.js` its rpc endpoint, so none is
+  written in its code.
 - The Sheets script's Node version's `config.json`: `CONFIG_SCHEMAS` in
   `bin/end-user/fetch-amount-of-token-transferred.js`,
   an http or https url as `config.rpcUrl` and no other field, which
@@ -379,8 +381,10 @@ holds the stand-ins:
   tell that each prompt read in raw mode and left it.
 - `stand-in-settings-preload.js` hands the ratio chart or the balance
   checker, run in a child process, a settings file of the test's own,
-  from an environment variable, since each reads the `config.json` beside
-  its own files and a test never writes a file git keeps.
+  from an environment variable, since each reads the settings files beside
+  its own files, its `config.json` the owner's own, which no test reads;
+  every run of either tool a test starts is handed one, empty unless the
+  test gives settings.
 - `known-bug.js` declares a known-bug test, described below.
 - `stand-in-wallet-chain.js` is a PulseChain endpoint held in memory for
   `wallet-history/`, built from blocks a test describes, with the coins
