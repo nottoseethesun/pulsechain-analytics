@@ -142,9 +142,9 @@ that of each command line, and `test/repo-checks.test.js` holds the
 tracked files to its repo checks (`crypto-price-fetchers/lib/repo-checks`):
 every EVM address in EIP-55's form, every npm target named in
 `docs/project-commands.md`, every test file and helper named in the
-docs, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, with `.` or `..` as its first part, at a file or folder it keeps, and a
-`config-example.json` beside every
-`config.json`, holding what a committed `config.json` holds.
+docs, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, with `.` or `..` as its first part, at a file or folder it keeps, no
+committed `config.json`, and a `config-example.json` beside every one
+the `.gitignore` names.
 
 The Summ sweep, which compares a wallet's history with its records in
 Summ (below), writes what its command line catches through
@@ -170,8 +170,10 @@ deepest active pair that lists it first.
 Each settings file in JSON is checked against its JSON Schema, a
 description in JSON of the keys the file may hold and the kind of value
 each takes, before a tool takes a setting, as LP Ranger checks its
-settings: crypto-price-fetchers' `readSettingsFile`
-(`crypto-price-fetchers/lib/settings-file`) reads the file, and each
+settings: crypto-price-fetchers' shared reader of settings files
+(`crypto-price-fetchers/lib/settings-file`), which every tool of the
+owner's projects reads its settings with, keeping no copy of its steps
+(the owner's rule), reads the file, and each
 schema is built from its kinds of value
 (`crypto-price-fetchers/lib/settings-schema`), checked by Ajv, an npm
 package that checks JSON against a schema, on draft 2020-12, strict. An
@@ -192,7 +194,8 @@ schemas:
 - `check-token-balance/config.json`, read beside the checker's files, so a
   run from the top folder never reads the top `config.json`:
   `check-token-balance/settings.js`.
-- The top `config.json`'s `pulsechain` and `summ-sweep/config.json`:
+- The top `config-example.json`'s `pulsechain`, with the owner's top
+  `config.json` laid over it fact by fact, and `summ-sweep/config.json`:
   `summ-sweep/settings.js`, whose `readChainSettings` also gives
   `fetch-amount-of-token-transferred.js` its rpc endpoint, so none is
   written in its code.
@@ -219,12 +222,13 @@ with the owner's go-ahead.
 Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores, and which holds the file's settings
 with their default values. The owner's rule is that no `config.json` is
-committed: the tools' are the owner's, which git ignores, and the top
-one, which git still keeps, holds the same settings as its example. The Summ sweep's example shows
+committed: each is the owner's, which git ignores, the top one among
+them. The Summ sweep's example shows
 the shape of the owner's own settings with made-up values. The Sheets
 script's Node version's example holds the endpoint written in the `.gs`.
-The repo checks (crypto-price-fetchers, above) find a `config.json` with
-no example, and an example that differs from its committed `config.json`.
+The repo checks (crypto-price-fetchers, above) find a committed
+`config.json`, and a `config.json` the `.gitignore` names with no example
+beside it. No test reads the owner's `config.json`.
 
 ## Docs
 
@@ -379,13 +383,12 @@ holds the stand-ins:
   a test starts, two pipes, a stand-in terminal: it marks both a terminal
   and gives stdin a raw mode, each turn of which it logs, so a test can
   tell that each prompt read in raw mode and left it.
-- `stand-in-settings-preload.js` hands the ratio chart or the balance
-  checker, run in a child process, a settings file of the test's own,
-  from an environment variable, since each reads the settings files beside
-  its own files, its `config.json` the owner's own, which no test reads;
-  every run of either tool a test starts is handed one, empty unless the
-  test gives settings.
 - `known-bug.js` declares a known-bug test, described below.
+- crypto-price-fetchers' preload of stand-in settings
+  (`crypto-price-fetchers/lib/stand-in-settings`) hands a program a test
+  starts the owner's settings files empty, or the test's own text for
+  them, since each tool reads the settings files beside its own files, so
+  no test reads the owner's `config.json`.
 - `stand-in-wallet-chain.js` is a PulseChain endpoint held in memory for
   `wallet-history/`, built from blocks a test describes, with the coins
   each position was owed for the position manager's `positions`. It works
@@ -450,7 +453,8 @@ from before the range in its first collect within it: that collect is
 reported, never split, and its coins Summ lacks become questions, and so
 is each later collect until the range's Collect events have paid out all
 it was owed then. The
-chain's facts are in the top `config.json`, under `pulsechain`; the owner's
+chain's facts are in the top `config-example.json`, under `pulsechain`,
+with the owner's top `config.json` laid over them; the owner's
 settings (his template's path, his LP Ranger checkout, his own wallets,
 his spam and income tokens, each token's symbols in Summ and in a csv) are
 in `summ-sweep/config.json`, which git ignores; `config-example.json`

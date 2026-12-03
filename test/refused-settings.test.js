@@ -7,10 +7,12 @@
  * are, every run stops on that file's problems, `--help` among them.
  * @module test/refused-settings.test
  *
- * Each tool reads the settings files beside its own files, files git
- * keeps, so the test hands it a refused one through
- * `helpers/stand-in-settings-preload.js`, never by writing the file. Each
- * run has a key file of its own and no `API_KEYS_PASSWORD`.
+ * Each tool reads the settings files beside its own files, so the test
+ * hands it a refused one through crypto-price-fetchers' preload of
+ * stand-in settings (`crypto-price-fetchers/lib/stand-in-settings`), never
+ * by writing the file, and hands it the top `config.json`, whose `apiKeys`
+ * the key store reads, empty, in place of the owner's. Each run has a key
+ * file of its own and no `API_KEYS_PASSWORD`.
  */
 
 import { describe, it } from "node:test";
@@ -20,18 +22,17 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  STAND_IN_SETTINGS_PRELOAD,
+  standInSettings,
+} from "crypto-price-fetchers/lib/stand-in-settings";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
-/** The preload that hands a tool a settings file of the test's own. */
-const SETTINGS_PRELOAD = fileURLToPath(
-  new URL("./helpers/stand-in-settings-preload.js", import.meta.url),
-);
-
 /**
  * Runs a command line with settings files standing in with text the test
- * gives.
+ * gives, and the top `config.json` empty.
  *
  * @param {string} script - The command line, from the repo's top folder
  * @param {Object<string, string>} standIns - Each settings file, by its path from the repo's top folder, with the text it is to give
@@ -40,16 +41,29 @@ const SETTINGS_PRELOAD = fileURLToPath(
  */
 function runWithSettings(script, standIns, args) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-refused-"));
+  const files = { "config.json": "{}", ...standIns };
   const env = {
     ...process.env,
     API_KEYS_FILE_PATH: path.join(folder, "no-api-keys.json"),
-    STAND_IN_SETTINGS: JSON.stringify(standIns),
+    ...standInSettings(
+      Object.fromEntries(
+        Object.entries(files).map(([file, text]) => [
+          path.join(REPO_TOP, file),
+          text,
+        ]),
+      ),
+    ),
   };
   delete env.API_KEYS_PASSWORD;
   try {
     return spawnSync(
       process.execPath,
-      ["--import", SETTINGS_PRELOAD, path.join(REPO_TOP, script), ...args],
+      [
+        "--import",
+        STAND_IN_SETTINGS_PRELOAD,
+        path.join(REPO_TOP, script),
+        ...args,
+      ],
       { env, cwd: folder, encoding: "utf8", timeout: 30000 },
     );
   } finally {

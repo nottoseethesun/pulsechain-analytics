@@ -8,9 +8,10 @@
  * folder, which git keeps, with `config.json`, beside it, laid over them:
  * a setting in `config.json` takes the place of the same one, and a
  * setting of `dextools` or `moralis` the place of the same one in its
- * group (`laidRatioSettings`). Each file is read with
- * crypto-price-fetchers' `readSettingsFile`
- * (`crypto-price-fetchers/lib/settings-file`) and checked against
+ * group (`laidRatioSettings`). Each file is read with crypto-price-fetchers'
+ * shared reader of settings files (`crypto-price-fetchers/lib/settings-file`),
+ * which every tool of the owner's projects reads its settings with, and
+ * checked against
  * `RATIO_SETTINGS_SCHEMA`, their JSON Schema, built from
  * crypto-price-fetchers' kinds of value
  * (`crypto-price-fetchers/lib/settings-schema`), as LP Ranger checks its
@@ -50,7 +51,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Argument, Command, InvalidArgumentError, Option } from "commander";
 import { checkConflicts } from "crypto-price-fetchers/lib/option-conflicts";
-import { readSettingsFile } from "crypto-price-fetchers/lib/settings-file";
+import {
+  laySettings,
+  readOwnSettings,
+  readShippedSettings,
+} from "crypto-price-fetchers/lib/settings-file";
 import {
   asWholeNumber,
   KINDS,
@@ -112,36 +117,24 @@ export const RATIO_SETTINGS_SCHEMA = Object.freeze({
   },
 });
 
-/**
- * The JSON Schema of the shipped defaults: `RATIO_SETTINGS_SCHEMA`, with
- * every setting required, each of `dextools`' and `moralis`' among them.
- */
-const SHIPPED_SETTINGS_SCHEMA = Object.freeze({
-  ...RATIO_SETTINGS_SCHEMA,
-  required: Object.keys(RATIO_SETTINGS_SCHEMA.properties),
-  properties: Object.fromEntries(
-    Object.entries(RATIO_SETTINGS_SCHEMA.properties).map(([name, kind]) => [
-      name,
-      kind.type === "object"
-        ? { ...kind, required: Object.keys(kind.properties) }
-        : kind,
-    ]),
-  ),
-});
+/** The settings that are groups of fields, which config.json may give in part. */
+const GROUPS = Object.freeze(["dextools", "moralis"]);
 
 /**
  * Reads the shipped defaults, checked against the schema, with every
- * setting required.
+ * setting required, each of `dextools`' and `moralis`' among them
+ * (crypto-price-fetchers' `readShippedSettings`).
  *
  * @param {string} [file] - The shipped defaults: config-example.json in the chart's folder, unless a test names another
  * @returns {Object} The settings
  * @throws {Error} When the file is missing, cannot be read, is not JSON, or has a problem the schema finds, a setting left out among them, every problem listed
  */
 export function readShippedRatioSettings(file = SHIPPED_FILE) {
-  return readSettingsFile(file, {
-    required: true,
-    schema: SHIPPED_SETTINGS_SCHEMA,
-    name: "chart-price-ratio/config-example.json",
+  return readShippedSettings({
+    shippedFile: file,
+    schema: RATIO_SETTINGS_SCHEMA,
+    groups: GROUPS,
+    shippedName: "chart-price-ratio/config-example.json",
   });
 }
 
@@ -154,9 +147,10 @@ export function readShippedRatioSettings(file = SHIPPED_FILE) {
  * @throws {Error} When the file cannot be read, is not JSON, or has a problem the schema finds, every problem listed
  */
 export function readOwnRatioSettings(file = OWN_FILE) {
-  return readSettingsFile(file, {
+  return readOwnSettings({
+    ownFile: file,
     schema: RATIO_SETTINGS_SCHEMA,
-    name: "chart-price-ratio/config.json",
+    ownName: "chart-price-ratio/config.json",
   });
 }
 
@@ -170,12 +164,7 @@ export function readOwnRatioSettings(file = OWN_FILE) {
  * @returns {Object} The settings
  */
 export function laidRatioSettings(shipped, own) {
-  return {
-    ...shipped,
-    ...own,
-    dextools: { ...shipped.dextools, ...own.dextools },
-    moralis: { ...shipped.moralis, ...own.moralis },
-  };
+  return laySettings(shipped, own, GROUPS);
 }
 
 /**

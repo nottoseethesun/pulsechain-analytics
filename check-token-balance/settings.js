@@ -9,8 +9,9 @@
  * `defaultRpc`. `config-example.json`, which git keeps, holds the shipped
  * defaults: every setting, each with its default, so no default is
  * written in the code. A setting in `config.json` takes the place of the
- * same one there. crypto-price-fetchers' `readSettingsFile`
- * (`crypto-price-fetchers/lib/settings-file`) reads each file and holds it
+ * same one there. crypto-price-fetchers' shared reader of settings files
+ * (`crypto-price-fetchers/lib/settings-file`), which every tool of the
+ * owner's projects reads its settings with, reads each file and holds it
  * to `SETTINGS_SCHEMA`, built from crypto-price-fetchers' kinds of value
  * (`crypto-price-fetchers/lib/settings-schema`), as LP Ranger checks its
  * settings: a file that is not JSON, a key the schema does not name, or a
@@ -27,7 +28,11 @@
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { readSettingsFile } from "crypto-price-fetchers/lib/settings-file";
+import {
+  laySettings,
+  readOwnSettings,
+  readShippedSettings as readShippedFile,
+} from "crypto-price-fetchers/lib/settings-file";
 import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
 
 /** The shipped defaults, beside this file, which git keeps. */
@@ -45,12 +50,6 @@ export const SETTINGS_SCHEMA = Object.freeze({
   properties: { defaultRpc: KINDS.url },
 });
 
-/** The JSON Schema of the shipped defaults: `SETTINGS_SCHEMA`, with every setting required. */
-const SHIPPED_SCHEMA = Object.freeze({
-  ...SETTINGS_SCHEMA,
-  required: Object.keys(SETTINGS_SCHEMA.properties),
-});
-
 /**
  * Reads the shipped defaults, checked against the schema, with every
  * setting required.
@@ -60,10 +59,10 @@ const SHIPPED_SCHEMA = Object.freeze({
  * @throws {Error} When the file is missing, cannot be read, is not JSON, or has a problem the schema finds, a setting left out among them, every problem listed
  */
 export function readShippedSettings(file = SHIPPED_FILE) {
-  return readSettingsFile(file, {
-    required: true,
-    schema: SHIPPED_SCHEMA,
-    name: "check-token-balance/config-example.json",
+  return readShippedFile({
+    shippedFile: file,
+    schema: SETTINGS_SCHEMA,
+    shippedName: "check-token-balance/config-example.json",
   });
 }
 
@@ -85,9 +84,10 @@ export function defaultRpcFrom(
   if (!fs.existsSync(file)) {
     warn(`No ${file}: --rpc defaults to the shipped default.`);
   }
-  const settings = readSettingsFile(file, {
+  const settings = readOwnSettings({
+    ownFile: file,
     schema: SETTINGS_SCHEMA,
-    name: "check-token-balance/config.json",
+    ownName: "check-token-balance/config.json",
   });
-  return { ...shipped, ...settings }.defaultRpc;
+  return laySettings(shipped, settings).defaultRpc;
 }

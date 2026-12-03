@@ -374,9 +374,11 @@ a run once the day has ended sweeps the rest. A `--summ-synced-to` after
 now is refused, since Summ's sync cannot have reached a time still to
 come.
 
-The chain's facts are in the top `config.json`, under `pulsechain`: the
-endpoint, the chain's id, the position manager, WPLS, the widest span of
-a log search, and the spacing and size of requests. The owner's own
+The chain's facts are in the top `config-example.json`, under
+`pulsechain`, with the owner's top `config.json`, which git ignores, laid
+over them fact by fact: the endpoint, the chain's id, the position
+manager, WPLS, the widest span of a log search, and the spacing and size
+of requests. The owner's own
 settings are in `summ-sweep/config.json`, which git, the version-control
 program that keeps the repo's history, ignores, since the
 repo is public: the path of his Summ template and of his LP Ranger
@@ -655,8 +657,10 @@ of the wrong kind it bends to fit, runs the tool on a setting the owner
 did not choose. So each settings file is checked against its JSON Schema,
 a description in JSON of the keys the file may hold and the kind of value
 each takes, before a tool takes a setting, as LP Ranger checks its
-settings. crypto-price-fetchers' `readSettingsFile`
-(`crypto-price-fetchers/lib/settings-file`) reads the file, and each
+settings. crypto-price-fetchers' shared reader of settings files
+(`crypto-price-fetchers/lib/settings-file`), which every tool of the
+owner's projects reads its settings with, reads a tool's shipped
+defaults with its `config.json` laid over them, and each
 schema is built from its kinds of value
 (`crypto-price-fetchers/lib/settings-schema`), each with the words a
 refusal uses, such as "a whole number above 0". Ajv, an npm package that
@@ -676,7 +680,7 @@ config.json → colour is not a setting this tool reads
 | --- | --- | --- |
 | `chart-price-ratio/config.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional | `buildRatioCommand`, before it takes a default |
 | `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives PulseChain's own endpoint, with a notice |
-| The top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, as the tests name one | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each required, its two contracts in EIP-55's form | The Summ sweep, `fetch-amount-of-token-transferred.js` for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, its two contracts in EIP-55's form, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's and LP Ranger's paths, required, and the owner's lists, whose addresses may be in lower case | The Summ sweep |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
@@ -720,8 +724,9 @@ the committed `config.json` beside it.
 
 ## Api Keys
 
-The keys this repo's programs send are listed in its top `config.json`,
-under `apiKeys`: DexTools', for the ratio chart's fallback to current
+The keys this repo's programs send are listed in its top
+`config-example.json`, under `apiKeys`, which the owner's top
+`config.json` may replace: DexTools', for the ratio chart's fallback to current
 prices, and Moralis's, for the ratio chart's candles. They are kept in
 `api-keys.json` beside it, which git ignores, encrypted with one password,
 by crypto-price-fetchers' key store, a module built on LP Ranger's design

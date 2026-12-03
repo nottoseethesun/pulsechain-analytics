@@ -294,7 +294,8 @@ the store's key manager. To save the keys, from the repo's top folder:
 npm run api-keys
 ```
 
-It lists each key the top `config.json` names, numbered in the services'
+It lists each key the project's `apiKeys` names, in the top
+`config-example.json` or your `config.json` beside it, numbered in the services'
 order of priority, saved or not, never showing its characters, and asks
 for each one not saved: the key, then the password, showing nothing of
 what is typed. The password is typed twice while no key is saved, and
@@ -356,11 +357,10 @@ npm ci --prefix chart-price-ratio
 npm ci --prefix check-token-balance
 ```
 
-The api keys, in `api-keys.json`, and your settings in the files git
-ignores stay as they are. One settings file is a file git keeps: the top
-`config.json`. When you changed it and a newer commit changes it too,
-`git pull` stops rather than write over your change, and `git stash`,
-then `git pull`, then `git stash pop` carries your change across. A sheet that added the library runs the version it
+The api keys, in `api-keys.json`, and your settings, in the `config.json`
+files, which git ignores, stay as they are; a newer commit's defaults
+reach you through each `config-example.json`, under the settings your
+files set. A sheet that added the library runs the version it
 chose: to take a newer one, choose it under **Libraries** in the
 sheet's Apps Script project. A pasted copy changes only when it is pasted
 again.
@@ -647,7 +647,7 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-
 npm run api-keys
 ```
 
-This lists each key the top `config.json` names, numbered in the
+This lists each key the project's `apiKeys` names, numbered in the
 services' order of priority, saved or not, never showing its characters,
 with a question for each one not saved, and then, while no order of
 priority is saved, a question for one ([Api Keys](#api-keys)):
@@ -691,19 +691,19 @@ stops the run, with every problem listed, one line each.
 
 | File | Read by | Holds |
 | ---- | ------- | ----- |
-| `config.json`, at the repo's top | the key store and the Summ sweep | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts the sweep reads: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests and the most asked in one batch |
+| `config.json`, at the repo's top, optional, which git ignores | the key store, the Summ sweep and `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests and the most asked in one batch, each laid over the shipped defaults in `config-example.json` |
 | `chart-price-ratio/config.json`, optional, which git ignores | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
 | `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
-| `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, in place of PulseChain's own, which the script is written with; `config-example.json` beside it shows the shape |
+| `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
 | `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the path of an LP Ranger checkout, whose bookkeeping tool reads each withdrawal from a position, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
 
 Beside each `config.json` is a `config-example.json`, which git keeps,
 holding its settings with their default values, or, for the Summ
-sweep's, made-up ones that show the shape. The ratio chart and the
-balance checker read their example as their shipped defaults, and each
-setting in their `config.json` takes the place of the same one there,
-so that file needs only the settings you change. For the other files,
-copy the example to `config.json`, beside it, and change what you need.
+sweep's, made-up ones that show the shape. Each tool reads its example
+as its shipped defaults, and each setting in its `config.json` takes the
+place of the same one there, so that file needs only the settings you
+change. For `summ-sweep/config.json`, your own paths and lists, copy its
+example to `config.json`, beside it, and change what you need.
 [Settings Files](docs/architecture.md#settings-files) explains the
 schemas.
 

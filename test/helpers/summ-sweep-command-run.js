@@ -22,8 +22,10 @@ import {
 } from "./summ-sweep-case.js";
 
 /**
- * A repo top in a temp folder, with the chain settings, a template,
- * Summ's page and, unless left out, the owner's settings.
+ * A repo top in a temp folder, with the chain's facts in its shipped
+ * defaults, `config-example.json`, and no `config.json` of the owner's
+ * over them, a template, Summ's page and, unless left out, the owner's
+ * settings.
  *
  * @param {boolean} [owner] - Whether to write the owner's settings
  * @returns {string} The repo top
@@ -32,8 +34,9 @@ export function repo(owner = true) {
   const top = tempFolder("summ-sweep-cli-");
   fs.mkdirSync(path.join(top, "summ-sweep"));
   fs.writeFileSync(
-    path.join(top, "config.json"),
+    path.join(top, "config-example.json"),
     JSON.stringify({
+      apiKeys: [],
       pulsechain: {
         ...CHAIN,
         chainId: 369,

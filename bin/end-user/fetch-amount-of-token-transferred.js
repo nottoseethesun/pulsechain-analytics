@@ -20,15 +20,16 @@
  * - `openTokenTransferFetcher` opens the script once and returns
  *   `getTokenTransferred(txId, tokenAddress, walletAddress)` as an async
  *   call, plus `close`.
- * - `config.json` beside the Sheets script, in
- *   `src/for-google-apps/check-token-balance/`, which git ignores, may set
- *   `config.rpcUrl`, the PulseChain rpc endpoint the script asks;
- *   `config-example.json` beside it shows the shape. Without the file, the script
- *   asks the endpoint written in it. `CONFIG_SCHEMAS` holds the file to an
- *   http or https url there, and to no other field, by crypto-price-fetchers'
- *   kinds of value (`crypto-price-fetchers/lib/settings-schema`); the
- *   runner checks the file against it before the script opens, and a
- *   problem stops the run, every problem listed.
+ * - `config-example.json` beside the Sheets script, in
+ *   `src/for-google-apps/check-token-balance/`, which git keeps, holds the
+ *   shipped default of `config.rpcUrl`, the PulseChain rpc endpoint the
+ *   script asks, and `config.json` beside it, which git ignores, may set
+ *   it in its place; the runner lays the one over the other. `CONFIG_SCHEMAS`
+ *   holds each file to an http or https url there, and to no other field,
+ *   by crypto-price-fetchers' kinds of value
+ *   (`crypto-price-fetchers/lib/settings-schema`); the runner checks both
+ *   before the script opens, and a problem stops the run, every problem
+ *   listed.
  * - The command line, `node bin/end-user/fetch-amount-of-token-transferred.js
  *   <transaction> <token> <wallet>`, prints the amount (`--help` gives the
  *   rest).
@@ -66,6 +67,11 @@ export const DEFAULT_CONFIG_FILE = fileURLToPath(
   new URL("config.json", SHEETS_SCRIPT),
 );
 
+/** The shipped defaults of the script's config, beside the script, which git keeps. */
+export const SHIPPED_CONFIG_FILE = fileURLToPath(
+  new URL("config-example.json", SHEETS_SCRIPT),
+);
+
 /**
  * The JSON Schema of the script's config object that `config.json` may
  * set, by its name in the script: the rpc endpoint, which the script reads
@@ -99,6 +105,7 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 export function openTokenTransferFetcher(options = {}) {
   return openScriptFunctions(SHEETS_SCRIPT, ["getTokenTransferred"], {
     ...options,
+    shippedConfigFile: SHIPPED_CONFIG_FILE,
     defaultConfigFile: DEFAULT_CONFIG_FILE,
     configSchemas: CONFIG_SCHEMAS,
   });
@@ -177,6 +184,7 @@ export function runCommandLine(argv, deps = {}) {
     {
       argv,
       scriptPath: SHEETS_SCRIPT,
+      shippedConfigFile: SHIPPED_CONFIG_FILE,
       defaultConfigFile: DEFAULT_CONFIG_FILE,
       configSchemas: CONFIG_SCHEMAS,
       describe: describeCommandLine,

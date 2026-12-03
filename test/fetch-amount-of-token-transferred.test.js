@@ -37,6 +37,9 @@ import {
 /** The repo's top folder, whose settings name PulseChain's rpc endpoint. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
+/** The endpoint the tests name, which the stand-in chain answers for, so a call reads no settings file of the owner's. */
+const ENDPOINT = "https://rpc.stand-in.test";
+
 describe("getTokenTransferred, the Node script", () => {
   after(useEthersOwnHttp);
 
@@ -53,12 +56,12 @@ describe("getTokenTransferred, the Node script", () => {
       useStandInChain(chain());
       if (error === undefined) {
         assert.equal(
-          await getTokenTransferred(transaction, token, wallet),
+          await getTokenTransferred(transaction, token, wallet, ENDPOINT),
           amount,
         );
       } else {
         await assert.rejects(
-          getTokenTransferred(transaction, token, wallet),
+          getTokenTransferred(transaction, token, wallet, ENDPOINT),
           error,
         );
       }
@@ -115,6 +118,7 @@ describe("getTokenTransferred, the Node script", () => {
         TRANSACTION,
         TOKEN.toLowerCase(),
         WALLET.toUpperCase().replace("0X", "0x"),
+        ENDPOINT,
       ),
       250,
     );
@@ -134,7 +138,7 @@ describe("getTokenTransferred, after a read that fails", () => {
       '  throw new Error("connect ECONNREFUSED");',
       "});",
       "try {",
-      `  await getTokenTransferred("0x${"ab".repeat(32)}", "${TOKEN}", "${WALLET}");`,
+      `  await getTokenTransferred("0x${"ab".repeat(32)}", "${TOKEN}", "${WALLET}", "${ENDPOINT}");`,
       "} catch {",
       '  console.log("threw");',
       "}",
