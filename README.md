@@ -609,12 +609,20 @@ folder it runs in, the repo's top folder. It needs three things:
 
 - the owner's settings in `summ-sweep/config.json`
   ([Configure](#configure));
-- Summ's rows of the wallet, saved to files a page at a time from Summ's
-  connector for Claude, Anthropic's AI assistant, which reaches Summ
-  through it, in `summ-sweep/input/`;
+- Summ's rows of the wallet on PulseChain over the days the sweep reads,
+  from 00:00:00 UTC on the first to 23:59:59 UTC on the last, saved to
+  files a page at a time, in `summ-sweep/input/`, from Summ's connector
+  for Claude, Anthropic's AI assistant, which reaches Summ through it.
+  The rows include those Summ hides, marked spam, ignored or dust, which
+  the connector leaves out unless asked (`includeHidden`): a leg Summ
+  holds in a hidden row that the pages leave out is booked again, as one
+  Summ lacks;
 - the time up to which Summ's sync has read the wallet's transactions,
   which `--summ-synced-to` takes, since Summ's connector gives an
-  account's last sync as a date alone.
+  account's last sync as a date alone. The connector's list of syncs
+  gives each sync of the wallet on PulseChain with its date, newest
+  first; the last sync its list of accounts gives an account can be older
+  than the newest sync of the account's wallet there.
 
 It writes the csv in `summ-sweep/output/csv/` and the report in
 `summ-sweep/output/json/`, as the examples name them. The files hold your
