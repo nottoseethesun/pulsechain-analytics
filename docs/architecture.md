@@ -709,16 +709,17 @@ only the settings that differ (`readShippedRatioSettings` and
 `laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
 `dextools` and `moralis` settings are laid one by one;
 `readShippedSettings` in `check-token-balance/settings.js`). Their
-`config.json` files are the owner's, which git ignores. The top
-`config.json`, which git keeps, holds the repo's defaults, so its example
-holds the same settings. The Summ sweep's file holds the owner's own settings, which
+`config.json` files are the owner's, which git ignores, and so is the top
+`config.json`, laid fact by fact over the top `config-example.json`,
+which holds the repo's defaults. The Summ sweep's file holds the owner's own settings, which
 git ignores, and its example shows the shape with made-up values. The
 Sheets script's Node version's file, which git ignores too, may name
 another endpoint; its example holds the endpoint written in the `.gs`.
 crypto-price-fetchers' `configExampleProblems`
 (`crypto-price-fetchers/lib/repo-checks`), in `test/repo-checks.test.js`,
-finds a `config.json` with no example, and an example that differs from
-the committed `config.json` beside it.
+finds a `config.json` git keeps; a `config.json`, kept by git or named
+in the top `.gitignore`, beside which git keeps no `config-example.json`;
+and a `config-example.json` git keeps that the ignore rules match.
 
 ---
 
