@@ -50,6 +50,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Argument, Command, InvalidArgumentError, Option } from "commander";
+import {
+  canonicalAddress,
+  isEvmAddress,
+} from "crypto-price-fetchers/lib/address-styles";
 import { checkConflicts } from "crypto-price-fetchers/lib/option-conflicts";
 import {
   laySettings,
@@ -219,20 +223,21 @@ Exit codes:
      no source chosen, no prices to be had, or a request that failed`;
 
 /**
- * Checks a contract address, as commander parses it.
+ * Checks a contract address, as commander parses it, in any letter case,
+ * and puts it in its canonical form, EIP-55's case, in which the price
+ * clients give the addresses this one is compared with.
  *
  * @param {string} value - The address typed
- * @returns {string} The address, in lowercase
+ * @returns {string} The address, in EIP-55's case
  * @throws {InvalidArgumentError} When it is not 0x and 40 hex digits
  */
 function contractAddress(value) {
-  const address = value.toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(address)) {
+  if (!isEvmAddress(value)) {
     throw new InvalidArgumentError(
       "Not a contract address, which is 0x and 40 hex digits.",
     );
   }
-  return address;
+  return canonicalAddress(value);
 }
 
 /**

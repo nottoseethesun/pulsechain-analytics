@@ -71,7 +71,7 @@ describe("runSummSweep", () => {
     );
     const csv = fs.readFileSync(path.join(top, "rows.csv"), "utf8").split("\n");
     assert.match(csv[1], /^2023-11-14 22:15:00,income,HEX,1,/);
-    assert.equal(csv[1].split(",")[8], POOL.toLowerCase());
+    assert.equal(csv[1].split(",")[8], POOL);
     const report = JSON.parse(
       fs.readFileSync(path.join(top, "report.json"), "utf8"),
     );
@@ -181,7 +181,7 @@ describe("runSummSweep", () => {
     fs.writeFileSync(
       path.join(top, "config.json"),
       JSON.stringify({
-        pulsechain: { batchSize: 0, wrappedCoin: WPLS.toLowerCase() },
+        pulsechain: { batchSize: 0, wrappedCoin: WPLS.slice(0, -1) },
       }),
     );
 
@@ -191,7 +191,7 @@ describe("runSummSweep", () => {
     assert.equal(
       run.err,
       [
-        `config.json → pulsechain.wrappedCoin must be an EIP-55 address; it is "${WPLS.toLowerCase()}"`,
+        `config.json → pulsechain.wrappedCoin must be an EVM address: 0x and 40 hex digits, in any letter case; it is "${WPLS.slice(0, -1)}"`,
         "config.json → pulsechain.batchSize must be a whole number above 0; it is 0",
         "",
       ].join("\n"),
@@ -226,14 +226,12 @@ describe("runSummSweep", () => {
     assert.equal(run.chainMade, false);
   });
 
-  it("refuses an owner's address whose mixed case breaks its checksum, as a key and in a list, before it reads the chain", async () => {
+  it("refuses one address written twice in different letter cases, as a key and in a list, before it reads the chain", async () => {
     const top = repo();
     const ownerFile = path.join(top, "summ-sweep", "config.json");
     const owner = JSON.parse(fs.readFileSync(ownerFile));
-    // WPLS with its first letter in lower case: mixed case, checksum broken
-    const broken = `0xa${WPLS.slice(3)}`;
-    owner.ownWallets = { [broken]: "Mine" };
-    owner.spamTokens = [broken, broken];
+    owner.ownWallets = { [WPLS]: "Mine", [WPLS.toLowerCase()]: "Mine too" };
+    owner.spamTokens = [WPLS, WPLS.toLowerCase()];
     fs.writeFileSync(ownerFile, JSON.stringify(owner));
 
     const run = await runOn(top, argsFor(top));
@@ -241,7 +239,7 @@ describe("runSummSweep", () => {
     assert.equal(run.code, 1);
     assert.ok(
       run.err.includes(
-        `summ-sweep/config.json → ownWallets has the key "${broken}", which must be an address, 0x and 40 hex digits, in lower case or in EIP-55's mixed case\n`,
+        `summ-sweep/config.json → ownWallets names the address ${WPLS} twice, in different letter cases\n`,
       ),
       run.err,
     );
