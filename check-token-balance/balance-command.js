@@ -12,8 +12,8 @@
  * - a date is a day of the calendar, written YYYY-MM-DD, which gives the
  *   start of that day in UTC, in seconds since 1970, as
  *   crypto-price-fetchers' `dayStartSeconds` reads it;
- * - an address is 0x and 40 hex digits, in one case or in the mixed case of
- *   EIP-55, whose checksum it then must match; it is held in EIP-55's form,
+ * - an address is 0x and 40 hex digits, in any letter case; it is held in
+ *   EIP-55's form, its canonical form, from the moment it is read,
  *   as LP Ranger, the owner's bot that manages his 9mm V3 liquidity
  *   positions, holds addresses;
  * - each token is `Pulse_Native_Gas_Token`, the name the command line takes
@@ -30,9 +30,12 @@
  */
 
 import { Command, InvalidArgumentError, Option } from "commander";
+import {
+  canonicalAddress,
+  isEvmAddress,
+} from "crypto-price-fetchers/lib/address-styles";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { KINDS, kindParser } from "crypto-price-fetchers/lib/settings-schema";
-import { ethers } from "ethers";
 
 /** The name the command line takes for PLS, which has no contract. */
 export const NATIVE_TOKEN = "Pulse_Native_Gas_Token";
@@ -62,16 +65,14 @@ Exit codes:
      a settings file was refused, or a read from the chain failed`;
 
 /**
- * An address in EIP-55's form.
+ * An address in EIP-55's form, whatever letter case it was typed in, by
+ * crypto-price-fetchers' checks of addresses.
  *
  * @param {string} value - The text typed
- * @returns {?string} The address, or null when the text is no address, or
- *   is in mixed case that is not its checksum
+ * @returns {?string} The address, or null when the text is no address
  */
 function asAddress(value) {
-  return /^0x[0-9a-fA-F]{40}$/.test(value) && ethers.isAddress(value)
-    ? ethers.getAddress(value)
-    : null;
+  return isEvmAddress(value) ? canonicalAddress(value) : null;
 }
 
 /**
@@ -119,7 +120,7 @@ export function walletAddress(value) {
   const address = asAddress(value);
   if (address === null) {
     throw new InvalidArgumentError(
-      "Not an address, which is 0x and 40 hex digits, in one case or in EIP-55's mixed case.",
+      "Not an address, which is 0x and 40 hex digits, in any letter case.",
     );
   }
   return address;

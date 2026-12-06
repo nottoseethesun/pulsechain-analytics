@@ -22,10 +22,10 @@
  *
  * How: the chain's two contracts are held in EIP-55's mixed case, as the
  * sweep compares addresses as text. The owner's addresses may be written
- * in lower case too, as ethers' `getAddress` takes them, since
- * `owner-lists.js` puts each in EIP-55's case as it reads it; one written
- * in mixed case whose checksum is wrong is refused here, by the format
- * `evm-address`.
+ * in any letter case: crypto-price-fetchers' shared reader puts each in
+ * EIP-55's case before the format `evm-address` checks it, and refuses one
+ * written twice in different letter cases; `owner-lists.js` holds each in
+ * that case as it reads it.
  *
  * Fit: `command-line.js` calls `readSweepSettings` once the arguments are
  * parsed, and `fetch-amount-of-token-transferred.js`, at the repo's top,

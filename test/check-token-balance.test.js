@@ -298,10 +298,28 @@ describe("the balance checker's command line", () => {
     });
   }
 
-  it("refuses an address that is no address, or whose mixed case is not its checksum, naming --address", () => {
-    for (const address of ["0x123", `0x2B${HEX.slice(4)}`]) {
+  it("refuses an address that is no address, naming --address", () => {
+    for (const address of ["0x123", `0x2g${HEX.slice(4)}`]) {
       const { error } = parse(["--address", address, "--tokens", NATIVE_TOKEN]);
       assert.ok(error.includes("--address"), error);
+    }
+  });
+
+  it("takes an address in any letter case, and holds it in EIP-55's form, its mixed case whose checksum fails among them", () => {
+    for (const address of [
+      HEX.toLowerCase(),
+      `0x${HEX.slice(2).toUpperCase()}`,
+      `0x2B${HEX.slice(4)}`,
+    ]) {
+      const { options } = parse([
+        "--address",
+        address,
+        "--tokens",
+        NATIVE_TOKEN,
+        "--block",
+        "1",
+      ]);
+      assert.equal(options.address, HEX);
     }
   });
 
