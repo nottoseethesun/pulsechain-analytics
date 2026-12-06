@@ -25,6 +25,11 @@
     "commander": "^15.1.0",
     "crypto-price-fetchers": "github:nottoseethesun/crypto-price-fetchers#main"
   },
+  "overrides": {
+    "ethers": {
+      "ws": "^8.23.0"
+    }
+  },
   "engines": {
     "node": ">=24"
   }

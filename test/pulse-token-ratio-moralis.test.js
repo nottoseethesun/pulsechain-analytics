@@ -14,6 +14,7 @@
  * it reads and off after.
  */
 
+import { getAddress } from "ethers";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -147,7 +148,7 @@ describe("pulse-token-ratio.js, reading Moralis's candles", () => {
     assert.equal(run.status, 0, run.stderr);
     assert.ok(
       run.stderr.includes(
-        `Moralis historical data failed: Moralis's candles of pool ${PAIR_A} price ${WPLS}, not ${TOKEN_A}`,
+        `Moralis historical data failed: Moralis's candles of pool ${getAddress(PAIR_A)} price ${getAddress(WPLS)}, not ${getAddress(TOKEN_A)}`,
       ),
       run.stderr,
     );
@@ -171,7 +172,7 @@ describe("pulse-token-ratio.js, reading Moralis's candles", () => {
     assert.equal(run.status, 0, run.stderr);
     assert.ok(
       run.stderr.includes(
-        `Moralis pair discovery failed: Moralis lists no active pair that lists ${TOKEN_B} first, so its candles cannot price it: run the chart again with --source geckoterminal`,
+        `Moralis pair discovery failed: Moralis lists no active pair that lists ${getAddress(TOKEN_B)} first, so its candles cannot price it: run the chart again with --source geckoterminal`,
       ),
       run.stderr,
     );
@@ -192,7 +193,7 @@ describe("pulse-token-ratio.js, reading Moralis's candles", () => {
     assert.equal(run.status, 1);
     assert.ok(
       run.stderr.includes(
-        `Moralis lists no active pair that lists ${TOKEN_B} first, so its candles cannot price it: run the chart again with --source geckoterminal`,
+        `Moralis lists no active pair that lists ${getAddress(TOKEN_B)} first, so its candles cannot price it: run the chart again with --source geckoterminal`,
       ),
       run.stderr,
     );

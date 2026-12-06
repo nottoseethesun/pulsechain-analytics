@@ -634,9 +634,8 @@ neither over a file already there without `--replace`:
   leg also gives its amount in whole tokens with its csv symbol, such as
   `2 TKN`, when the token's decimals and that symbol are known.
 
-Addresses are in EIP-55's mixed case in the report. The Summ csv utility
-writes them in lower case, since its settings for PulseChain give an
-address no case.
+Addresses are in EIP-55's mixed case in the report, and in the csv: the
+Summ csv utility writes each address in its canonical form.
 
 Before it asks the chain anything, the run checks that no report is in
 the way of a run without `--replace`, reads the template's header and
@@ -685,7 +684,7 @@ config.json → colour is not a setting this tool reads
 | `chart-price-ratio/config.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional | `buildRatioCommand`, before it takes a default |
 | `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives PulseChain's own endpoint, with a notice |
 | The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, its two contracts in EIP-55's form, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
-| `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists, whose addresses may be in lower case | The Summ sweep |
+| `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists, whose addresses may be in any letter case, each put in EIP-55's case as the file is read | The Summ sweep |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
 A command line whose options take their defaults from a settings file

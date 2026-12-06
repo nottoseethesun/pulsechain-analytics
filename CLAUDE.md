@@ -456,7 +456,7 @@ transactions (`--summ-synced-to`), since Summ's connector gives an
 account's last sync as a date alone; a transaction after that time gets
 no gas, for the sync to bring. Addresses are held in EIP-55's mixed case,
 as LP Ranger holds them, and compared as text; the Summ csv utility writes
-them in lower case.
+them so too.
 
 **Every csv file for Summ is written by crypto-price-fetchers' Summ csv
 utility** (`crypto-price-fetchers/summ-csv`), as the sweep writes its csv:

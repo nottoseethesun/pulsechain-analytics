@@ -55,7 +55,7 @@ function chartName(token) {
  *
  * @param {{chain: string}} moralis - Moralis's id for the chain, such as '0x171'
  * @param {string} apiKey - The Moralis api key
- * @param {string} token - The token's address, in lower case
+ * @param {string} token - The token's address, in EIP-55's case
  * @returns {Promise<{address: string, label: string, token: string, name: string}>} The pair's address and label, the token, and its name
  * @throws {Error} When Moralis answers with an error, or lists no active pair that lists the token first
  */
