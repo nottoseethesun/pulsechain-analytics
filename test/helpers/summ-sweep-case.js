@@ -74,6 +74,7 @@ export const CHAIN = Object.freeze({
   positionManager: PM,
   spanBlocks: 9000,
   batchSize: 50,
+  traceSpacingMs: 0,
 });
 
 /*-

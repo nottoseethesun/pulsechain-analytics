@@ -7,6 +7,7 @@
     "wrappedCoin": "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
     "spanBlocks": 9000,
     "requestSpacingMs": 222,
+    "traceSpacingMs": 2000,
     "batchSize": 50
   }
 }

@@ -26,9 +26,11 @@
  * call names the value of the call it runs for, and moves none; a static
  * call moves none either. A call that failed was undone with every call
  * under it, though the list still holds them, so none of those counts. A
- * transaction that reverted moved nothing but its gas. The traces are
- * asked for in sets, each set in one turn of the paced provider. Tracing
- * needs an endpoint that offers `trace_transaction`, as
+ * transaction that reverted moved nothing but its gas. Each trace is asked
+ * for on its own, in its turn of the trace lane
+ * (`wallet-history/trace-lane.js`), since an endpoint can limit its trace
+ * methods apart from its other requests. Tracing needs an endpoint that
+ * offers `trace_transaction`, as
  * rpc.pulsechain.com, PulseChain's own public endpoint, does.
  *
  * Fit: `walletCoinInflows` (`wallet-history/coin-inflows.js`) sets the
@@ -161,39 +163,30 @@ function flowsOf(transaction, receipt, trace, wallet) {
  * carries, so its change is its gas alone, and no payment of the wallet's
  * own counts as handed back.
  *
- * @param {{askAll: function}} paced - The paced provider
+ * @param {{trace: function}} tracing - The trace lane, from `traceLane`
+ *   (`wallet-history/trace-lane.js`), which asks for each transaction's
+ *   trace in its turn
  * @param {object} transactions - What to trace
  * @param {string} transactions.wallet - The wallet
  * @param {object[]} transactions.sent - The wallet's transactions, from
  *   `walletSentTransactions`
  * @param {Map<string, object>} transactions.receipts - Their receipts, by
  *   hash in lower case, from `readReceipts`
- * @param {number} transactions.batchSize - The most traces one turn asks
- *   for
  * @returns {Promise<Array<{hash: string, blockNumber: number,
  *   timestamp: number, succeeded: boolean, gasPaid: bigint, sent: bigint,
  *   handedBack: Array<{from: string, amount: bigint}>,
  *   change: bigint}>>} Each transaction's flows, in the order given
  */
-export async function ownCoinFlows(
-  paced,
-  { wallet, sent, receipts, batchSize },
-) {
+export async function ownCoinFlows(tracing, { wallet, sent, receipts }) {
   const flows = [];
-  for (let start = 0; start < sent.length; start += batchSize) {
-    const batch = sent.slice(start, start + batchSize);
-    const traces = await paced.askAll(
-      "send",
-      batch.map((transaction) => ["trace_transaction", [transaction.hash]]),
-    );
-    batch.forEach((transaction, at) => {
-      const receipt = receipts.get(transaction.hash.toLowerCase());
-      if (receipt === undefined)
-        throw new Error(
-          `No receipt was read for ${transaction.hash}, which the wallet sent`,
-        );
-      flows.push(flowsOf(transaction, receipt, traces[at], wallet));
-    });
+  for (const transaction of sent) {
+    const receipt = receipts.get(transaction.hash.toLowerCase());
+    if (receipt === undefined)
+      throw new Error(
+        `No receipt was read for ${transaction.hash}, which the wallet sent`,
+      );
+    const trace = await tracing.trace("trace_transaction", [transaction.hash]);
+    flows.push(flowsOf(transaction, receipt, trace, wallet));
   }
   return flows;
 }

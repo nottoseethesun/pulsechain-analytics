@@ -46,6 +46,7 @@ import { sameAddress, walletSentTransactions } from "../wallet-history/sent.js";
 import { readReceipts, tokenFacts } from "../wallet-history/receipts.js";
 import { ownCoinFlows } from "../wallet-history/coin-flows.js";
 import { walletCoinInflows } from "../wallet-history/coin-inflows.js";
+import { traceLane } from "../wallet-history/trace-lane.js";
 import { decimalText } from "./amounts.js";
 import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
@@ -89,6 +90,10 @@ function paidAsCoinProblem(split) {
 /**
  * Everything the chain shows the wallet moved in a range of blocks.
  *
+ * The traces go through a trace lane of their own, built here from the
+ * paced provider and the chain's `traceSpacingMs`
+ * (`wallet-history/trace-lane.js`).
+ *
  * @param {object} paced - The paced provider
  * @param {object} range - The wallet, the range and the chain's facts
  * @returns {Promise<object>} `sent`, the wallet's transactions;
@@ -112,17 +117,14 @@ async function readHistory(paced, range) {
     [...sent.map((one) => one.hash), ...logs.map((log) => log.transactionHash)],
     { batchSize: chain.batchSize },
   );
-  const own = await ownCoinFlows(paced, {
-    wallet,
-    sent,
-    receipts,
-    batchSize: chain.batchSize,
-  });
+  const tracing = traceLane(paced, { spacingMs: chain.traceSpacingMs });
+  const own = await ownCoinFlows(tracing, { wallet, sent, receipts });
   const inflows = await walletCoinInflows(paced, {
     wallet,
     fromBlock,
     toBlock,
     own,
+    tracing,
   });
   if (inflows.unexplained.length > 0)
     throw new Error(
@@ -198,7 +200,7 @@ function receivedIn(history, chain) {
  * @param {number} sweep.fromBlock - The range's first block
  * @param {number} sweep.toBlock - The range's last block
  * @param {object} sweep.chain - The chain's facts: `wrappedCoin`,
- *   `positionManager`, `spanBlocks`, `batchSize`
+ *   `positionManager`, `spanBlocks`, `batchSize`, `traceSpacingMs`
  * @param {object} sweep.owner - The owner's settings, which
  *   `summ-sweep/owner-lists.js` reads: his own wallets, his spam and
  *   income tokens, and each token's symbols in Summ and in a csv

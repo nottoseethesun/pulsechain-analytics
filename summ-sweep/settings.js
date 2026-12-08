@@ -100,6 +100,7 @@ export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
         wrappedCoin: KINDS.address,
         spanBlocks: KINDS.wholeAbove0,
         requestSpacingMs: KINDS.waitMs,
+        traceSpacingMs: KINDS.waitMs,
         batchSize: KINDS.wholeAbove0,
       },
       description: "the chain's facts",

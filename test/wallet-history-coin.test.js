@@ -1,8 +1,9 @@
 /**
  * Tests for how `wallet-history/` follows PLS, which moves without a log:
  * the entries of a trace that pay the wallet (`paidTo`), the PLS each
- * transaction the wallet sent moved (`ownCoinFlows`), and the PLS that
- * reached it from elsewhere (`walletCoinInflows`).
+ * transaction the wallet sent moved (`ownCoinFlows`), the PLS that
+ * reached it from elsewhere (`walletCoinInflows`), and the lane their
+ * traces are asked for in, paced on its own (`traceLane`).
  * `wallet-history.test.js` tests the rest of the module.
  * @module test/wallet-history-coin.test
  *
@@ -19,6 +20,7 @@ import { walletSentTransactions } from "../wallet-history/sent.js";
 import { readReceipts } from "../wallet-history/receipts.js";
 import { ownCoinFlows, paidTo } from "../wallet-history/coin-flows.js";
 import { walletCoinInflows } from "../wallet-history/coin-inflows.js";
+import { traceLane } from "../wallet-history/trace-lane.js";
 import {
   FIRST_BLOCK_TIME,
   standInWalletChain,
@@ -80,16 +82,39 @@ function transaction(n, changes = {}) {
  *
  * @param {object} paced - The paced provider
  * @param {number} toBlock - The range's last block
+ * @param {object} [tracing] - The trace lane; one that waits for nothing
+ *   unless the test gives its own
  * @returns {Promise<object[]>} The flows
  */
-async function ownFlows(paced, toBlock) {
+async function ownFlows(
+  paced,
+  toBlock,
+  tracing = traceLane(paced, { spacingMs: 0 }),
+) {
   const sent = await walletSentTransactions(paced, WALLET, 1, toBlock);
   const receipts = await readReceipts(
     paced,
     sent.map((one) => one.hash),
     { batchSize: 2 },
   );
-  return ownCoinFlows(paced, { wallet: WALLET, sent, receipts, batchSize: 2 });
+  return ownCoinFlows(tracing, { wallet: WALLET, sent, receipts });
+}
+
+/**
+ * A clock that moves on only when a wait is asked of it, so a test can
+ * tell when each request went out without waiting for real.
+ *
+ * @returns {{now: function(): number, sleep: function(number):
+ *   Promise<void>}} The time now, from 0, and a wait that moves it on
+ */
+function stoppedClock() {
+  let time = 0;
+  return {
+    now: () => time,
+    sleep: async (milliseconds) => {
+      time += milliseconds;
+    },
+  };
 }
 
 /**
@@ -251,19 +276,52 @@ describe("ownCoinFlows", () => {
     );
   });
 
-  it("stops at a transaction whose receipt was not read", async () => {
-    const paced = pacedProvider(chain(), { spacingMs: 0 });
+  it("stops at a transaction whose receipt was not read, before asking for its trace", async () => {
+    const endpoint = chain();
+    const paced = pacedProvider(endpoint, { spacingMs: 0 });
     const sent = await walletSentTransactions(paced, WALLET, 1, 100);
 
     await assert.rejects(
-      ownCoinFlows(paced, {
+      ownCoinFlows(traceLane(paced, { spacingMs: 0 }), {
         wallet: WALLET,
         sent,
         receipts: new Map(),
-        batchSize: 2,
       }),
       /No receipt was read for 0x0+, which the wallet sent/,
     );
+    assert.equal(endpoint.requests.trace_transaction, undefined);
+  });
+});
+
+describe("traceLane", () => {
+  it("gives each trace request a turn of its own, its spacing after the one before, and sends it through the shared queue", async () => {
+    const clock = stoppedClock();
+    const shared = [];
+    const paced = {
+      ask: async (method, traceMethod, params) => {
+        shared.push({ method, traceMethod, params, at: clock.now() });
+        return `the answer to ${traceMethod}`;
+      },
+    };
+    const tracing = traceLane(paced, { spacingMs: 2000, ...clock });
+
+    assert.equal(
+      await tracing.trace("trace_transaction", [hashOf(1)]),
+      "the answer to trace_transaction",
+    );
+    assert.equal(
+      await tracing.trace("trace_block", ["0xa"]),
+      "the answer to trace_block",
+    );
+    assert.deepEqual(shared, [
+      {
+        method: "send",
+        traceMethod: "trace_transaction",
+        params: [hashOf(1)],
+        at: 0,
+      },
+      { method: "send", traceMethod: "trace_block", params: ["0xa"], at: 2000 },
+    ]);
   });
 });
 
@@ -319,6 +377,7 @@ describe("walletCoinInflows", () => {
       fromBlock: 1,
       toBlock: 100,
       own,
+      tracing: traceLane(paced, { spacingMs: 0 }),
     });
     return {
       ...found,
@@ -404,13 +463,55 @@ describe("walletCoinInflows", () => {
             }
           : traceBlock(),
     };
-    return walletCoinInflows(pacedProvider(endpoint, { spacingMs: 0 }), {
+    const paced = pacedProvider(endpoint, { spacingMs: 0 });
+    return walletCoinInflows(paced, {
       wallet: WALLET,
       fromBlock: 10,
       toBlock: 10,
       own: [],
+      tracing: traceLane(paced, { spacingMs: 0 }),
     });
   }
+
+  it("asks for each trace on its own, in turns of the trace lane its spacing apart, through the shared queue", async () => {
+    const endpoint = standInWalletChain({
+      latest: 100,
+      balances: { [WALLET.toLowerCase()]: 10000n },
+      blocks,
+    });
+    const clock = stoppedClock();
+    const traced = [];
+    const watched = {
+      ...endpoint,
+      send: async (method, params) => {
+        if (method.startsWith("trace_"))
+          traced.push({ method, at: clock.now() });
+        return endpoint.send(method, params);
+      },
+    };
+    const paced = pacedProvider(watched, { spacingMs: 0 });
+    const tracing = traceLane(paced, { spacingMs: 2000, ...clock });
+
+    const own = await ownFlows(paced, 100, tracing);
+    await walletCoinInflows(paced, {
+      wallet: WALLET,
+      fromBlock: 1,
+      toBlock: 100,
+      own,
+      tracing,
+    });
+
+    assert.deepEqual(traced, [
+      { method: "trace_transaction", at: 0 },
+      { method: "trace_transaction", at: 2000 },
+      { method: "trace_block", at: 4000 },
+      { method: "trace_block", at: 6000 },
+      { method: "trace_block", at: 8000 },
+      { method: "trace_block", at: 10000 },
+    ]);
+    assert.equal(endpoint.requests.trace_transaction, 2);
+    assert.equal(endpoint.requests.trace_block, 4);
+  });
 
   it("reads a block's trace transaction by transaction, and passes over an entry that names none", async () => {
     const failed = { transactionHash: hashOf(30) };

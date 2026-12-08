@@ -16,16 +16,17 @@
  * not let the next request follow sooner than the spacing. `ask` sends one
  * request in its turn. `askAll` sends a list of them in one turn: ethers
  * gathers requests made together into one http request, a json-rpc batch,
- * so a set of receipts or traces costs one turn rather than one each.
+ * so a set of receipts costs one turn rather than one each.
  * LP Ranger has the same pacing in its wallet report, but that file loads
  * LP Ranger's settings as it loads, and LP Ranger cannot change, so this
  * module is a second copy of the idea, not an import.
  *
- * Fit: every function of `wallet-history/` takes the paced provider this
- * returns, which a program's entry point builds once, from an ethers
- * provider of an endpoint that keeps past state and offers the trace
- * methods, such as rpc.pulsechain.com, and the spacing LP Ranger uses,
- * 222 milliseconds.
+ * Fit: a program's entry point builds the paced provider once, from an
+ * ethers provider of an endpoint that keeps past state and offers the
+ * trace methods, such as rpc.pulsechain.com, and the spacing LP Ranger
+ * uses, 222 milliseconds. Every function of `wallet-history/` that reads
+ * the chain takes it, and its traces go through a trace lane built on it
+ * (`wallet-history/trace-lane.js`), paced on its own as well.
  */
 
 /**
