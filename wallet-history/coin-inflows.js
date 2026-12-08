@@ -21,7 +21,8 @@
  * transactions' changes holds no other payment. A span that does not add
  * up is halved, a balance read at its middle, until single blocks are
  * left. Each such block is read for each kind of payment: its trace,
- * every transaction replayed call by call, for calls paying the wallet
+ * every transaction replayed call by call, asked for in its turn of the
+ * trace lane (`wallet-history/trace-lane.js`), for calls paying the wallet
  * in transactions the wallet did not send, each transaction's calls read
  * apart from the others'; its withdrawals, whose amounts
  * are in gwei, 10^9 of PLS's smallest units; and, when the wallet is the
@@ -90,8 +91,9 @@ async function tipsOf(paced, block) {
  * passed over.
  *
  * @param {{ask: function}} paced - The paced provider
- * @param {object} search - The search: `wallet`, and `ownHashes`, the
- *   hashes of the wallet's own transactions, in lower case
+ * @param {object} search - The search: `wallet`; `ownHashes`, the
+ *   hashes of the wallet's own transactions, in lower case; and `tracing`,
+ *   the trace lane
  * @param {number} number - The block's number
  * @returns {Promise<object[]>} The payments
  */
@@ -100,7 +102,7 @@ async function paymentsIn(paced, search, number) {
     hexBlock(number),
     false,
   ]);
-  const entries = await paced.ask("send", "trace_block", [hexBlock(number)]);
+  const entries = await search.tracing.trace("trace_block", [hexBlock(number)]);
   const at = { blockNumber: number, timestamp: Number(block.timestamp) };
   const others = Map.groupBy(
     entries.filter(
@@ -137,8 +139,9 @@ async function paymentsIn(paced, search, number) {
  * balance at the end of the block before the span and at the span's end.
  *
  * @param {{ask: function}} paced - The paced provider
- * @param {object} search - The search: `wallet`, `own`, `ownHashes`, and
- *   `found`, where payments and unexplained changes are gathered
+ * @param {object} search - The search: `wallet`, `own`, `ownHashes`,
+ *   `tracing`, the trace lane, and `found`, where payments and unexplained
+ *   changes are gathered
  * @param {{low: number, high: number, before: bigint, after: bigint}} span
  *   - The span's blocks, and the two balances
  * @returns {Promise<void>} Settles once the span is searched
@@ -185,6 +188,9 @@ async function searchSpan(paced, search, { low, high, before, after }) {
  * @param {number} range.toBlock - The range's last block
  * @param {object[]} range.own - The flows of every transaction the wallet
  *   sent in the range, from `ownCoinFlows`
+ * @param {{trace: function}} range.tracing - The trace lane, from
+ *   `traceLane` (`wallet-history/trace-lane.js`), which asks for each
+ *   block's trace in its turn
  * @returns {Promise<{payments: object[], unexplained: Array<{blockNumber:
  *   number, amount: bigint}>}>} The payments, each with its `kind`
  *   (`call`, with the `hash` and the payer `from`; `withdrawal`, with its
@@ -193,11 +199,12 @@ async function searchSpan(paced, search, { low, high, before, after }) {
  */
 export async function walletCoinInflows(
   paced,
-  { wallet, fromBlock, toBlock, own },
+  { wallet, fromBlock, toBlock, own, tracing },
 ) {
   const search = {
     wallet,
     own,
+    tracing,
     ownHashes: new Set(own.map((flow) => flow.hash.toLowerCase())),
     found: { payments: [], unexplained: [] },
   };

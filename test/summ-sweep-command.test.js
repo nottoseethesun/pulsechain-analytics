@@ -164,6 +164,23 @@ describe("runSummSweep", () => {
     assert.equal(run.chainMade, false);
   });
 
+  it("refuses a traceSpacingMs that is no whole number of milliseconds, before it reads the chain", async () => {
+    const top = repo();
+    fs.writeFileSync(
+      path.join(top, "config.json"),
+      JSON.stringify({ pulsechain: { traceSpacingMs: -1 } }),
+    );
+
+    const run = await runOn(top, argsFor(top));
+
+    assert.equal(run.code, 1);
+    assert.match(
+      run.err,
+      /pulsechain\.traceSpacingMs must be a whole number of milliseconds from 0 to 2147483647/,
+    );
+    assert.equal(run.chainMade, false);
+  });
+
   it("asks for the owner's settings when they are missing", async () => {
     const top = repo(false);
 

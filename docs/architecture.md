@@ -304,7 +304,14 @@ together in one turn go as one
 json-rpc batch. The counts and balances at past blocks need an endpoint
 that keeps past state, and the traces one that offers the trace methods,
 `trace_transaction` and `trace_block`: rpc.pulsechain.com, PulseChain's
-own public endpoint, does both.
+own public endpoint, does both. That endpoint limits its trace methods
+apart from its other requests: trace requests sent at the shared
+spacing get http status 429 and json-rpc error -32005, "rate limit
+exceeded for trace and debug methods". So each trace goes as a request of
+its own through a trace lane (`trace-lane.js`): it waits for its turn in
+the lane, at least the chain's `traceSpacingMs` after the trace before
+it, then for its turn in the shared queue, while every other request
+keeps the shared spacing.
 LP Ranger's wallet report has its own nonce search and pacing, but its
 files load LP Ranger's settings as they load, LP Ranger cannot change,
 and it is not a dependency of this repo, so `wallet-history/` holds a
@@ -379,8 +386,8 @@ come.
 The chain's facts are in the top `config-example.json`, under
 `pulsechain`, with the owner's top `config.json`, which git ignores, laid
 over them fact by fact: the endpoint, the chain's id, the position
-manager, WPLS, the widest span of a log search, and the spacing and size
-of requests. The owner's own
+manager, WPLS, the widest span of a log search, the spacing and size of
+requests, and the spacing of trace requests. The owner's own
 settings are in `summ-sweep/config.json`, which git, the version-control
 program that keeps the repo's history, ignores, since the
 repo is public: the path of his Summ template; his own wallets, each
