@@ -305,10 +305,10 @@ json-rpc batch. The counts and balances at past blocks need an endpoint
 that keeps past state, and the traces one that offers the trace methods,
 `trace_transaction` and `trace_block`: rpc.pulsechain.com, PulseChain's
 own public endpoint, does both. That endpoint limits its trace methods
-apart from its other requests: trace requests sent at the shared
-spacing get http status 429 and json-rpc error -32005, "rate limit
-exceeded for trace and debug methods". So each trace goes as a request of
-its own through a trace lane (`trace-lane.js`): it waits for its turn in
+apart from its other requests
+([Trace Queries](engineering.md#trace-queries) says what a trace is and
+how it differs from a lookup), so each trace goes as a request of its own
+through a trace lane (`trace-lane.js`): it waits for its turn in
 the lane, at least the chain's `traceSpacingMs` after the trace before
 it, then for its turn in the shared queue, while every other request
 keeps the shared spacing.
