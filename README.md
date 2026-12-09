@@ -709,8 +709,10 @@ holding its settings with their default values, or, for the Summ
 sweep's, made-up ones that show the shape. Each tool reads its example
 as its shipped defaults, and each setting in its `config.json` takes the
 place of the same one there, so that file needs only the settings you
-change. For `summ-sweep/config.json`, your own paths and lists, copy its
-example to `config.json`, beside it, and change what you need.
+change. Without one, each tool but the Summ sweep runs on its shipped
+defaults. To change a setting, copy the example to `config.json`, beside
+it, and edit the copy. For `summ-sweep/config.json`, your own paths and
+lists, copy its example the same way and change what you need.
 [Settings Files](docs/architecture.md#settings-files) explains the
 schemas.
 
