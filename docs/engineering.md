@@ -1,7 +1,8 @@
 # pulsechain-analytics — Engineering Reference
 
-The files the programs read and write, the gates every change passes, the
-tests, and CI: the same gates, run on each pull request and each push to `main` by GitHub Actions, the
+The files the programs read and write, the trace queries a wallet's
+history sends and how they differ from its other queries, the gates every
+change passes, the tests, and CI: the same gates, run on each pull request and each push to `main` by GitHub Actions, the
 service of GitHub, the website that hosts the repo. The programs are this
 repo's tools for questions about PulseChain: the amount a transaction sent
 (a module for Node programs and a script for Google Sheets, Google's
@@ -31,6 +32,10 @@ manages his 9mm V3 liquidity positions: its `CLAUDE.md` and
 - [The Unlock Script](#the-unlock-script)
   - [Usage](#usage)
   - [In zsh, by Hand](#in-zsh-by-hand)
+- [Trace Queries](#trace-queries)
+  - [What a Trace Is](#what-a-trace-is)
+  - [How a Trace Differs](#how-a-trace-differs)
+  - [Where the Wallet History Traces](#where-the-wallet-history-traces)
 - [The Gate: `npm run check`](#the-gate-npm-run-check)
 - [Lint](#lint)
 - [Tests](#tests)
@@ -178,6 +183,84 @@ and from the repo's top folder:
    "The password is not kept." and 1. With no key saved yet, any password
    is kept, after a line that says no key is saved. Run
    `unset API_KEYS_PASSWORD` to forget it.
+
+---
+
+## Trace Queries
+
+The wallet history (`wallet-history/`, described in
+[A Wallet's History](architecture.md#a-wallets-history)) reads what a
+wallet moved from the chain alone, by asking an rpc endpoint questions
+through PulseChain's json-rpc api. Most of those questions are lookups.
+The two trace methods, `trace_transaction` and `trace_block`, work
+another way, and an endpoint can treat them apart from the rest.
+
+### What a Trace Is
+
+A lookup reads what the chain keeps: `eth_getBalance` reads an account's
+balance at a block, `eth_getLogs` the logs that contracts emitted,
+`eth_getTransactionReceipt` a transaction's receipt, with its status, its
+gas and its logs, and `eth_getBlockByNumber` a block, with its
+transactions and its validator withdrawals. The chain keeps no trace. To
+answer `trace_transaction`, the endpoint runs the transaction again, on
+the state the chain had just before it, and records each call the
+transaction made; to answer `trace_block`, it does so for every
+transaction of the block.
+
+Each entry of a trace is one call, with these fields:
+
+- `type`: `call`; `create`, for a contract made; `suicide`, for a
+  contract destroyed; or another kind, which the history does not read.
+- `action`: who called whom, and the PLS sent, as `value`, in hex. A
+  `call`'s kind is its `callType`, and only the kind `call` sends PLS:
+  `delegatecall` and `staticcall` send none. A destroyed contract's
+  `balance` goes to its `refundAddress`.
+- `result`, such as the address of a contract made.
+- `traceAddress`, the call's place in the tree of calls: `[]` for the
+  transaction's own call, `[0]` for the first call that one made, `[0, 2]`
+  for the third call that one made, and so on.
+- `error`, when the call failed.
+- `transactionHash`, in an answer to `trace_block`: the transaction the
+  entry belongs to.
+
+### How a Trace Differs
+
+- **What it shows.** PLS, the chain's own coin, moves without a log: a
+  contract that sends PLS emits no Transfer event, as a token's contract
+  does, and a receipt names none of the PLS its transaction's calls moved.
+  So lookups show how much a balance changed, but only a trace shows which
+  call paid the wallet, and from whom. A failed call moved nothing, nor
+  did any call under it, so the history leaves out each entry with an
+  `error` and every entry under it; and a transaction that reverted moved
+  nothing but its gas.
+- **What the endpoint needs.** The trace methods are not part of
+  Ethereum's standard json-rpc api: an endpoint answers them only when its
+  node program offers them, as rpc.pulsechain.com, PulseChain's own public
+  endpoint, does. Running an old transaction again needs the state from
+  just before it, so tracing it needs an endpoint that keeps past state,
+  as a balance at an old block does.
+- **How an endpoint limits it.** An endpoint can limit trace requests
+  apart from its other requests. rpc.pulsechain.com answers the history's
+  other requests at its shared spacing, 222 ms as shipped, but refuses
+  trace requests sent that close together, with http status 429 and
+  json-rpc error -32005, "rate limit exceeded for trace and debug
+  methods". A json-rpc batch of traces is refused the same way, so each
+  trace goes as a request of its own.
+
+### Where the Wallet History Traces
+
+- `ownCoinFlows` (`wallet-history/coin-flows.js`) traces each transaction
+  the wallet sent, with `trace_transaction`, for the PLS a contract handed
+  back to the wallet inside it, such as at the end of a swap into PLS.
+- `walletCoinInflows` (`wallet-history/coin-inflows.js`) traces each
+  block in which the wallet's balance rose more than its own transactions
+  explain, with `trace_block`, for the PLS paid to the wallet inside
+  transactions it did not send. Validator withdrawals and the tips a
+  block's fee recipient earns are not calls, so no trace shows them:
+  `walletCoinInflows` reads those from the block and its receipts.
+- Both send their traces through the trace lane
+  (`wallet-history/trace-lane.js`), paced by the chain's `traceSpacingMs`,
+  as [A Wallet's History](architecture.md#a-wallets-history) describes.
 
 ---
 
