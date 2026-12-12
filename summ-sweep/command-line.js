@@ -75,11 +75,12 @@ const DAY = 86400;
 const HELP_AFTER = `
 The csv holds the rows for what Summ lacks, written by crypto-price-fetchers'
 Summ csv utility; the report, as json, lists the splits to fix in Summ (a
-leg holding a withdrawal's principal and fees together), the legs Summ
-lacks, the questions about the legs no rule books, Summ's legs no leg
-matched, and the problems found. Neither is written over without
---replace, and a run with --replace that has no rows removes the csv
-already at --out, which would hold rows of the run before.
+leg holding a withdrawal's principal and fees together, its principal
+alone not booked as Remove liquidity, or its fees alone not booked as
+Income), the legs Summ lacks, the questions about the legs no rule books,
+Summ's legs no leg matched, and the problems found. Neither is written
+over without --replace, and a run with --replace that has no rows removes
+the csv already at --out, which would hold rows of the run before.
 
 --summ-synced-to is the time up to which Summ's sync has read the wallet's
 transactions, from Summ. A transaction after it is one that sync has not

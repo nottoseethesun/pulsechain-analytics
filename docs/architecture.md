@@ -505,11 +505,15 @@ received.
    Summ holds the whole amount on one leg: the leg is a fix, to be set to
    the principal and the category Remove liquidity through Summ's
    connector, and the fee becomes an income row, or, for a token with no
-   symbol a csv can carry, a question. Summ holds the principal
+   symbol a csv can carry, a question. A coin with no fee needs only the
+   category, so its leg is a fix only when Summ books it as other than
+   Remove liquidity. Summ holds the principal
    and the fee as two legs: the coin is reconciled. Summ holds neither:
    both parts are legs Summ lacks. A coin with no principal is all fees:
    its legs are matched, and booked when Summ lacks them, as any other
-   leg ([Rows for What Summ Lacks](#rows-for-what-summ-lacks)).
+   leg ([Rows for What Summ Lacks](#rows-for-what-summ-lacks)). When Summ
+   holds its whole amount on one leg that it books as other than Income,
+   that leg is a fix, with a principal of 0, to be set to Income.
 
 The sweep reads one range of blocks, so a DecreaseLiquidity before the
 range does not show in it. The position manager adds what a

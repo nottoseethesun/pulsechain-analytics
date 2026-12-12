@@ -210,6 +210,89 @@ describe("sortSplits", () => {
     assert.deepEqual(sorted.parts, []);
     assert.equal(sorted.splitLegs.has(leg), false);
   });
+
+  /**
+   * Sorts one coin of a collect, paid to the wallet in one leg, which Summ
+   * holds whole on a leg of a row of the category given.
+   *
+   * @param {bigint} principal - The coin's principal
+   * @param {bigint} fee - Its fee
+   * @param {string} category - The category of Summ's row
+   * @returns {object} What `sortSplits` gives back
+   */
+  const sortHeldWhole = (principal, fee, category) => {
+    const leg = {
+      hash: hashOf(9),
+      direction: "in",
+      token: HEX,
+      symbol: "HEX",
+      amount: principal + fee,
+      decimals: 8,
+    };
+    const summLeg = { amount: "3", symbol: "HEX", row: { category } };
+    return sortSplits({
+      splits: [
+        {
+          hash: hashOf(9),
+          nftId: "11",
+          token: HEX,
+          received: principal + fee,
+          principal,
+          fee,
+        },
+      ],
+      legs: [leg],
+      matches: new Map([[leg, summLeg]]),
+      wallet: WALLET,
+      csvSymbolOf: (token, symbol) => symbol,
+    });
+  };
+
+  it("fixes a coin with no principal that Summ holds whole as other than Income, with no row for the csv, since its leg is set to Income", () => {
+    const sorted = sortHeldWhole(0n, 3n, "removeLiquidity");
+
+    assert.deepEqual(
+      sorted.fixes.map((fix) => [fix.principal, fix.fee, fix.summLeg.amount]),
+      [[0n, 3n, "3"]],
+    );
+    assert.deepEqual(sorted.rows, []);
+    assert.deepEqual(sorted.parts, []);
+  });
+
+  it("leaves a coin with no principal that Summ holds as Income", () => {
+    assert.deepEqual(sortHeldWhole(0n, 3n, "income").fixes, []);
+  });
+
+  it("leaves a coin with no fee that Summ holds whole as Remove liquidity, which the fix would not change", () => {
+    const sorted = sortHeldWhole(3n, 0n, "removeLiquidity");
+
+    assert.deepEqual(sorted.fixes, []);
+    assert.deepEqual(sorted.rows, []);
+    assert.deepEqual(sorted.parts, []);
+  });
+
+  it("fixes a coin with no fee that Summ holds whole as other than Remove liquidity, with no row for the csv", () => {
+    const sorted = sortHeldWhole(3n, 0n, "income");
+
+    assert.deepEqual(
+      sorted.fixes.map((fix) => [fix.principal, fix.fee]),
+      [[3n, 0n]],
+    );
+    assert.deepEqual(sorted.rows, []);
+  });
+
+  it("fixes a coin with principal and fees whatever Summ calls its leg, since the fee comes off it", () => {
+    const sorted = sortHeldWhole(2n, 1n, "removeLiquidity");
+
+    assert.deepEqual(
+      sorted.fixes.map((fix) => [fix.principal, fix.fee]),
+      [[2n, 1n]],
+    );
+    assert.deepEqual(
+      sorted.rows.map((row) => [row.type, row.baseAmount.raw]),
+      [["income", 1n]],
+    );
+  });
 });
 
 describe("owedWhenRangeBegan", () => {
