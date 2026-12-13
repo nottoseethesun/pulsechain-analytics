@@ -1,0 +1,672 @@
+{
+  "about": "Every word of the Quenya sentences in caption.gloss.json, outside their round brackets, in the order of its first use. 'entry' is the word's dictionary form in Eldamo 0.8.14, the lexicon of J. R. R. Tolkien's languages, after the code of its stage: q Quenya, mq Middle Quenya, nq neo-Quenya; it is empty for a name Eldamo's Quenya has not. 'mark' is Eldamo's mark for how far the word is attested, empty for a word in Tolkien's writing: # derived by a rule of grammar or found only in a compound, ! made by an author other than Tolkien. 'shows' is the ending or the form the word carries in the text, and what it says. 'source' is one source in Eldamo's notation: an abbreviation and a page, or, for The Etymologies, the root the word stands under; it is empty where Eldamo names none.",
+  "words": [
+    {
+      "form": "Mi",
+      "entry": "q.mi",
+      "meaning": "in",
+      "mark": "",
+      "shows": "",
+      "source": "LotR/0377.3101"
+    },
+    {
+      "form": "Minas",
+      "entry": "",
+      "meaning": "Minas Tirith, the Tower of Guard, the chief city of Gondor: its first word, tower",
+      "mark": "",
+      "shows": "",
+      "source": "",
+      "note": "A Sindarin name, kept as Tolkien writes it: Eldamo records no Quenya form of it."
+    },
+    {
+      "form": "Tirith",
+      "entry": "",
+      "meaning": "Minas Tirith: its second word, guard",
+      "mark": "",
+      "shows": "",
+      "source": "",
+      "note": "The reading gives its th the sound of s, as Quenya's rules do: the Finnish voice has no sound for the Sindarin th."
+    },
+    {
+      "form": "sarna",
+      "entry": "mq.sarna",
+      "meaning": "of stone",
+      "mark": "",
+      "shows": "",
+      "source": "Ety/SAR.008"
+    },
+    {
+      "form": "rondo",
+      "entry": "q.rondo¹",
+      "meaning": "a vaulted or arched roof; a hall so roofed",
+      "mark": "",
+      "shows": "",
+      "source": "PE17/117.4003",
+      "note": "With yárë sarmion, of old writings, it stands for the vaulted archives: no word for an archive is recorded, and none for 'gothic', which is left out."
+    },
+    {
+      "form": "yárë",
+      "entry": "q.yára",
+      "meaning": "old, ancient",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE18/076.1713-2"
+    },
+    {
+      "form": "sarmion",
+      "entry": "q.sarmë",
+      "meaning": "a writing",
+      "mark": "",
+      "shows": "the genitive plural: of writings",
+      "source": "VT39/08.3411"
+    },
+    {
+      "form": "tára",
+      "entry": "q.tar-²",
+      "meaning": "to stand",
+      "mark": "#",
+      "shows": "the present, with its long vowel: is standing",
+      "source": "PE17/071.0302",
+      "note": "Tolkien has the verb's past of Gandalf, the verb before its subject as here: 'sanome tarne Olórin', there stood Olórin (PE17/71)."
+    },
+    {
+      "form": "PulseChaino",
+      "entry": "",
+      "meaning": "the chain's name",
+      "mark": "",
+      "shows": "the genitive, in -o: of PulseChain",
+      "source": ""
+    },
+    {
+      "form": "Olórin",
+      "entry": "q.Olórin",
+      "meaning": "Gandalf's name in the West",
+      "mark": "",
+      "shows": "",
+      "source": "LotR/0670.3208",
+      "note": "The name Tolkien gives Gandalf in his own Quenya sentence (PE17/71). The first sentence gives the familiar name after it, in brackets."
+    },
+    {
+      "form": "sindë",
+      "entry": "q.sinda",
+      "meaning": "grey",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE17/072.2803"
+    },
+    {
+      "form": "vaimar",
+      "entry": "nq.vaima",
+      "meaning": "a robe",
+      "mark": "",
+      "shows": "the plural",
+      "source": ""
+    },
+    {
+      "form": "ar",
+      "entry": "q.ar",
+      "meaning": "and",
+      "mark": "",
+      "shows": "",
+      "source": "CPT/1296.3606"
+    },
+    {
+      "form": "halla",
+      "entry": "q.halla",
+      "meaning": "tall",
+      "mark": "",
+      "shows": "",
+      "source": "LotR/1123.4015",
+      "note": "Stands for 'pointed', whose word in Eldamo is a neologism for spiked or barbed. The Hobbit gives Gandalf a tall pointed hat."
+    },
+    {
+      "form": "carpë",
+      "entry": "nq.carpë",
+      "meaning": "a hat",
+      "mark": "!",
+      "shows": "",
+      "source": ""
+    },
+    {
+      "form": "Mapas",
+      "entry": "mq.mapa-",
+      "meaning": "to grasp, to seize",
+      "mark": "",
+      "shows": "the aorist, with -s: he grasps",
+      "source": "Ety/MAP.009",
+      "note": "Stands for 'holding'."
+    },
+    {
+      "form": "pantaina",
+      "entry": "mq.panta-",
+      "meaning": "to unfurl, to spread out, to open",
+      "mark": "",
+      "shows": "the passive participle: unfurled",
+      "source": "Ety/PAT.018",
+      "note": "Formed as Tolkien's hastaina, marred, from hasta-; Eldamo records the form in none of his texts."
+    },
+    {
+      "form": "teccelma",
+      "entry": "nq.teccelma",
+      "meaning": "a scroll, a parchment",
+      "mark": "!",
+      "shows": "",
+      "source": ""
+    },
+    {
+      "form": "quanta",
+      "entry": "q.quanta",
+      "meaning": "full",
+      "mark": "",
+      "shows": "",
+      "source": "Minor-Doc/1955-CT.0203",
+      "note": "With the genitive of what a thing is full of, as in Tolkien's 'quanta Eruanno', full of grace (VT43/28). Stands for 'covered in'."
+    },
+    {
+      "form": "calimë",
+      "entry": "q.calima",
+      "meaning": "bright, luminous",
+      "mark": "",
+      "shows": "the plural",
+      "source": "Let/278.4001",
+      "note": "Stands for 'glowing'."
+    },
+    {
+      "form": "certaron",
+      "entry": "q.certa",
+      "meaning": "a rune",
+      "mark": "",
+      "shows": "the genitive plural: of runes",
+      "source": "Let/223.3802"
+    },
+    {
+      "form": "imbi",
+      "entry": "q.imbë¹",
+      "meaning": "between, among",
+      "mark": "",
+      "shows": "the plural form: among several",
+      "source": "LotR/0377.4003",
+      "note": "Eldamo keeps it for one kind of thing among another, as the numbers among the runes. Stands for 'mixed with'."
+    },
+    {
+      "form": "i",
+      "entry": "q.i¹",
+      "meaning": "the",
+      "mark": "",
+      "shows": "",
+      "source": "CPT/1296.3704",
+      "note": "The same word stands for 'which' before a verb, the lexicon's i², as in 'i apantar', which reveal."
+    },
+    {
+      "form": "certar",
+      "entry": "q.certa",
+      "meaning": "a rune",
+      "mark": "",
+      "shows": "the plural",
+      "source": "Let/223.3802"
+    },
+    {
+      "form": "siryar",
+      "entry": "q.sirya-",
+      "meaning": "to flow",
+      "mark": "",
+      "shows": "the aorist, in the plural",
+      "source": "PE17/077.2204"
+    },
+    {
+      "form": "luini",
+      "entry": "q.luinë",
+      "meaning": "blue",
+      "mark": "",
+      "shows": "the plural",
+      "source": "LotR/0377.3302"
+    },
+    {
+      "form": "helwë",
+      "entry": "mq.helwa",
+      "meaning": "pale blue",
+      "mark": "",
+      "shows": "the plural",
+      "source": "Ety/ƷEL.021",
+      "note": "Stands for cyan."
+    },
+    {
+      "form": "carni",
+      "entry": "q.carnë",
+      "meaning": "red",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE17/036.0113",
+      "note": "Stands for magenta, for which no word is recorded."
+    },
+    {
+      "form": "síri",
+      "entry": "q.sír(ë)",
+      "meaning": "a river",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE17/065.3101",
+      "note": "Stands for the streams."
+    },
+    {
+      "form": "nótion",
+      "entry": "mq.nóte",
+      "meaning": "a number",
+      "mark": "",
+      "shows": "the genitive plural: of numbers",
+      "source": "Ety/NOT.010",
+      "note": "With munta ar min, nought and one, it stands for the digital 0s and 1s."
+    },
+    {
+      "form": "munta",
+      "entry": "nq.munta",
+      "meaning": "nought, zero",
+      "mark": "",
+      "shows": "",
+      "source": ""
+    },
+    {
+      "form": "min",
+      "entry": "q.min",
+      "meaning": "one",
+      "mark": "",
+      "shows": "",
+      "source": "PE17/095.3703"
+    },
+    {
+      "form": "Yalis",
+      "entry": "q.yal-",
+      "meaning": "to summon",
+      "mark": "",
+      "shows": "the aorist, with -s: he summons",
+      "source": "UT/317.0406",
+      "note": "With hanquentar, he summons answers, it stands for the calls, whose kind the brackets name: RPC."
+    },
+    {
+      "form": "hanquentar",
+      "entry": "q.hanquenta",
+      "meaning": "an answer",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE17/166.3005",
+      "note": "Stands for the results."
+    },
+    {
+      "form": "yára",
+      "entry": "q.yára",
+      "meaning": "old, ancient",
+      "mark": "",
+      "shows": "",
+      "source": "PE18/076.1713-2"
+    },
+    {
+      "form": "undumello",
+      "entry": "q.undumë",
+      "meaning": "an abyss",
+      "mark": "",
+      "shows": "the ablative, in -llo: from",
+      "source": "MC/222.1901",
+      "note": "Stands for the deep."
+    },
+    {
+      "form": "apantar",
+      "entry": "nq.apanta-",
+      "meaning": "to open, to reveal, to show",
+      "mark": "",
+      "shows": "the aorist, in the plural",
+      "source": ""
+    },
+    {
+      "form": "muinë",
+      "entry": "mq.muina",
+      "meaning": "hidden, secret",
+      "mark": "",
+      "shows": "the plural",
+      "source": "Ety/MUY.003"
+    },
+    {
+      "form": "nati",
+      "entry": "q.nat",
+      "meaning": "a thing",
+      "mark": "",
+      "shows": "the plural",
+      "source": "VT49/30.3310",
+      "note": "With muinë, hidden things, it stands for the hidden secrets: no noun for a secret is recorded."
+    },
+    {
+      "form": "cesis",
+      "entry": "q.ces-",
+      "meaning": "to search for, to examine in order to find",
+      "mark": "",
+      "shows": "the aorist, with -s: he searches for",
+      "source": "PE17/156.2702",
+      "note": "Stands for 'seeking'."
+    },
+    {
+      "form": "naitë",
+      "entry": "q.naitë",
+      "meaning": "true",
+      "mark": "",
+      "shows": "",
+      "source": "PE22/158.1001"
+    },
+    {
+      "form": "tëalenta",
+      "entry": "nq.tëalë",
+      "meaning": "a meaning",
+      "mark": "!",
+      "shows": "with -nta: their meaning",
+      "source": "",
+      "note": "A neologism, made from Tolkien's tëa-, to indicate."
+    },
+    {
+      "form": "Hallë",
+      "entry": "q.halla",
+      "meaning": "tall",
+      "mark": "",
+      "shows": "the plural",
+      "source": "LotR/1123.4015"
+    },
+    {
+      "form": "palustar",
+      "entry": "nq.palusta",
+      "meaning": "a shelf",
+      "mark": "!",
+      "shows": "the plural",
+      "source": ""
+    },
+    {
+      "form": "parmaron",
+      "entry": "q.parma",
+      "meaning": "a book",
+      "mark": "",
+      "shows": "the genitive plural: of books",
+      "source": "LotR/1122.4513"
+    },
+    {
+      "form": "teccelmaron",
+      "entry": "nq.teccelma",
+      "meaning": "a scroll, a parchment",
+      "mark": "!",
+      "shows": "the genitive plural: of scrolls",
+      "source": ""
+    },
+    {
+      "form": "pelir",
+      "entry": "q.pel-",
+      "meaning": "to go round, to encircle",
+      "mark": "",
+      "shows": "the aorist, in the plural",
+      "source": "SA/pel.001-1",
+      "note": "With se, they encircle him, it stands for 'he is surrounded by' and for 'line'."
+    },
+    {
+      "form": "se",
+      "entry": "q.se¹",
+      "meaning": "him",
+      "mark": "",
+      "shows": "",
+      "source": "NM/176.1503"
+    },
+    {
+      "form": "rondossë",
+      "entry": "q.rondo¹",
+      "meaning": "a vaulted or arched roof; a hall so roofed",
+      "mark": "",
+      "shows": "the locative, in -ssë: in",
+      "source": "PE17/117.4003"
+    },
+    {
+      "form": "calmar",
+      "entry": "q.calma",
+      "meaning": "a lamp, a device for shining light",
+      "mark": "",
+      "shows": "the plural",
+      "source": "LotR/1121.4203",
+      "note": "Stands for the torches: Eldamo's word for a torch is a neologism."
+    },
+    {
+      "form": "ringa",
+      "entry": "q.ringa",
+      "meaning": "cold",
+      "mark": "",
+      "shows": "",
+      "source": "CPT/1298.0604-2",
+      "note": "Stands for 'cool', whose words in Eldamo are neologisms."
+    },
+    {
+      "form": "isilmë",
+      "entry": "q.isilmë",
+      "meaning": "moonlight",
+      "mark": "",
+      "shows": "",
+      "source": "MC/222.1401"
+    },
+    {
+      "form": "ter",
+      "entry": "q.ter",
+      "meaning": "through",
+      "mark": "",
+      "shows": "",
+      "source": "UT/317.0109",
+      "note": "Stands for 'from'."
+    },
+    {
+      "form": "tárë",
+      "entry": "q.tára¹",
+      "meaning": "lofty, tall, high",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE17/186.1006"
+    },
+    {
+      "form": "lattini",
+      "entry": "nq.lattin",
+      "meaning": "a window",
+      "mark": "",
+      "shows": "the plural",
+      "source": ""
+    },
+    {
+      "form": "caltar",
+      "entry": "q.calta-",
+      "meaning": "to kindle, to cause to shine, to light up",
+      "mark": "#",
+      "shows": "the aorist, in the plural",
+      "source": "PE22/156.0201-2"
+    },
+    {
+      "form": "sa",
+      "entry": "q.sa¹",
+      "meaning": "it, of a thing",
+      "mark": "",
+      "shows": "",
+      "source": "PE22/156.0516"
+    },
+    {
+      "form": "emma",
+      "entry": "q.emma",
+      "meaning": "a picture",
+      "mark": "",
+      "shows": "",
+      "source": "PE17/179.2711"
+    },
+    {
+      "form": "ná",
+      "entry": "q.ná-",
+      "meaning": "to be",
+      "mark": "",
+      "shows": "is",
+      "source": "LotR/0377.4203"
+    },
+    {
+      "form": "ve",
+      "entry": "q.ve¹",
+      "meaning": "as, like, after the manner of",
+      "mark": "",
+      "shows": "",
+      "source": "LotR/0377.2903",
+      "note": "With ná, is after the manner of, it stands for 'after'."
+    },
+    {
+      "form": "nyarna",
+      "entry": "q.nyarna",
+      "meaning": "a tale",
+      "mark": "#",
+      "shows": "",
+      "source": "Minor-Doc/1955-CT.0104",
+      "note": "Stands for the scene."
+    },
+    {
+      "form": "Túrin",
+      "entry": "q.i Túrin i Cormaron",
+      "meaning": "the Lord of the Rings, as Tolkien put the title into Quenya in 1973: its second word, lord",
+      "mark": "",
+      "shows": "",
+      "source": "Minor-Doc/1973-05-30.0100",
+      "note": "The title is four words in the lexicon's one entry. The caption gives the English title after it, in brackets."
+    },
+    {
+      "form": "Cormaron",
+      "entry": "q.i Túrin i Cormaron",
+      "meaning": "the Lord of the Rings: its fourth word, ring",
+      "mark": "",
+      "shows": "the genitive plural: of the rings",
+      "source": "Minor-Doc/1973-05-30.0100"
+    },
+    {
+      "form": "Otornassë",
+      "entry": "mq.otornasse",
+      "meaning": "a brotherhood",
+      "mark": "",
+      "shows": "",
+      "source": "Ety/TOR.057",
+      "note": "Written with ë, as Tolkien's later spelling marks a last e. Stands for the Fellowship, for which no word is recorded."
+    },
+    {
+      "form": "Cormo",
+      "entry": "q.corma",
+      "meaning": "a ring",
+      "mark": "#",
+      "shows": "the genitive, in -o: of the Ring",
+      "source": "LotR/0953.2701-1"
+    },
+    {
+      "form": "Tolkieno",
+      "entry": "",
+      "meaning": "the author's name",
+      "mark": "",
+      "shows": "the genitive, in -o: of Tolkien",
+      "source": ""
+    },
+    {
+      "form": "parma",
+      "entry": "q.parma",
+      "meaning": "a book",
+      "mark": "",
+      "shows": "",
+      "source": "LotR/1122.4513",
+      "note": "Stands for the novel."
+    },
+    {
+      "form": "Peter",
+      "entry": "",
+      "meaning": "the film-maker's first name",
+      "mark": "",
+      "shows": "",
+      "source": ""
+    },
+    {
+      "form": "Jacksono",
+      "entry": "",
+      "meaning": "the film-maker's family name",
+      "mark": "",
+      "shows": "the genitive, in -o: of Jackson",
+      "source": ""
+    },
+    {
+      "form": "emmar",
+      "entry": "q.emma",
+      "meaning": "a picture",
+      "mark": "",
+      "shows": "the plural",
+      "source": "PE17/179.2711",
+      "note": "Stands for the film, for which no word is recorded."
+    },
+    {
+      "form": "yassë",
+      "entry": "q.yassë",
+      "meaning": "where, in which",
+      "mark": "",
+      "shows": "",
+      "source": "PE17/066.2102"
+    },
+    {
+      "form": "cesë",
+      "entry": "q.ces-",
+      "meaning": "to search for, to examine in order to find",
+      "mark": "",
+      "shows": "the aorist",
+      "source": "PE17/156.2702"
+    },
+    {
+      "form": "Isilduro",
+      "entry": "q.Isildur",
+      "meaning": "Isildur, the king who took the One Ring",
+      "mark": "",
+      "shows": "the genitive, in -o: of Isildur",
+      "source": "LotR/1116.3601"
+    },
+    {
+      "form": "quenta",
+      "entry": "q.quenta",
+      "meaning": "a history, an account",
+      "mark": "",
+      "shows": "",
+      "source": "PE17/166.3005-2"
+    },
+    {
+      "form": "pá",
+      "entry": "q.pá",
+      "meaning": "concerning, as regards",
+      "mark": "",
+      "shows": "",
+      "source": "VT44/26.3504"
+    },
+    {
+      "form": "Erya",
+      "entry": "mq.erya",
+      "meaning": "single, sole",
+      "mark": "",
+      "shows": "",
+      "source": "Ety/ERE.009",
+      "note": "With Corma, the Sole Ring, it stands for the One Ring."
+    },
+    {
+      "form": "Corma",
+      "entry": "q.corma",
+      "meaning": "a ring",
+      "mark": "#",
+      "shows": "",
+      "source": "LotR/0953.2701-1"
+    },
+    {
+      "form": "imíca",
+      "entry": "q.imíca",
+      "meaning": "among",
+      "mark": "",
+      "shows": "",
+      "source": "VT43/30.2901",
+      "note": "Eldamo keeps it for a thing among others of its kind, as an account among writings."
+    },
+    {
+      "form": "sarmi",
+      "entry": "q.sarmë",
+      "meaning": "a writing",
+      "mark": "",
+      "shows": "the plural",
+      "source": "VT39/08.3411",
+      "note": "With yárë, the old writings, it stands for the archives."
+    }
+  ]
+}
