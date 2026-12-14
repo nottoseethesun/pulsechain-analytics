@@ -1,0 +1,137 @@
+<!doctype html>
+<!--
+  A listening page: it plays the spoken reading of a caption in one of
+  J. R. R. Tolkien's languages, and shows the caption's words.
+  `npm run listening-page` of tolkien-language-and-speech-tools
+  (https://github.com/nottoseethesun/tolkien-language-and-speech-tools)
+  builds it, by writing a caption's words into that repo's page,
+  assets/listening-page/index.html. To change a copy of this page, change
+  the caption's files or the page there, build it again, and copy the
+  result.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>The banner's caption in Quenya | PulseChain Analytics</title>
+    <meta
+      name="description"
+      content="A spoken reading in Quenya, an Elvish language of J. R. R. Tolkien&#39;s, of the caption of the banner of PulseChain Analytics, with the caption's words."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --muted: #595959;
+        --rule: #c4c4c4;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --muted: #b8b8b8;
+          --rule: #505050;
+        }
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+      }
+
+      main,
+      footer {
+        box-sizing: border-box;
+        max-inline-size: 44rem;
+        margin-inline: auto;
+        padding: 1.5rem 1.25rem;
+      }
+
+      h1 {
+        font-size: 1.75rem;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+
+      h2 {
+        font-size: 1.2rem;
+        margin-block: 2rem 0.5rem;
+      }
+
+      audio {
+        display: block;
+        inline-size: 100%;
+        margin-block: 1.5rem 0.75rem;
+      }
+
+      .caption-text {
+        font-size: 1.15rem;
+      }
+
+      .note,
+      footer {
+        color: var(--muted);
+        font-size: 0.925rem;
+      }
+
+      footer {
+        border-block-start: 1px solid var(--rule);
+      }
+
+      footer h2 {
+        margin-block-start: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Listen to the caption in Quenya, the High-elven tongue of lore</h1>
+      <p>
+        The banner of PulseChain Analytics shows Gandalf, the wizard of J. R. R. Tolkien&#39;s stories, with a scroll in the archives of Minas Tirith, and its caption is given in English and in Quenya, the High-elven tongue that Tolkien&#39;s Elves kept for lore, and that the wise of Gondor learned. This is the Quenya, read aloud. See the banner in
+        <a href="https://github.com/nottoseethesun/pulsechain-analytics#readme">the README of PulseChain Analytics</a>.
+      </p>
+
+      <audio
+        controls
+        preload="metadata"
+        src="readme-banner-caption_quenya-language.mp3"
+        aria-details="caption-text"
+      ></audio>
+      <p class="note">
+        The voice is a speech synthesizer&#39;s, made from recordings of one Finnish speaker: Tolkien drew on Finnish, with Latin and Greek, for the sounds of Quenya. It says the Quenya below, without what stands in brackets.
+        <a href="readme-banner-caption_quenya-language.mp3" download>Download the reading</a>, an MP3 file.
+      </p>
+
+      <h2>The caption in Quenya</h2>
+      <p>In Quenya, the High-elven tongue of lore, built from the words Tolkien left and a few made after his:</p>
+      <p class="caption-text" id="caption-text" lang="qya">Mi Minas Tirith, mi sarna rondo yárë sarmion, tára PulseChaino Olórin (Gandalf), mi sindë vaimar ar halla carpë. Mapas pantaina teccelma, quanta calimë yárë certaron, ar imbi i certar siryar luini, helwë ar carni síri nótion: munta ar min. Yalis hanquentar (RPC) i yára undumello, i apantar muinë nati, ar cesis naitë tëalenta. Hallë palustar parmaron ar teccelmaron pelir se i yára rondossë, ar calmar ar ringa isilmë ter tárë lattini caltar sa. I emma ná ve i nyarna mi &quot;I Túrin i Cormaron: Otornassë i Cormo&quot; (The Lord of the Rings: The Fellowship of the Ring), mi Tolkieno parma (1954) ar mi Peter Jacksono emmar (2001), yassë Olórin cesë Isilduro quenta pá i Erya Corma imíca i yárë sarmi mi Minas Tirith.</p>
+
+      <h2>The caption in English</h2>
+      <p>PulseChain Gandalf, in grey robes and a pointed hat, stands in the gothic stone vaulted archives of Minas Tirith holding an unrolled parchment scroll covered in glowing ancient runes mixed with streams of digital 0s and 1s in blue, cyan, and magenta. Seeking the true meaning of the results of RPC calls into the ancient deep revealing hidden secrets, he is surrounded by tall shelves of books and scrolls that line the ancient hall, lit by torches and cool moonlight from high windows. After the scene in The Lord of the Rings: The Fellowship of the Ring, in J. R. R. Tolkien&#39;s novel (1954) and Peter Jackson&#39;s film (2001), in which Gandalf searches the archives of Minas Tirith for Isildur&#39;s account of the One Ring.</p>
+    </main>
+
+    <footer>
+      <h2>Sources</h2>
+      <p>
+        The Quenya is made of words from
+        <a href="https://github.com/pfstrack/eldamo">Eldamo</a>, Paul
+        Strack's lexicon of Tolkien's languages, which is under the
+        <a href="https://creativecommons.org/licenses/by/4.0/"
+          >Creative Commons Attribution 4.0 licence</a
+        >. The voice is
+        <a href="https://huggingface.co/rhasspy/piper-voices/tree/main/fi/fi_FI/harri/medium"><code>fi_FI-harri-medium</code></a
+        >, a Finnish voice for Piper, an open-source speech synthesizer, made from the Finnish Single Speaker Speech Dataset (kaggle.com/bryanpark/finnish-single-speaker-speech-dataset), which is under the CC0 licence.
+      </p>
+      <p>
+        <a
+          href="https://github.com/nottoseethesun/tolkien-language-and-speech-tools"
+          >tolkien-language-and-speech-tools</a
+        >
+        holds the tools that the Quenya and its reading were made with,
+        and the method. The source of every word is in the record of the
+        caption's words, which is kept with the caption's other files in
+        the repository this page is published from.
+      </p>
+    </footer>
+  </body>
+</html>

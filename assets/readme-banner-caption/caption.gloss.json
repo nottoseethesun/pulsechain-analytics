@@ -1,0 +1,31 @@
+{
+  "about": "The Quenya sentences of the caption of this repo's README banner, in order. 'literal' reads each one back into English word by word; 'english' is the part of the English caption it renders. The README's Quenya is the 'quenya' values joined by one space, and its English the 'english' values joined the same way. What stands in round brackets is a name, a title or a year kept as it is written elsewhere, which the reading leaves out.",
+  "language": "neo-Quenya",
+  "sentences": [
+    {
+      "quenya": "Mi Minas Tirith, mi sarna rondo yárë sarmion, tára PulseChaino Olórin (Gandalf), mi sindë vaimar ar halla carpë.",
+      "literal": "In Minas Tirith, in a stone vaulted hall of old writings, stands PulseChain's Olórin (Gandalf), in grey robes and a tall hat.",
+      "english": "PulseChain Gandalf, in grey robes and a pointed hat, stands in the gothic stone vaulted archives of Minas Tirith"
+    },
+    {
+      "quenya": "Mapas pantaina teccelma, quanta calimë yárë certaron, ar imbi i certar siryar luini, helwë ar carni síri nótion: munta ar min.",
+      "literal": "He grasps an unfurled scroll, full of bright ancient runes, and among the runes flow blue, pale-blue and red rivers of numbers: nought and one.",
+      "english": "holding an unrolled parchment scroll covered in glowing ancient runes mixed with streams of digital 0s and 1s in blue, cyan, and magenta."
+    },
+    {
+      "quenya": "Yalis hanquentar (RPC) i yára undumello, i apantar muinë nati, ar cesis naitë tëalenta.",
+      "literal": "He summons answers (RPC) from the ancient abyss, which reveal hidden things, and searches for their true meaning.",
+      "english": "Seeking the true meaning of the results of RPC calls into the ancient deep revealing hidden secrets,"
+    },
+    {
+      "quenya": "Hallë palustar parmaron ar teccelmaron pelir se i yára rondossë, ar calmar ar ringa isilmë ter tárë lattini caltar sa.",
+      "literal": "Tall shelves of books and scrolls encircle him in the ancient vaulted hall, and lamps and cold moonlight through high windows light it up.",
+      "english": "he is surrounded by tall shelves of books and scrolls that line the ancient hall, lit by torches and cool moonlight from high windows."
+    },
+    {
+      "quenya": "I emma ná ve i nyarna mi \"I Túrin i Cormaron: Otornassë i Cormo\" (The Lord of the Rings: The Fellowship of the Ring), mi Tolkieno parma (1954) ar mi Peter Jacksono emmar (2001), yassë Olórin cesë Isilduro quenta pá i Erya Corma imíca i yárë sarmi mi Minas Tirith.",
+      "literal": "The picture is after the manner of the tale in \"The Lord of the Rings: The Brotherhood of the Ring\" (The Lord of the Rings: The Fellowship of the Ring), in Tolkien's book (1954) and in Peter Jackson's pictures (2001), in which Olórin searches for Isildur's account of the Sole Ring among the old writings in Minas Tirith.",
+      "english": "After the scene in The Lord of the Rings: The Fellowship of the Ring, in J. R. R. Tolkien's novel (1954) and Peter Jackson's film (2001), in which Gandalf searches the archives of Minas Tirith for Isildur's account of the One Ring."
+    }
+  ]
+}

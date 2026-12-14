@@ -43,6 +43,7 @@ manages his 9mm V3 liquidity positions: its `CLAUDE.md` and
 - [Security Audits](#security-audits)
 - [Dead Code Detection](#dead-code-detection)
 - [CI and Branch Protection](#ci-and-branch-protection)
+- [The Listening Page](#the-listening-page)
 - [Known Bugs](#known-bugs)
 
 ---
@@ -94,6 +95,8 @@ that hold no key and none of the owner's own settings.
 | `summ-link/config.json` | no | The owner's address of Summ's transactions page for the link tool, laid over its shipped default in `config-example.json` beside it, when the file is there, checked against `LINK_SETTINGS_SCHEMA` in `summ-link/settings.js`. |
 | `summ-link/config-example.json` | yes | The link tool's shipped defaults: the address of Summ's transactions page. |
 | `src/for-google-apps/check-token-balance/config.json` | no | The Node version's rpc endpoint, an http or https url (`CONFIG_SCHEMAS`); `config-example.json` beside it shows the shape. |
+| `assets/readme-banner-caption/`, five JSON files | yes | The files of the caption of the README's banner in Quenya, which no program here reads and the tests do ([The Listening Page](#the-listening-page)). |
+| `pages-site/`, two files | yes | The repo's site on GitHub Pages: the page that plays the caption's reading, and the reading ([The Listening Page](#the-listening-page)). |
 
 Every `config.json` has a `config-example.json` beside it, which git
 keeps: the settings with their default values, or, for the Summ sweep's
@@ -334,7 +337,8 @@ owner's key file or password.
 | `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, its versions tool and `run-actionlint`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and each tool's start file in `bin/end-user/` run with only the packages `npm ci` installs in the tool's folder, from a temp folder that holds a copy of it beside a link to that folder. |
 | `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh`, the script that keeps the password for a terminal ([The Unlock Script](#the-unlock-script)). |
 | `repo-checks.test.js` | The repo's tracked files, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/repo-checks`): every EVM address in EIP-55's form, every npm target named in `docs/project-commands.md`, every test file and helper named in this doc or `CLAUDE.md`, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, at a file or folder it keeps, no committed `config.json`, and a `config-example.json` beside every one the `.gitignore` names; and that git ignores the owner's files in the tools' `output/` folders. |
-| `dependencies.test.js` | crypto-price-fetchers installed from GitHub, following its main branch or its latest release, by the ratio chart and the balance checker too, with the same ref, and `npm run github-project-deps` running its versions tool. |
+| `dependencies.test.js` | crypto-price-fetchers installed from GitHub, following its main branch or its latest release, by the ratio chart and the balance checker too, with the same ref, `npm run github-project-deps` running its versions tool, and the repo's licence, the Apache License, version 2.0, named alike in each `package.json` and lockfile that names one, the README and `LICENSE`. |
+| `readme-banner-caption.test.js` | The README's banner and the listening page ([The Listening Page](#the-listening-page)), held to the caption's files in `assets/readme-banner-caption/`: the picture a JPEG file the repo keeps in `assets/images/`; its alt text the caption, which is the gloss's English, the words that introduce the Quenya and the gloss's Quenya; the same caption beneath the picture, in two paragraphs in italics, and then the link, in the words of the page's heading, to the repo's site on GitHub Pages; the page in `pages-site/` showing that caption, its Quenya marked as Quenya, and playing the MP3 file the folder keeps, which holds no other file; and the caption's files themselves, each sentence with its literal reading, each word of the sentences in the record of words and no other, and the names' sounds given for words of the sentences alone. |
 | `wallet-history.test.js` | The paced provider, the blocks of a range, the logs that name a wallet, the transactions it sent, their receipts and its tokens' facts, a decimals answer above 255 taken for none, a revert or an error of the EVM taken as a token's refusal, and an endpoint's error answer, its limit on a call's time among them, stopping the read, against a stand-in chain. |
 | `wallet-history-coin.test.js` | The PLS a wallet moved: the calls of a trace that pay it, a call under a delegatecall, as a proxy pays, among them, the flows of its own transactions, a transaction with no receipt read stopping them before its trace is asked for, and the payments from elsewhere its balance reveals, a block's trace read transaction by transaction, and a block the endpoint could not trace stopping the search, against a stand-in chain whose balances are worked out apart from the code tested; and the trace lane (`traceLane`), each trace asked for on its own, in turns its spacing apart, through the shared queue. |
 | `summ-sweep.test.js` | The Summ sweep's reading of Summ's saved pages, pages that disagree on their count or total refused, its match of amounts in both forms Summ prints, an amount of up to 255 decimals written, the legs of a wallet's logs, no leg from a Transfer log of another shape or a four-topic one whose contract gives decimals, and the match of the chain's legs with Summ's, a later match leaving out the Summ legs an earlier one used. |
@@ -526,6 +530,73 @@ checks, those five jobs, have passed. Force pushes and deletion are
 refused. Merges are merge commits, never squashed, and no branch is
 deleted. The steps from a branch to `main` are LP Ranger's eight, in its
 `docs/claude/CLAUDE-CI.md`.
+
+A third workflow, `pages.yml`, deploys the repo's site on GitHub Pages on
+every push to `main`, and by hand; it is no check of a pull request
+([The Listening Page](#the-listening-page)).
+
+---
+
+## The Listening Page
+
+The README's banner gives its caption twice, in English and in Quenya, an
+Elvish language of J. R. R. Tolkien's, and the link beneath the caption
+opens a page that plays a spoken reading of the Quenya. That page is the
+repo's site on GitHub Pages, GitHub's service that serves the files a
+repo's workflow uploads as a website, at
+<https://nottoseethesun.github.io/pulsechain-analytics/>. The reading has
+a page of its own because GitHub's page for an audio file kept in a repo
+has no player: it hands the file over as a download.
+
+The Quenya, its reading and the page were made with
+[tolkien-language-and-speech-tools](https://github.com/nottoseethesun/tolkien-language-and-speech-tools),
+the owner's repo of tools for Tolkien's languages, whose docs give the
+method of the translation and the steps of a reading. It is no dependency
+of this repo, and no program here reads what it made. Its tools are run
+from a clone of it, on the caption's files, which this repo keeps, and
+what they write is kept here too:
+
+| Folder | What it holds |
+| ------ | ------------- |
+| `assets/readme-banner-caption/` | The caption's files, which the tools take. `caption.gloss.json` holds the caption's sentences in Quenya, in order, each with a literal reading in English and the part of the English caption it renders; what stands in round brackets there is a name, a title or a year kept as it is written elsewhere, which the reading leaves out. `caption.words.json` is the record of every word of those sentences: its dictionary form in Eldamo, a lexicon of Tolkien's languages, Eldamo's mark for how far the word is attested, the ending it carries, a source, and a note where the word stands for another of the English. `caption.names.json` gives the sounds of the names not spelt by Quenya's rules. `caption.reading.json` holds the figures of the reading: its pace, its pauses and its loudness. `caption.page.json` holds the words of the page that are not the caption's: its heading, its introduction, the note on the voice and the voice's credit, the words that introduce the Quenya, and the reading's file name. |
+| `pages-site/` | The site, as the tools wrote it: `index.html`, the page, and `readme-banner-caption_quenya-language.mp3`, the reading. The page's heading is the words of the README's link. A player follows, which plays the reading when its play button is pressed. Beneath it are the caption in Quenya and in English, and the sources of the Quenya's words and of the voice. |
+
+The caption's words are written in three places that must agree: the
+README, the gloss and the page. `test/readme-banner-caption.test.js`
+holds the README and the page to the gloss ([Tests](#tests)), so a change
+to one of the three alone fails the gate. A change to the caption is made
+in this order:
+
+1. The sentences of `caption.gloss.json` are changed, and the record in
+   `caption.words.json` with them, by the method the tools' docs give.
+2. The README's picture and the two paragraphs beneath it are given the
+   new words.
+3. The reading and the page are made again, by the two commands below,
+   run from the top folder of a clone of the tools' repo that stands
+   beside this repo.
+
+```bash
+npm run spoken-reading -- --language quenya --figures ../pulsechain-analytics/assets/readme-banner-caption/caption.reading.json --gloss ../pulsechain-analytics/assets/readme-banner-caption/caption.gloss.json --exceptions ../pulsechain-analytics/assets/readme-banner-caption/caption.names.json --out ../pulsechain-analytics/pages-site/readme-banner-caption_quenya-language.mp3
+npm run listening-page -- --language quenya --page ../pulsechain-analytics/assets/readme-banner-caption/caption.page.json --gloss ../pulsechain-analytics/assets/readme-banner-caption/caption.gloss.json --reading ../pulsechain-analytics/pages-site/readme-banner-caption_quenya-language.mp3 --out ../pulsechain-analytics/pages-site
+```
+
+The first command speaks the gloss's sentences with a neural voice, a
+model trained on recordings of a person, and writes the reading. It needs
+the voice and the outside programs that the tools' README names. The
+second writes the page, with the caption's words in it, beside the
+reading. Neither file of `pages-site/` is changed by hand.
+
+`pages.yml`, a workflow of GitHub Actions, deploys the site on every push
+to `main`, and when it is run by hand:
+
+| Job | Runs |
+| --- | ---- |
+| upload-pages-site | Uploads `pages-site/` for Pages, as the repo keeps it: the workflow builds nothing. |
+| deploy-pages-site | Deploys that upload to GitHub Pages, once the upload job has finished. It is the one job given the rights a deploy asks for, and it is skipped on any branch but `main`. |
+
+Two settings of the repo on GitHub go with the workflow: Pages takes its
+site from a workflow, and the environment the deploy runs in,
+`github-pages`, takes a deploy from `main` alone.
 
 ---
 

@@ -1,0 +1,12 @@
+{
+  "project": "PulseChain Analytics",
+  "project_address": "https://github.com/nottoseethesun/pulsechain-analytics#readme",
+  "heading": "Listen to the caption in Quenya, the High-elven tongue of lore",
+  "introduction": "The banner of PulseChain Analytics shows Gandalf, the wizard of J. R. R. Tolkien's stories, with a scroll in the archives of Minas Tirith, and its caption is given in English and in Quenya, the High-elven tongue that Tolkien's Elves kept for lore, and that the wise of Gondor learned. This is the Quenya, read aloud.",
+  "voice_note": "The voice is a speech synthesizer's, made from recordings of one Finnish speaker: Tolkien drew on Finnish, with Latin and Greek, for the sounds of Quenya. It says the Quenya below, without what stands in brackets.",
+  "voice": "fi_FI-harri-medium",
+  "voice_address": "https://huggingface.co/rhasspy/piper-voices/tree/main/fi/fi_FI/harri/medium",
+  "voice_credit": "a Finnish voice for Piper, an open-source speech synthesizer, made from the Finnish Single Speaker Speech Dataset (kaggle.com/bryanpark/finnish-single-speaker-speech-dataset), which is under the CC0 licence.",
+  "lead": "In Quenya, the High-elven tongue of lore, built from the words Tolkien left and a few made after his:",
+  "audio": "readme-banner-caption_quenya-language.mp3"
+}
