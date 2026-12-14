@@ -93,6 +93,19 @@ The Summ sweep: what of a wallet's moves over a range of days Summ lacks
 or holds wrongly. Its code is in `summ-sweep/`, which reads the wallet's
 moves through `wallet-history/`.
 
+#### summ-pages.js
+
+The page tool: it checks that the pages of Summ's results saved from one
+query are whole, sums up their rows, and copies them into the Summ
+sweep's input folder. Its code is in `summ-pages/`, which reads the pages
+with the sweep's own reader.
+
+#### summ-link.js
+
+The link tool: it reads a link to Summ's transactions page into the
+query it shows, which Summ's connector takes, and writes the link of a
+query, which shows its rows in Summ's app. Its code is in `summ-link/`.
+
 #### manage-api-keys.js
 
 The key manager, crypto-price-fetchers' too: it lists the api keys the top
@@ -110,6 +123,8 @@ with your password, and asks for that order while none is saved.
     - [check-token-balance.js](#check-token-balancejs)
     - [pulse-token-ratio.js](#pulse-token-ratiojs)
     - [summ-sweep.js](#summ-sweepjs)
+    - [summ-pages.js](#summ-pagesjs)
+    - [summ-link.js](#summ-linkjs)
     - [manage-api-keys.js](#manage-api-keysjs)
 - [Disclaimer](#disclaimer)
 - [Screenshot](#screenshot)
@@ -137,6 +152,10 @@ with your password, and asks for that order while none is saved.
     - [Usage of pulse-token-ratio.js](#usage-of-pulse-token-ratiojs)
   - [summ-sweep.js](#summ-sweepjs-1)
     - [Usage of summ-sweep.js](#usage-of-summ-sweepjs)
+  - [summ-pages.js](#summ-pagesjs-1)
+    - [Usage of summ-pages.js](#usage-of-summ-pagesjs)
+  - [summ-link.js](#summ-linkjs-1)
+    - [Usage of summ-link.js](#usage-of-summ-linkjs)
   - [manage-api-keys.js](#manage-api-keysjs-1)
     - [Usage of manage-api-keys.js](#usage-of-manage-api-keysjs)
 - [Configure](#configure)
@@ -622,7 +641,8 @@ folder it runs in, the repo's top folder. It needs three things:
   The rows include those Summ hides, marked spam, ignored or dust, which
   the connector leaves out unless asked (`includeHidden`): a leg Summ
   holds in a hidden row that the pages leave out is booked again, as one
-  Summ lacks;
+  Summ lacks. [summ-pages.js](#summ-pagesjs-1) checks such a set of pages
+  and copies it into `summ-sweep/input/`;
 - the time up to which Summ's sync has read the wallet's transactions,
   which `--summ-synced-to` takes, since Summ's connector gives an
   account's last sync as a date alone. The connector's list of syncs
@@ -653,6 +673,80 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-
 ```
 
 [The Summ Sweep](docs/architecture.md#the-summ-sweep) explains its rules.
+
+### summ-pages.js
+
+```bash
+npm run summ-pages -- --check --summarize --prepare-for-sweep --name my-wallet-2026 page-a.txt page-b.txt page-c.txt
+```
+
+This checks that three pages of Summ's results, saved from one query of
+Summ's connector, are whole, sums up their rows, and copies them into
+`summ-sweep/input/` as `summ-results-my-wallet-2026-page-1.txt` to
+`summ-results-my-wallet-2026-page-3.txt`, then lists the copies as the
+sweep's `--summ-results` takes them. `bin/end-user/summ-pages.js`, the
+page tool, which `npm run summ-pages` runs, does three jobs, each asked
+for by an option of its own, alone or together:
+
+- `--check`: the pages are whole, as the Summ sweep needs them: none
+  missing or given twice, each holding the rows it says it returned, and
+  all agreeing on Summ's total, which their rows add up to;
+- `--summarize`: the number of rows, of the transactions on the chain
+  they belong to and of the rows entered by hand, the earliest and latest
+  of their times, and the count of each tag Summ writes after a row's
+  category, such as `IGNORED`, and of each category;
+- `--prepare-for-sweep`: copies of the files, unchanged and readable by
+  you alone, named for the set, `--name`, and their pages.
+
+A set the check refuses is neither summed up nor copied. While a run
+copies a set, it holds the set's lock: a second run of the set is
+refused, and so is the sweep, for the copies of a set that a run stopped
+before it finished, until a run with `--replace` copies the set again.
+
+#### Usage of summ-pages.js
+
+The pages checked alone, as just after Claude saves them:
+
+```bash
+npm run summ-pages -- --check page-a.txt page-b.txt page-c.txt
+```
+
+The pages copied again, over the copies of an earlier run:
+
+```bash
+npm run summ-pages -- --prepare-for-sweep --name my-wallet-2026 --replace page-a.txt page-b.txt page-c.txt
+```
+
+[The Saved Pages of Summ's Results](docs/architecture.md#the-saved-pages-of-summs-results)
+explains how it works.
+
+### summ-link.js
+
+```bash
+npm run summ-link -- --decode '<link>'
+```
+
+This reads `<link>`, a link that Summ's app gives for its transactions
+page, with the rows you picked there, and prints the query it shows: its
+filter, in
+Summ's filter language, as JSON; the time of each of the filter's date
+rules, in UTC; the link's order, page size and page; and the query of
+Summ's connector that saves those rows for the Summ sweep, hidden rows
+included. `bin/end-user/summ-link.js`, the link tool, which
+`npm run summ-link` runs, reads Summ's address from
+`summ-link/config-example.json` ([Configure](#configure)).
+
+#### Usage of summ-link.js
+
+The link that shows one wallet's rows from 2026 on, oldest first, 250 to
+a page, to open in Summ's app:
+
+```bash
+npm run summ-link -- --encode '{"type":"and","rules":[{"type":"source","value":["<wallet>"]},{"type":"after","value":1767225600000}]}' --sort oldestFirst --count 250
+```
+
+[Links to Summ's Transactions Page](docs/architecture.md#links-to-summs-transactions-page)
+explains how it works.
 
 ### manage-api-keys.js
 
@@ -709,6 +803,7 @@ stops the run, with every problem listed, one line each.
 | `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
 | `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
+| `summ-link/config.json`, optional, which git ignores | the link tool | `transactionsPage`, the address of Summ's transactions page, which every link it reads must be to and every link it writes is to, laid over the shipped default in `config-example.json` |
 
 Beside each `config.json` is a `config-example.json`, which git keeps,
 holding its settings with their default values, or, for the Summ

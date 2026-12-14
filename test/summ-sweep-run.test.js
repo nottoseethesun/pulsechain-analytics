@@ -179,6 +179,82 @@ describe("sweepWallet", () => {
     ]);
   });
 
+  it("fixes a collect's coin of fees alone that Summ holds as Remove liquidity, and leaves the one it holds as Income", async () => {
+    /*-
+     * Position #11, owed nothing when the range began, collects 1 HEX and
+     * 2 TKN of fees, with no DecreaseLiquidity, so no principal. Summ
+     * holds the HEX as Remove liquidity and the TKN as Income.
+     */
+    const chain = standInWalletChain({
+      latest: 100,
+      contracts: {
+        [HEX]: tokenAnswers("HEX"),
+        [TKN]: tokenAnswers("TKN"),
+        [PM]: { positions: { 11: [0n, 0n] } },
+      },
+      blocks: {
+        10: {
+          transactions: [
+            transaction(0, {
+              logs: [
+                paid(HEX, POOL, ONE),
+                paid(TKN, POOL, 2n * ONE),
+                liquidityLog(event("Collect", 11, ONE, 2n * ONE)),
+              ],
+            }),
+          ],
+        },
+      },
+    });
+    const side = (address) => ({ name: "x", address });
+    const heldAs = (category, amount, symbol) => ({
+      category,
+      hash: hashOf(0),
+      timestamp: Date.parse("2023-11-14T22:15:00.000Z") / 1000,
+      from: side(POOL),
+      to: side(WALLET),
+      incoming: [{ amount, symbol }],
+      outgoing: [],
+    });
+
+    const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      wallet: WALLET,
+      fromBlock: 1,
+      toBlock: 100,
+      chain: CHAIN,
+      owner: { summSymbols: {}, csvSymbols: {} },
+      summRows: [
+        heldAs("removeLiquidity", "1", "HEX"),
+        heldAs("income", "2", "TKN"),
+      ],
+      syncedTo: SYNCED_TO,
+    });
+
+    assert.deepEqual(result.problems, []);
+    assert.deepEqual(
+      result.fixes.map(({ summLeg, ...fix }) => ({
+        ...fix,
+        summ: [summLeg.amount, summLeg.row.category],
+      })),
+      [
+        {
+          hash: hashOf(0),
+          nftId: "11",
+          token: HEX,
+          received: ONE,
+          principal: 0n,
+          fee: ONE,
+          decimals: 8,
+          summ: ["1", "removeLiquidity"],
+        },
+      ],
+    );
+    assert.deepEqual(result.rows, []);
+    assert.deepEqual(result.unmatched, []);
+    assert.deepEqual(result.questions, []);
+    assert.deepEqual(result.summUnmatched, []);
+  });
+
   it("reports a position's first collect in the range when the position was owed coins as the range began, and asks about its coins rather than book them", async () => {
     /*- Position #9's DecreaseLiquidity is left out of the range: its
      * collect at hashOf(2) then pays principal from before the range,

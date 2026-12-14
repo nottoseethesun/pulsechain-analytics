@@ -36,8 +36,12 @@
  * day ends after it is swept up to it, as the run says. Before the chain
  * is asked
  * anything, the sweep checks that no report is in the way of a run
- * without `--replace`, reads the template's header and parses Summ's
- * pages. Before either file is written, the rows are checked by the csv
+ * without `--replace`, reads the template's header, reads Summ's pages,
+ * refusing pages that are copies of a set `npm run summ-pages` holds
+ * locked, being copied or left by a copy stopped before it finished, and
+ * pages replaced while it read them (`readSavedPages`,
+ * `summ-sweep/page-sets.js`), and parses them. Before either
+ * file is written, the rows are checked by the csv
  * utility, and both paths for files already there: a csv at `--out` is in
  * the way only of a run that has rows, which only the sweep can tell. So
  * a mistake these checks find, in an option, a setting, a page or a row,
@@ -58,11 +62,12 @@ import {
   writeSummCsv,
 } from "crypto-price-fetchers/summ-csv";
 import { messageOf } from "crypto-price-fetchers/lib/message-of";
-import { fileToReadArgument } from "crypto-price-fetchers/lib/file-to-read";
 import { fileToWriteArgument } from "crypto-price-fetchers/lib/file-to-write";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
 import { blockAtOrAfter } from "../wallet-history/blocks.js";
 import { parseSummResults } from "./summ-results.js";
+import { readSavedPages } from "./page-sets.js";
+import { savedPageArgument } from "./saved-page-argument.js";
 import { sweepWallet } from "./sweep.js";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { readSweepSettings } from "./settings.js";
@@ -75,11 +80,12 @@ const DAY = 86400;
 const HELP_AFTER = `
 The csv holds the rows for what Summ lacks, written by crypto-price-fetchers'
 Summ csv utility; the report, as json, lists the splits to fix in Summ (a
-leg holding a withdrawal's principal and fees together), the legs Summ
-lacks, the questions about the legs no rule books, Summ's legs no leg
-matched, and the problems found. Neither is written over without
---replace, and a run with --replace that has no rows removes the csv
-already at --out, which would hold rows of the run before.
+leg holding a withdrawal's principal and fees together, its principal
+alone not booked as Remove liquidity, or its fees alone not booked as
+Income), the legs Summ lacks, the questions about the legs no rule books,
+Summ's legs no leg matched, and the problems found. Neither is written
+over without --replace, and a run with --replace that has no rows removes
+the csv already at --out, which would hold rows of the run before.
 
 --summ-synced-to is the time up to which Summ's sync has read the wallet's
 transactions, from Summ. A transaction after it is one that sync has not
@@ -92,6 +98,10 @@ The chain's facts come from the top config-example.json, with the top
 config.json, which git ignores, laid over them, and the owner's settings
 from summ-sweep/config.json, which git ignores; summ-sweep/config-example.json
 shows its shape.
+
+Pages that are copies of a set npm run summ-pages is copying, or whose
+copy was stopped before it finished, are refused until it is done, and
+so is a page replaced while the sweep reads it.
 
 The examples keep the saved pages of Summ's results in summ-sweep/input/,
 the csv in summ-sweep/output/csv/ and the report in summ-sweep/output/json/:
@@ -161,22 +171,6 @@ function timeArgument(value) {
 }
 
 /**
- * Reads one file of the option of Summ's saved pages: a file that
- * exists, by crypto-price-fetchers' `fileToReadArgument`. Commander calls
- * it once for each file the option names.
- *
- * @param {string} value - The file's path
- * @param {string[]|undefined} previous - The files the option named
- *   before it
- * @returns {string[]} The files so far, this one last
- * @throws {InvalidArgumentError} When it is empty, or no file is at the
- *   path
- */
-function pageFileArgument(value, previous) {
-  return [...(previous ?? []), fileToReadArgument(value)];
-}
-
-/**
  * A value of a report as json writes it: a BigInt as decimal text, a Map
  * as an object, a Set as a list.
  *
@@ -227,7 +221,9 @@ function reportOf(result, range) {
 /**
  * Checks, before the chain is asked anything, what it can check without
  * it: that no report is in the way of a run without `--replace`, that
- * the template's header can be read, and Summ's pages, which it parses.
+ * the template's header can be read, that no page is a copy of a locked
+ * set nor was replaced while it was read, and Summ's pages, which it
+ * parses.
  * A csv already at `--out` is in the way only of a run that has rows to
  * write, which only the sweep can tell, so `checkBeforeWriting` checks
  * it.
@@ -236,7 +232,8 @@ function reportOf(result, range) {
  * @param {object} owner - The owner's settings: `templatePath`
  * @returns {object[]} Summ's rows, from the pages
  * @throws {Error} When the report is in the way, the template names no
- *   file, or a page is refused
+ *   file, a page is a copy of a set that is locked or was replaced while
+ *   it was read (`readSavedPages`), or a page is refused
  */
 function checkBeforeReading(options, owner) {
   if (options.replace !== true && fs.existsSync(options.report))
@@ -249,7 +246,7 @@ function checkBeforeReading(options, owner) {
     );
   readTemplateHeader(owner.templatePath);
   return parseSummResults(
-    options.summResults.map((file) => fs.readFileSync(file, "utf8")),
+    readSavedPages(options.summResults).map((page) => page.toString("utf8")),
   );
 }
 
@@ -410,7 +407,7 @@ function sweepCommand(stdout, stderr) {
     .requiredOption(
       "--summ-results <files...>",
       "the saved pages of Summ's results (required)",
-      pageFileArgument,
+      savedPageArgument,
     )
     .requiredOption(
       "--out <file>",

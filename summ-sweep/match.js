@@ -40,6 +40,7 @@ import { getAddress } from "ethers";
 import { summHolds } from "./amounts.js";
 import { groupBy } from "./group-by.js";
 import { PLS } from "./rows.js";
+import { enteredByHand } from "./summ-results.js";
 
 /**
  * Gives each row the owner entered by hand in Summ the hash of the
@@ -58,8 +59,7 @@ import { PLS } from "./rows.js";
  */
 export function attachManualRows(rows, legs) {
   return rows.map((row) => {
-    if (typeof row.hash !== "string" || !row.hash.endsWith("-manual"))
-      return row;
+    if (!enteredByHand(row)) return row;
     const sameTime = legs.filter((leg) => leg.timestamp === row.timestamp);
     const hashes = [...new Set(sameTime.map((leg) => leg.hash))];
     const amounts = [...row.incoming, ...row.outgoing].map(

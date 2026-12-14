@@ -349,6 +349,27 @@ describe("runSummSweep", () => {
     }
   });
 
+  it("refuses pages that are copies of a set npm run summ-pages holds locked, before it asks the chain anything, writing neither file", async () => {
+    const top = repo();
+    const copy = path.join(top, "summ-results-a-set-page-1.txt");
+    fs.copyFileSync(path.join(top, "page-1.txt"), copy);
+    fs.writeFileSync(
+      path.join(top, `.summ-results-a-set.${process.ppid}.lock`),
+      "",
+    );
+
+    const run = await runOn(top, argsFor(top, { "--summ-results": copy }));
+
+    assert.equal(run.code, 1);
+    assert.match(
+      run.err,
+      /The set a-set in .* is being copied by npm run summ-pages, or a copy of it was stopped before it finished/,
+    );
+    assert.equal(run.chainMade, false);
+    assert.equal(fs.existsSync(path.join(top, "rows.csv")), false);
+    assert.equal(fs.existsSync(path.join(top, "report.json")), false);
+  });
+
   it("refuses an --out and a --report that name one file, naming --report, before it reads anything", async () => {
     const top = repo(false);
     const same = path.join(top, "rows.csv");

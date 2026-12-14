@@ -47,7 +47,7 @@ its second copies here, and why, are in
 
 The programs a reader runs from a terminal are in `bin/`. Those only an
 end user normally runs are in `bin/end-user/`, the owner's rule: the
-Summ sweep, the Sheets script's Node version, a start file for each tool
+Summ sweep, its page tool, the link tool, the Sheets script's Node version, a start file for each tool
 with a package of its own, `check-token-balance.js` and
 `pulse-token-ratio.js`, which loads the tool's program from its folder,
 and the key manager. Any other program goes anywhere under `bin/` but
@@ -55,8 +55,8 @@ there: `bin/` itself holds `unlock-api-keys.sh`, which a terminal
 sources rather than runs. Each tool's code and packages
 stay in its own folder, and the Sheets scripts are in
 `src/for-google-apps/`. The Summ sweep reads its settings from the
-folder it runs in, the repo's top; the ratio chart and the balance
-checker read the `config.json` in their own folders, and the Sheets
+folder it runs in, the repo's top; the ratio chart, the balance checker
+and the link tool read the `config.json` in their own folders, and the Sheets
 script's Node version the one beside the `.gs`.
 
 A tool that reads the owner's own files takes them from its `input/`
@@ -216,6 +216,9 @@ schemas:
   `summ-sweep/settings.js`, whose `readChainSettings` also gives
   `fetch-amount-of-token-transferred.js` its rpc endpoint, so none is
   written in its code.
+- `summ-link/config.json`, read beside the link tool's files:
+  `LINK_SETTINGS_SCHEMA` in `summ-link/settings.js`, the address of
+  Summ's transactions page.
 - The Sheets script's Node version's `config.json`: `CONFIG_SCHEMAS` in
   `bin/end-user/fetch-amount-of-token-transferred.js`,
   an http or https url as `config.rpcUrl` and no other field, which
@@ -225,13 +228,16 @@ schemas:
   each time it is called, and none it reads as it loads.
 
 No setting's default is written in a program's code, the owner's rule:
-the ratio chart and the balance checker read their `config-example.json`
-as their shipped defaults, which must hold every setting, and lay their
-`config.json` over them. When the shipped defaults are refused, every
-run stops, `--help` among them. When `config.json` is refused, the two
-build their command lines from the shipped defaults alone
+the ratio chart, the balance checker and the link tool read their
+`config-example.json` as their shipped defaults, which must hold every
+setting, and lay their `config.json` over them. When the shipped
+defaults are refused, every run stops, `--help` among them. When
+`config.json` is refused, the ratio chart and the balance checker build
+their command lines from the shipped defaults alone
 (`ratioCommandFrom`), so `--help` still answers, and a hook before the
-action stops any other run on the file's problems.
+action stops any other run on the file's problems; the link tool, whose
+options take no default from its settings, reads its `config.json`
+only after its arguments, to the same end.
 
 A schema names only the keys its file is read for; a key is added to one
 with the owner's go-ahead.
@@ -336,8 +342,11 @@ and a push; husky, the package that runs scripts at git's hooks, runs
 versions of Node (below), in `ci.yml`, each run stopped at 20 minutes (`timeout-minutes`), and each audit as a job of its own
 (`security-audit.yml`), after installing the three packages. `main` is
 protected: those five checks must pass on a pull request, never squashed,
-and no branch is deleted. LP Ranger's eight steps in
-`docs/claude/CLAUDE-CI.md` take a change to `main`.
+and no branch is deleted. A change reaches `main` by
+[the eight steps](docs/engineering.md#the-eight-steps-to-main), LP
+Ranger's, copied with this repo's gate and checks; when LP Ranger's
+`docs/claude/CLAUDE-CI.md` changes, the copy is brought up to date by
+hand.
 
 ## Supported versions of Node
 
@@ -375,8 +384,9 @@ its reads against a stand-in endpoint, and how it writes a balance), the
 ratio chart, its command line (declared with
 commander, the package that reads a command line's options, in
 `chart-price-ratio/ratio-command.js`) included, the api keys, a wallet's
-history read from the chain alone (`wallet-history/`, below), and the
-Summ sweep (`summ-sweep/`). The
+history read from the chain alone (`wallet-history/`, below), the
+Summ sweep (`summ-sweep/`), its page tool (`summ-pages/`), and the link
+tool (`summ-link/`). The
 Sheets script also has test functions that the owner runs by hand in Apps
 Script; `docs/engineering.md` sets the two kinds apart. `test/helpers/`
 holds the stand-ins:
@@ -413,7 +423,9 @@ holds the stand-ins:
   refuses a log search wider than its limit, counts every request, and
   records the block each contract call asks at.
 - `summ-pages.js` writes pages of Summ's results as Summ's connector
-  returns them.
+  returns them, for the sweep and its page tool.
+- `summ-pages-case.js` is the made-up sets of saved pages the page tool's
+  tests and the tests of the sets' lock copy.
 - `summ-sweep-case.js` is the made-up wallet history the Summ sweep's tests
   sweep: its chain, whose receipts hold the position manager's events of
   its withdrawals, the records of those events, Summ's rows, the header
