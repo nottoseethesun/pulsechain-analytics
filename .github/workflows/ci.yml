@@ -2,7 +2,8 @@
 #
 # Continuous integration for pulsechain-analytics: LP Ranger's.
 #
-# A `check` job for each Node version the repo supports runs
+# A `check` job for each Node version the repo supports installs npm 12,
+# the major version of npm the repo is built with, and runs
 # `npm run check`, the single gate:
 # lint (ESLint, markdownlint, Prettier, actionlint, knip) → the tests, with
 # 80% line coverage → the security audits (npm audit, the security lint,
@@ -21,6 +22,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+env:
+  # The major version of npm each job installs over the one its Node
+  # bundles: the one value here that changes when the repo moves to a
+  # newer npm.
+  NPM_VERSION: "12"
 
 jobs:
   check:
@@ -58,6 +65,9 @@ jobs:
             package-lock.json
             chart-price-ratio/package-lock.json
             check-token-balance/package-lock.json
+
+      - name: Install npm ${{ env.NPM_VERSION }}
+        run: npm install --global "npm@${NPM_VERSION}"
 
       - name: Install dependencies
         run: |

@@ -17,6 +17,9 @@ env:
   # The newest LTS major version of Node, as ci.yml's check-latest-nodejs-lts
   # runs: the one value here that changes when the supported versions move.
   NODE_VERSION: "26"
+  # The major version of npm each job installs over the one its Node
+  # bundles, as ci.yml does.
+  NPM_VERSION: "12"
 
 jobs:
   dependency-audit:
@@ -27,6 +30,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - run: npm install --global "npm@${NPM_VERSION}"
       - run: npm ci
       - run: npm run audit:deps
 
@@ -38,6 +42,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - run: npm install --global "npm@${NPM_VERSION}"
       - run: npm ci
       - run: npm run audit:security
 
@@ -49,5 +54,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - run: npm install --global "npm@${NPM_VERSION}"
       - run: npm ci
       - run: npm run audit:secrets
