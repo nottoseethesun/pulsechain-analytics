@@ -14,17 +14,20 @@
  * connector, and the fee comes in as an income row of the csv. Summ holds
  * the principal and the fee as two legs, as it does once that is done: the
  * coin is reconciled. Summ holds neither: both parts are gaps, written as
- * rows like any other.
+ * rows like any other. A coin of a collect with no principal is all fees,
+ * so Summ's leg of its whole amount is to be set to Income.
  *
- * How: the legs are first matched whole (`matchLegs`). A coin of a collect
- * with principal whose whole leg matched is a split to fix. A coin whose
- * leg did not match is put back as two parts, the principal and the fee,
- * which are matched against Summ's legs still unmatched. A coin of a
- * collect with no principal is all fees: its legs are matched and booked
- * as any other leg. A coin the position manager paid as PLS, unwrapping
- * the pool's WPLS, with principal or without, has no token leg, since the
- * payment is a call inside the transaction rather than a Transfer log, and
- * Summ's legs of PLS are not matched; such a coin is handed back apart.
+ * How: the legs are first matched whole (`matchLegs`). A coin whose whole
+ * leg matched is a split to fix, unless Summ's leg already holds the
+ * coin as the fix would set it (`needsFix`). A coin of a collect with
+ * principal whose leg did not match is put back as two parts, the
+ * principal and the fee, which are matched against Summ's legs still
+ * unmatched. The legs of a coin of a collect with no principal stay with
+ * the match, and those Summ lacks are booked as any other leg. A coin the
+ * position manager paid as PLS, unwrapping the pool's WPLS, with
+ * principal or without, has no token leg, since the payment is a call
+ * inside the transaction rather than a Transfer log, and Summ's legs of
+ * PLS are not matched; such a coin is handed back apart.
  *
  * Fit: the sweep lists the splits to fix in its report, for Claude to make
  * in Summ, and writes their income rows to the csv with the gap rows.
@@ -53,6 +56,30 @@ function legsOfSplit(legs, split) {
 }
 
 /**
+ * Whether Summ's leg of a coin's whole amount needs a fix.
+ *
+ * The fix sets the leg to the coin's principal, as Remove liquidity, and
+ * takes its fee as Income. A coin with principal and fees needs it
+ * always, since the fee comes off the leg. A coin with no fee is all
+ * principal, so the fix only sets the category, and is needed unless
+ * Summ books the leg as Remove liquidity already. A coin with no
+ * principal is all fees, so the fix sets the leg to Income, and is needed
+ * unless Summ books it as Income already. Summ's category is its Action
+ * Category, as `summ-results.js` reads it onto the leg's row.
+ *
+ * @param {object} split - The coin of the collect: its `principal` and
+ *   `fee`
+ * @param {object} summLeg - Summ's leg of the coin's whole amount, with
+ *   its `row`
+ * @returns {boolean} Whether the leg needs a fix
+ */
+function needsFix(split, summLeg) {
+  if (split.principal === 0n) return summLeg.row.category !== "income";
+  if (split.fee === 0n) return summLeg.row.category !== "removeLiquidity";
+  return true;
+}
+
+/**
  * The income row of a split's fee.
  *
  * @param {object} split - The coin of the collect
@@ -76,7 +103,9 @@ function feeRow(split, leg, wallet, symbol) {
 
 /**
  * Sorts each coin of each collect with principal into Summ's three cases,
- * and hands back apart each coin the position manager paid as PLS.
+ * makes a fix of each coin with no principal that Summ holds whole as
+ * other than Income, and hands back apart each coin the position manager
+ * paid as PLS.
  *
  * @param {object} work - What to reconcile
  * @param {object[]} work.splits - Each coin of each collect, from
@@ -89,11 +118,13 @@ function feeRow(split, leg, wallet, symbol) {
  *   symbol in the csv, from its contract and its own symbol
  * @returns {{fixes: object[], rows: object[], parts: object[],
  *   splitLegs: Set<object>, paidAsCoin: object[]}} The splits to fix in
- *   Summ, each with Summ's leg; the income rows of their fees; the parts of
- *   the coins Summ did not hold whole, to be matched again, and the fees
- *   of those it did whose token has no symbol for the csv; every leg of a
- *   coin with principal, which the parts stand for where Summ did not hold
- *   it whole; and the coins paid as PLS, which have no leg
+ *   Summ, each with Summ's leg, a coin with no principal among them with a
+ *   `principal` of 0; the income rows of the fees of those with principal;
+ *   the parts of the coins Summ did not hold whole, to be matched again,
+ *   and the fees of those it did whose token has no symbol for the csv;
+ *   every leg of a coin with principal, which the parts stand for where
+ *   Summ did not hold it whole; and the coins paid as PLS, which have no
+ *   leg
  */
 export function sortSplits({ splits, legs, matches, wallet, csvSymbolOf }) {
   const fixes = [];
@@ -107,12 +138,13 @@ export function sortSplits({ splits, legs, matches, wallet, csvSymbolOf }) {
       paidAsCoin.push(split);
       continue;
     }
-    if (split.principal === 0n) continue;
-    for (const leg of coinLegs) splitLegs.add(leg);
     const [first] = coinLegs;
     const summLeg = matches.get(first);
-    if (summLeg !== undefined) {
+    if (summLeg !== undefined && needsFix(split, summLeg))
       fixes.push({ ...split, decimals: first.decimals, summLeg });
+    if (split.principal === 0n) continue;
+    for (const leg of coinLegs) splitLegs.add(leg);
+    if (summLeg !== undefined) {
       if (split.fee === 0n) continue;
       const symbol = csvSymbolOf(first.token, first.symbol);
       // A fee with no symbol for the csv is left to be asked about
