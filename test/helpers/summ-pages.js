@@ -34,14 +34,16 @@ function amountsText(items) {
  * One row's block.
  *
  * @param {object} row - The row: `category`, `hash`, `date` (ISO),
- *   `from`, `to`, `incoming`, `outgoing`, and optionally `actionId` and
- *   `transactionIds`
+ *   `from`, `to`, `incoming`, `outgoing`, and optionally `actionId`,
+ *   `transactionIds` and `tags`, each written after the category in its
+ *   heading in brackets, as Summ marks a hidden row, such as `IGNORED`
  * @param {number} place - Its place on the page
  * @returns {string} The block
  */
 function rowBlock(row, place) {
+  const tags = (row.tags ?? []).map((tag) => ` [${tag}]`).join("");
   const lines = [
-    `## ${place}. ${row.category}`,
+    `## ${place}. ${row.category}${tags}`,
     `- **Action ID**: \`${row.actionId ?? "a".repeat(24)}\``,
     `- **Transaction IDs**: ${(row.transactionIds ?? ["b".repeat(24)]).map((id) => `\`${id}\``).join(", ")}`,
     `- **Tx Hash**: \`${row.hash}\``,

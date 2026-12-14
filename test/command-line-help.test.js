@@ -12,7 +12,7 @@
  * of stand-in settings (`NO_OWN_SETTINGS`), named in each command line's
  * own `env`; a help is
  * printed before anything is asked of the chain or a service. `COMMAND_LINES`
- * lists the Summ sweep, the ratio chart, the balance checker, the Sheets
+ * lists the Summ sweep, its page tool, the link tool, the ratio chart, the balance checker, the Sheets
  * script's Node version, the key manager and its commands,
  * `bin/unlock-api-keys.sh`, which bash runs, and the bins of
  * crypto-price-fetchers the npm targets run: its versions tool, which
@@ -95,6 +95,8 @@ const DEPENDENCY_BINS = Object.freeze(
 const COMMAND_LINES = Object.freeze(
   [
     { file: "bin/end-user/summ-sweep.js", command: [] },
+    { file: "bin/end-user/summ-pages.js", command: [] },
+    { file: "bin/end-user/summ-link.js", command: [] },
     { file: "bin/end-user/pulse-token-ratio.js", command: [] },
     { file: "bin/end-user/check-token-balance.js", command: [] },
     { file: "bin/end-user/fetch-amount-of-token-transferred.js", command: [] },
@@ -114,6 +116,8 @@ const COMMAND_LINES = Object.freeze(
  */
 const COMMAND_MODULES = Object.freeze({
   "summ-sweep/command-line.js": "bin/end-user/summ-sweep.js",
+  "summ-pages/pages-command.js": "bin/end-user/summ-pages.js",
+  "summ-link/link-command.js": "bin/end-user/summ-link.js",
   "chart-price-ratio/ratio-command.js": "bin/end-user/pulse-token-ratio.js",
   "check-token-balance/balance-command.js":
     "bin/end-user/check-token-balance.js",

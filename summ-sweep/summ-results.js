@@ -27,7 +27,9 @@
  *
  * Fit: `summ-sweep/` matches each leg the chain shows against these rows
  * (`summ-sweep/match.js`), and reads their transaction ids when a leg Summ
- * holds is to be edited.
+ * holds is to be edited. `summ-pages/` checks a set of saved pages with
+ * `parseSummResults` before it sums up their rows or copies them for the
+ * sweep, and names each copy for its page with `pageCountsOf`.
  */
 
 import { getAddress } from "ethers";
@@ -158,6 +160,38 @@ function rowOf(block, page) {
 }
 
 /**
+ * Whether a row was entered by hand: Summ gives such a row no transaction
+ * hash, but one of its own that ends in `-manual`.
+ *
+ * @param {object} row - One of Summ's rows, as `parseSummResults` reads it
+ * @returns {boolean} Whether it was
+ */
+export function enteredByHand(row) {
+  return typeof row.hash === "string" && row.hash.endsWith("-manual");
+}
+
+/**
+ * The counts a saved page's first line gives.
+ *
+ * @param {string} saved - The file's text
+ * @returns {{page: number, pages: number, returned: number, total: number}}
+ *   The page's number, how many pages Summ's results run to, how many rows
+ *   the page says it returned, and how many Summ holds in all
+ * @throws {Error} When the file is no page of Summ's transactions
+ */
+export function pageCountsOf(saved) {
+  const first = PAGE_LINE.exec(pageText(saved));
+  if (first === null)
+    throw new Error("A file given is not a page of Summ's transactions");
+  return {
+    page: Number(first[1]),
+    pages: Number(first[2]),
+    returned: Number(first[3]),
+    total: Number(first[4]),
+  };
+}
+
+/**
  * Summ's rows, from the saved pages of a query of a wallet's
  * transactions.
  *
@@ -177,20 +211,17 @@ export function parseSummResults(savedPages) {
   let named = null;
   for (const saved of savedPages) {
     const text = pageText(saved);
-    const first = PAGE_LINE.exec(text);
-    if (first === null)
-      throw new Error("A file given is not a page of Summ's transactions");
-    const page = Number(first[1]);
+    const counts = pageCountsOf(text);
+    const { page } = counts;
     if (pages.has(page)) throw new Error(`Page ${page} is given twice`);
     const rows = text
       .split(/\n(?=## \d+\. )/)
       .filter((block) => ROW_HEAD.test(block.split("\n")[0]))
       .map((block) => rowOf(block, page));
-    if (rows.length !== Number(first[3]))
+    if (rows.length !== counts.returned)
       throw new Error(
-        `Page ${page} holds ${rows.length} rows, but says it returned ${first[3]}`,
+        `Page ${page} holds ${rows.length} rows, but says it returned ${counts.returned}`,
       );
-    const counts = { page, pages: Number(first[2]), total: Number(first[4]) };
     named ??= counts;
     if (counts.pages !== named.pages)
       throw new Error(

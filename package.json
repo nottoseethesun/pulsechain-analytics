@@ -6,6 +6,8 @@
   "scripts": {
     "api-keys": "node bin/end-user/manage-api-keys.js",
     "summ-sweep": "node bin/end-user/summ-sweep.js",
+    "summ-pages": "node bin/end-user/summ-pages.js",
+    "summ-link": "node bin/end-user/summ-link.js",
     "github-project-deps": "github-project-deps",
     "prepare": "husky",
     "lint": "eslint . --max-warnings 0 && markdownlint-cli2 && npm run format:check && run-actionlint .github/workflows/*.yml && npm run knip:files",
@@ -24,7 +26,8 @@
   "dependencies": {
     "commander": "^12.1.0",
     "crypto-price-fetchers": "github:nottoseethesun/crypto-price-fetchers#main",
-    "ethers": "^6.17.0"
+    "ethers": "^6.17.0",
+    "lz-string": "^1.5.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

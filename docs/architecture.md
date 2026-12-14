@@ -38,6 +38,8 @@ Two companion references sit alongside this one:
     - [The Rules](#the-rules)
     - [What Every Row of a Transaction Shares](#what-every-row-of-a-transaction-shares)
   - [What the Sweep Writes](#what-the-sweep-writes)
+- [The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)
+- [Links to Summ's Transactions Page](#links-to-summs-transactions-page)
 - [Settings Files](#settings-files)
 - [Api Keys](#api-keys)
 - [crypto-price-fetchers](#crypto-price-fetchers)
@@ -47,7 +49,8 @@ Two companion references sit alongside this one:
 
 ## The Tools
 
-Six tools answer the five questions. Two of them work out the same
+Six tools answer the five questions, and two more, the page tool and the
+link tool, ready what the Summ sweep reads. Two of them work out the same
 amount, one with ethers, a library for talking to Ethereum-style chains
 such as PulseChain, and one as a Sheets script. The programs a reader
 runs from a terminal are in `bin/end-user/`: each is a program of its own
@@ -67,6 +70,8 @@ examples of its common uses and its exit codes.
 | The ratio chart | `chart-price-ratio/`, run by `bin/end-user/pulse-token-ratio.js` | The ratio of two tokens' prices over time, as a chart in the terminal. A package of its own. |
 | A wallet's history | `wallet-history/` | Every token and every PLS a wallet moved over a range of blocks, from the chain alone: functions a program calls, with no command line of their own. |
 | The Summ sweep | `summ-sweep/`, run by `bin/end-user/summ-sweep.js`, which `npm run summ-sweep` runs | What Summ lacks or holds wrongly of the tokens a wallet moved over a range of days: the withdrawals from 9mm V3 positions to fix in Summ, a csv of rows for what Summ lacks, and questions for the owner about the legs no rule books. |
+| The page tool | `summ-pages/`, run by `bin/end-user/summ-pages.js`, which `npm run summ-pages` runs | Whether the pages of Summ's results saved from one query are whole, a summary of their rows, and copies of them in the Summ sweep's input folder. |
+| The link tool | `summ-link/`, run by `bin/end-user/summ-link.js`, which `npm run summ-link` runs | The query a link to Summ's transactions page shows, with the query of Summ's connector that saves its rows, and the link that shows a query. |
 
 ---
 
@@ -368,7 +373,20 @@ owner's records in Summ, returns the rows a page at a time, and the pages
 are saved to files, in the examples in `summ-sweep/input/`, beside which
 the sweep writes its csv in `summ-sweep/output/csv/` and its report in
 `summ-sweep/output/json/`; those files hold the owner's data, so git keeps
-nothing in those folders but their `.gitkeep`. `summ-results.js` reads
+nothing in those folders but their `.gitkeep`. The page tool checks a set
+of saved pages and copies it into `summ-sweep/input/`
+([The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)),
+holding the set's lock while it copies. The sweep reads the pages as
+the page tool does (`readSavedPages`, `summ-sweep/page-sets.js`): it
+notes each file's identity, its device and inode, reads every file,
+then refuses pages that are copies of a set with a lock beside them,
+one a run is copying or a run stopped before it finished left, which
+may mix two sets, and pages that are no longer the file it noted. A
+copy puts each page in place as a new file and holds its set's lock
+until every page is in place, so a copy that began, ended or was
+stopped while the sweep read the pages is found by one of the two
+looks, and pages that pass were one set while they were read.
+`summ-results.js` reads
 the pages, and refuses a set with
 a page missing, given twice or past the last, a page holding fewer or
 more rows than it says it returned, two pages that name a different
@@ -663,6 +681,138 @@ would be compared as if it were whole.
 
 ---
 
+## The Saved Pages of Summ's Results
+
+Claude saves each page of the answer of Summ's connector to a query of a
+wallet's transactions as a file, and the Summ sweep reads a set of such
+files ([What the Sweep Reads](#what-the-sweep-reads)). Each page is saved
+on its own, so a set can lack a page, hold one twice, or mix pages of
+two queries. `summ-pages/` (`npm run summ-pages`), the page tool, does
+three jobs on a set, each asked for by an option of its own, alone or
+together, and run in this order:
+
+1. **The check** (`--check`): `parseSummResults`, the sweep's own reading
+   (`summ-sweep/summ-results.js`), refuses the set as it would for a
+   sweep: a page missing, given twice or past the last, a page holding
+   fewer or more rows than its first line says it returned, pages that
+   disagree on the number of pages or on Summ's total, and rows that do
+   not add up to that total.
+2. **The summary** (`--summarize`): the number of rows; of the
+   transactions on the chain they belong to, counted by their hashes; of
+   the rows entered by hand, whose hash Summ makes up, ending in
+   `-manual`; the earliest and latest of the rows' times, whatever order
+   the query sorted them in; and the count of each tag Summ writes after a
+   row's category, such as `[IGNORED]` on a row Summ hides, and of each
+   category, most first and equal counts by name.
+3. **The copy** (`--prepare-for-sweep`): each file's bytes, unchanged,
+   into `summ-sweep/input/` in the folder the command runs in, the repo's
+   top, as `summ-results-<name>-page-<n>.txt`. The name is the set's
+   (`--name`), of letters, digits, `.`, `-` and `_`, starting with a letter
+   or a digit, so that it holds no folder; the page is the one the file's
+   first line gives (`pageCountsOf`). Each copy is readable and writable
+   by its owner alone, mode 600, since the pages hold the owner's books,
+   and a copy written over is given that mode too. The run lists the
+   copies as the sweep's `--summ-results` takes them.
+
+The tool reads each file once, for all three jobs, as the sweep reads
+its pages ([What the Sweep Reads](#what-the-sweep-reads)), so the check,
+the summary and the copy are of the same bytes, and copies of a locked
+set, or a file replaced while it was read, are refused. The summary and
+the copy need a whole set, so a set the check refuses
+gets neither. The copy writes every file whole into a folder of the
+run's own inside `summ-sweep/input/`, then puts each in place in one
+step: without `--replace` by a hard link, which fails where a file
+already is, and with it by a rename, which replaces the file at once. So
+the sweep, or another run, never meets a copy half written, and a copy of
+the set already there, or made there meanwhile, is not written over
+without `--replace`: the run takes back the copies it put in place that
+are still its own, the same file as the one it staged, and leaves no part
+of its set (`takeBackCopies`). The run's own folder is removed as the run
+ends, however the copy went; a run stopped outright, by Ctrl+C or a kill,
+runs no more of its code and leaves it behind, hidden, in
+`summ-sweep/input/`. Its name holds the run's process id,
+`.summ-pages-<pid>-…`, and each copy first removes every such folder
+whose process is no longer running (`removeStoppedRunFolders`).
+
+While it copies, a run holds the set's lock, an empty hidden file beside
+the copies named with its process id, `.summ-results-<name>.<pid>.lock`
+(`lockPageSet`, `summ-sweep/page-sets.js`). A run makes its own lock
+first, with the exclusive flag, which fails where the file is, and then
+looks at the set's other locks: one whose process is running, as
+`process.kill(pid, 0)` tells, refuses the run, and since each run looks
+only after it has made its own, of two runs that start at once at most
+one goes on. The lock is given up when the copy is done, or when it
+fails having changed nothing. It stays when the run is stopped outright,
+or when a copy with `--replace` fails after it has replaced some of the
+set's copies, since the set may then mix two sets. A later run of the
+set takes over such a lock, whose process has ended, only with
+`--replace`, which replaces every copy and removes the set's copies past
+its new last page, which an earlier copy of the set with more pages
+left. It removes the locks it took over only once its copy has gone
+through, so a run that fails having copied nothing leaves the set as
+locked as it found it, and the sweep refuses the pages of a set that
+has a lock ([What the Sweep Reads](#what-the-sweep-reads)). A process id that
+another program has taken since its run stopped makes the lock look
+alive for as long as that program runs, so the refusal names the lock's
+file, for the owner to remove. A lock's process id is digits alone, so a
+lock of a set named like another set's name and a dot, such as `a.1`
+beside `a`, is never taken for the other's.
+
+---
+
+## Links to Summ's Transactions Page
+
+Summ's web app shows the owner's transactions on its transactions page,
+and the link to that page holds the page's query: `filter`, the rules of
+Summ's filter language that pick the rows, the same language Summ's
+connector takes; `sort`, the order of the rows; `count`, how many a page
+shows; and `page`, which page it is. The owner picks rows in the app and
+gives Claude the link, and Claude saves those rows from the connector
+for the Summ sweep, so a set of rows passes between the two by its
+query. `summ-link/` (`npm run summ-link`), the link tool, does one of two
+jobs a run:
+
+- **`--decode`** reads a link into its query (`decodeLink`,
+  `summ-link/link.js`) and prints the filter as JSON, the time of each of
+  its date rules in UTC, the order, page size and page the link holds,
+  and the query of the connector that saves the link's rows for the
+  sweep (`connectorQueryOf`): the filter, its order and page size, and
+  the hidden rows included, as the owner's skill for missing transactions
+  asks, since a leg Summ holds in a hidden row that the pages leave out is
+  booked again ([What the Sweep Reads](#what-the-sweep-reads)).
+- **`--encode`** writes the link that shows a filter (`encodeLink`), with
+  the order, page size and page `--sort`, `--count` and `--page` give,
+  each written only when given, by name in the order the app writes them.
+
+The link's `filter` is the filter's JSON compressed with lz-string, the
+compression Summ's app uses, by its `compressToEncodedURIComponent`, and
+read back by its `decompressFromEncodedURIComponent`. Its text can hold a
+`+`, which a link writes as `%2B`, and which a link that leaves it bare
+reads as a space; lz-string reads a space as `+`, so either is read. The
+app also writes `rowsPerPageOptions`, the page sizes its menu offers,
+which says nothing of the rows, so the tool reads past it and does not
+write it. A date rule, `after` or `before`, holds a time in milliseconds
+since 1970, and can sit in any rule of the filter, at any depth
+(`datesOf`).
+
+A link is refused unless it is to the transactions page the settings
+name, the origin and the path alike, a trailing slash aside; holds a
+`filter` that decompresses to JSON that is a rule of Summ's filter
+language, an object with a `type` that is text; and holds a `count` or a
+`page`, when it holds one, that is a whole number above 0. The command
+line checks a `--decode` link as it parses the option, naming it, for
+all of that but the page it is to (`linkProblem`), which waits for the
+settings. It refuses a run that asks for neither job or for both, a `--sort`,
+`--count` or `--page` without `--encode`, a filter given to `--encode`
+that is not JSON or is no rule, a `--sort` that is not a word of
+letters, as Summ's orders are, and a `--count` or `--page` that is no
+whole number above 0. The page's address is the link tool's one setting,
+`transactionsPage`, in `summ-link/config-example.json`, which the
+owner's `summ-link/config.json` can replace, as when Summ moves its app
+([Settings Files](#settings-files)).
+
+---
+
 ## Settings Files
 
 A tool keeps its settings in a JSON file, and a setting there is a
@@ -696,6 +846,7 @@ config.json → colour is not a setting this tool reads
 | `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives PulseChain's own endpoint, with a notice |
 | The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, its two contracts in EIP-55's form, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists, whose addresses may be in any letter case, each put in EIP-55's case as the file is read | The Summ sweep |
+| `summ-link/config.json`, beside the link tool's files | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; no file gives the shipped address |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
 A command line whose options take their defaults from a settings file
@@ -706,7 +857,11 @@ are refused, every run stops on their problems, `--help` among them.
 When `config.json` is refused, the two build their command lines from
 the shipped defaults alone (`ratioCommandFrom`), so `--help` still
 answers, and a hook before the action stops any other run on the file's
-problems, after commander has named any mistake in the arguments.
+problems, after commander has named any mistake in the arguments. The
+link tool's options take no default from its settings, but it keeps the
+same two rules: it reads its shipped defaults before its arguments, so
+refused ones stop every run, `--help` among them, and its `config.json`
+after them, so a refused one stops every run but `--help`.
 Commander refuses
 two conflicting options only when both are typed, so the ratio chart
 refuses, with crypto-price-fetchers' `checkConflicts`
@@ -716,13 +871,15 @@ refuses, with crypto-price-fetchers' `checkConflicts`
 Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores: the file's settings with their default
 values, so the owner sees every setting a file may hold. No setting's
-default is written in a program's code. The ratio chart and the balance
-checker read their example as their shipped defaults, which must hold
-every setting, and lay their `config.json` over it, so that file needs
-only the settings that differ (`readShippedRatioSettings` and
-`laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
+default is written in a program's code. The ratio chart, the balance
+checker and the link tool read their example as their shipped defaults,
+which must hold every setting, and lay their `config.json` over it, so
+that file needs only the settings that differ (`readShippedRatioSettings`
+and `laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
 `dextools` and `moralis` settings are laid one by one;
-`readShippedSettings` in `check-token-balance/settings.js`). Their
+`readShippedSettings` in `check-token-balance/settings.js`;
+`readShippedLinkSettings` and `linkSettingsFrom` in
+`summ-link/settings.js`). Their
 `config.json` files are the owner's, which git ignores, and so is the top
 `config.json`, laid fact by fact over the top `config-example.json`,
 which holds the repo's defaults. The Summ sweep's file holds the owner's own settings, which
@@ -836,4 +993,7 @@ makes each lockfile again from a fresh `node_modules`, and puts every
   package.
 - **asciichart**, a package that draws a line chart in text, for the ratio
   chart; **commander** for the command lines
-  of the balance checker, the ratio chart and the Summ sweep.
+  of the balance checker, the ratio chart, the Summ sweep, the page tool
+  and the link tool.
+- **lz-string**, the package of the compression Summ's app writes a
+  link's filter in, for the link tool, which reads and writes such links.
