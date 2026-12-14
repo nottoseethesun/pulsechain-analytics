@@ -526,6 +526,12 @@ A third workflow, `pages.yml`, deploys the repo's site on GitHub Pages on
 every push to `main`, and by hand; it is no check of a pull request
 ([The Listening Page](#the-listening-page)).
 
+The three workflows name each action they run by the commit of one of
+its releases, with the release in a comment, as
+`actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0`: the
+owner of an action can move a tag, such as `v6`, to other code, while a
+commit's name is a hash of its files, so it always names the same code.
+
 ---
 
 ## The Listening Page
