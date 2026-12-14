@@ -3,7 +3,7 @@
  * GitHub, following its main branch or its latest release, at the top, in
  * `chart-price-ratio/` and in `check-token-balance/` alike, with the
  * versions tool, `npm run github-project-deps`, that switches between the
- * two.
+ * two; and of the repo's licence, named alike wherever it is named.
  * @module test/dependencies.test
  */
 
@@ -61,6 +61,40 @@ describe("crypto-price-fetchers", () => {
     const packageTop = path.join(path.dirname(client), "..");
     assert.ok(
       fs.existsSync(path.join(packageTop, "bin", "github-project-deps.js")),
+    );
+  });
+});
+
+describe("the repo's licence", () => {
+  it("is the Apache License, version 2.0, in each package.json and lockfile entry for the package that names one, the top's among them, in the README and in LICENSE, which names the repo's contributors", () => {
+    for (const folder of [".", "chart-price-ratio", "check-token-balance"]) {
+      const lock = JSON.parse(
+        fs.readFileSync(
+          path.join(REPO_TOP, folder, "package-lock.json"),
+          "utf8",
+        ),
+      );
+      for (const named of [
+        readPackage(folder).license,
+        lock.packages[""].license,
+      ]) {
+        assert.ok([undefined, "Apache-2.0"].includes(named), folder);
+      }
+    }
+    assert.equal(readPackage().license, "Apache-2.0");
+    const readme = fs.readFileSync(path.join(REPO_TOP, "README.md"), "utf8");
+    assert.match(
+      readme,
+      /\nLicensed under the Apache License, Version 2\.0\. See \[LICENSE\]\(LICENSE\)/,
+    );
+    const licence = fs.readFileSync(path.join(REPO_TOP, "LICENSE"), "utf8");
+    assert.match(
+      licence,
+      /^\s*Apache License\n\s*Version 2\.0, January 2004\n/,
+    );
+    assert.equal(
+      licence.includes("Copyright 2025 pulsechain-analytics Contributors"),
+      true,
     );
   });
 });
