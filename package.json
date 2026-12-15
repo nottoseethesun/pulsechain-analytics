@@ -1,14 +1,45 @@
 {
-  "name": "pulsechain-token-transfer",
+  "name": "pulsechain-analytics",
   "version": "1.0.0",
-  "description": "Utilities for PulseChain: how much of a token one transaction sent a wallet, wallet balances at a block, the price ratio of two tokens, a wallet's history from the chain alone, and its sweep against Summ",
+  "description": "Tools that answer questions about PulseChain: how much of a token one transaction sent a wallet, what a wallet held at a past block, how two tokens' prices compare over time, and what of a wallet's moves Summ, a crypto tax calculator, lacks.",
+  "keywords": [
+    "pulsechain",
+    "evm",
+    "ethers",
+    "erc-20",
+    "token",
+    "wallet",
+    "transaction",
+    "blockchain",
+    "google-sheets",
+    "apps-script"
+  ],
   "type": "module",
+  "exports": {
+    "./fetch-amount-of-token-transferred": "./fetch-amount-of-token-transferred.js",
+    "./wallet-history/blocks": "./wallet-history/blocks.js",
+    "./wallet-history/coin-flows": "./wallet-history/coin-flows.js",
+    "./wallet-history/coin-inflows": "./wallet-history/coin-inflows.js",
+    "./wallet-history/contract-calls": "./wallet-history/contract-calls.js",
+    "./wallet-history/paced-provider": "./wallet-history/paced-provider.js",
+    "./wallet-history/receipts": "./wallet-history/receipts.js",
+    "./wallet-history/sent": "./wallet-history/sent.js",
+    "./wallet-history/trace-lane": "./wallet-history/trace-lane.js",
+    "./wallet-history/transfers": "./wallet-history/transfers.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "config-example.json",
+    "fetch-amount-of-token-transferred.js",
+    "summ-sweep/settings.js",
+    "wallet-history/"
+  ],
   "scripts": {
     "api-keys": "node bin/end-user/manage-api-keys.js",
     "summ-sweep": "node bin/end-user/summ-sweep.js",
     "summ-pages": "node bin/end-user/summ-pages.js",
     "summ-link": "node bin/end-user/summ-link.js",
-    "prepare": "husky",
+    "prelint": "husky",
     "lint": "eslint . --max-warnings 0 && markdownlint-cli2 && npm run format:check && run-actionlint .github/workflows/*.yml && run-zizmor --min-severity high . && npm run knip:files",
     "lint:fix": "eslint . --fix && markdownlint-cli2 --fix && npm run format",
     "format": "prettier --write \"**/*.{js,gs,json,yml,yaml}\"",
@@ -16,6 +47,7 @@
     "knip:files": "knip --include files",
     "test": "node --test --test-timeout=60000 \"test/*.test.js\"",
     "test:coverage": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-lines=80 \"test/*.test.js\"",
+    "test:lxd": "node --test --test-timeout=60000 test/system/lxd-package.test.js",
     "audit:deps": "npm audit --audit-level=high --omit=dev && npm audit --audit-level=high --omit=dev --prefix chart-price-ratio && npm audit --audit-level=high --omit=dev --prefix check-token-balance && npm run audit:actionlint && npm run audit:zizmor",
     "audit:actionlint": "run-actionlint --check",
     "audit:zizmor": "run-zizmor --check",
@@ -51,6 +83,10 @@
   },
   "author": "",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nottoseethesun/pulsechain-analytics.git"
+  },
   "engines": {
     "node": ">=24"
   }

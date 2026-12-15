@@ -73,6 +73,13 @@ examples of its common uses and its exit codes.
 | The page tool | `summ-pages/`, run by `bin/end-user/summ-pages.js`, which `npm run summ-pages` runs | Whether the pages of Summ's results saved from one query are whole, a summary of their rows, and copies of them in the Summ sweep's input folder. |
 | The link tool | `summ-link/`, run by `bin/end-user/summ-link.js`, which `npm run summ-link` runs | The query a link to Summ's transactions page shows, with the query of Summ's connector that saves its rows, and the link that shows a query. |
 
+The amount a transaction sent, on ethers, and a wallet's history are
+also a package on npm, `pulsechain-analytics`, which a program of your
+own installs with no clone of the repo:
+[`run-programmatically.md`](run-programmatically.md) shows its use, and
+[`publish-to-npm.md`](publish-to-npm.md) what it holds and how a version
+reaches npm. The other tools run from a clone.
+
 ---
 
 ## The Amount a Transaction Sent

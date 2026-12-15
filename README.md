@@ -157,6 +157,7 @@ with your password, and asks for that order while none is saved.
     - [Usage of summ-link.js](#usage-of-summ-linkjs)
   - [manage-api-keys.js](#manage-api-keysjs-1)
     - [Usage of manage-api-keys.js](#usage-of-manage-api-keysjs)
+  - [Run Programmatically](#run-programmatically)
 - [Configure](#configure)
 - [Lint & Test](#lint--test)
   - [Optional: the Ratio Chart's Questions at a Terminal, by Hand](#optional-the-ratio-charts-questions-at-a-terminal-by-hand)
@@ -169,6 +170,7 @@ with your password, and asks for that order while none is saved.
   - [Nice to Have's](#nice-to-haves)
 - [Donations](#donations)
 - [Contributing](#contributing)
+- [More: the owner's other projects](#more)
 
 ---
 
@@ -420,7 +422,8 @@ Usage, more examples, of the options and cases that take more. Each command line
 examples and its exit codes, and
 [`docs/project-commands.md`](docs/project-commands.md) lists every
 command with its flags. `<wallet>` and `<transaction-hash>` stand for
-your own.
+your own. The last sub-section, [Run Programmatically](#run-programmatically),
+covers a program of your own that installs the repo's modules from npm.
 
 ### fetch-amount-of-token-transferred.gs
 
@@ -749,6 +752,16 @@ says so and ends with exit code 1:
 npm run api-keys -- check-password
 ```
 
+### Run Programmatically
+
+The module of the amount a transaction sent and the modules of a
+wallet's history are a package on npm, `pulsechain-analytics`, which a
+program of your own installs without a clone of the repo; the tools
+above run from a clone.
+[`docs/run-programmatically.md`](docs/run-programmatically.md) shows the
+package's use from a program of your own: the install, and an example
+program for each use.
+
 ---
 
 ## Configure
@@ -799,8 +812,11 @@ npm test          # the tests, on Node's test runner
 npm run check     # the whole gate, as CI runs it
 ```
 
-The tests ask no outside service: the tools run against stand-ins on the
-computer. The Sheets script also holds test functions that run only in
+The tests `npm test` runs ask no outside service: the tools run against
+stand-ins on the computer. The system test of the package on npm, which
+asks npm's registry, runs only when asked, with `npm run test:lxd`
+([The System Test of the Package](docs/publish-to-npm.md#the-system-test-of-the-package)).
+The Sheets script also holds test functions that run only in
 Apps Script, by hand; [`docs/engineering.md`](docs/engineering.md) sets
 the two kinds apart.
 
@@ -865,7 +881,7 @@ says how a Node program uses it.
 
 ### Architecture and Engineering References
 
-The `docs/` folder holds four references:
+The `docs/` folder holds six references:
 
 - [`docs/architecture.md`](docs/architecture.md): how the tools work.
 - [`docs/price-determination-rules.md`](docs/price-determination-rules.md):
@@ -875,6 +891,11 @@ The `docs/` folder holds four references:
   service, on each pull request and each push to `main`.
 - [`docs/project-commands.md`](docs/project-commands.md): every command,
   with its flags and an example.
+- [`docs/run-programmatically.md`](docs/run-programmatically.md): the
+  package's use from a program of your own, with an example of each use.
+- [`docs/publish-to-npm.md`](docs/publish-to-npm.md): what the package
+  on npm holds, how a version of it reaches npm, and the optional system
+  test of the package, which runs only when asked.
 
 `docs/roadmap/nice-to-haves/` holds a page for each nice-to-have of the
 [Road Map](#road-map).
@@ -918,3 +939,12 @@ subject to the license in the [LICENSE](LICENSE) file. Bug reports and
 ideas go in the
 [Issues](https://github.com/nottoseethesun/pulsechain-analytics/issues)
 tab. A change must pass `npm run check` ([Lint & Test](#lint--test)).
+
+---
+
+## More
+
+The owner's other projects:
+
+- GitHub: <https://github.com/nottoseethesun?tab=repositories>
+- GitLab: <https://gitlab.com/users/nottotouchtheearth/projects>
