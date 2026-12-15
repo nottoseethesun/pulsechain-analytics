@@ -10,14 +10,11 @@ of the programs only an end user runs, and the script in `bin/` that
 keeps the password for a terminal, run with `node`, or `source`, at a
 terminal, from
 the repo's top folder
-([Commands Run Without npm](#commands-run-without-npm)). Four of the top folder's commands run tools of
+([Commands Run Without npm](#commands-run-without-npm)). Three of the top folder's commands run tools of
 crypto-price-fetchers, the owner's repo of code his projects share, which
-this repo installs from GitHub, the website that hosts his code: `api-keys`,
-its key manager, which saves and lists the api keys and saves their order
-of priority;
-`github-project-deps`, its versions tool, which moves crypto-price-fetchers
-to its newest main or its latest release; and `lint` and
-`audit:actionlint`, which run its `run-actionlint`, the runner of
+this repo installs from npm's registry: `api-keys`, its key manager, which
+saves and lists the api keys and saves their order of priority; and `lint`
+and `audit:actionlint`, which run its `run-actionlint`, the runner of
 actionlint, the checker of GitHub Actions workflow files.
 
 Each command runs on both major versions of Node the repo supports: the
@@ -34,7 +31,6 @@ gates work. This file covers how to drive them.
 - [Passing Flags](#passing-flags)
 - [Api Keys](#api-keys)
 - [Bookkeeping](#bookkeeping)
-- [Dependency Versions](#dependency-versions)
 - [Developer Tools](#developer-tools)
 - [Test](#test)
 - [Commands That Are Usually Not Run Alone](#commands-that-are-usually-not-run-alone)
@@ -98,19 +94,6 @@ links to Summ's transactions page; `docs/architecture.md` says how
 | `summ-sweep` | `--wallet <address>`, `--start-date <day>`, `--end-date <day>`, `--summ-synced-to <time>`, `--summ-results <files...>`, `--out <file>`, `--report <file>`, all required; `--replace`; `--help` | Sweeps the wallet's history from the first day to the last, each `YYYY-MM-DD` in UTC, against the pages of Summ's results saved to the files named. `--summ-synced-to` is the time, as `"YYYY-MM-DD HH:MM:SS"` in UTC, up to which Summ's sync has read the wallet's transactions: a transaction after it gets no gas, for that sync to bring. Each option is checked as it is parsed, and then the options against each other: `--out` and `--report` must name two files, and `--end-date` no day before `--start-date`'s. A mistake stops the run before it reads anything. Writes the csv through crypto-price-fetchers' Summ csv utility: the income rows of the withdrawals to fix in Summ, and the rows for what Summ lacks. Writes a report, as json, of the withdrawals to fix, the legs Summ lacks, the questions about the legs no rule books, Summ's legs no chain leg matched, and the problems found. Checks, before it asks the chain anything, a report already there without `--replace`, the template and the pages, refusing pages that are copies of a set `npm run summ-pages` holds locked, and pages replaced while it reads them; checks, before it writes either file, the rows and, for a run that has rows, a csv already there; and writes over neither without `--replace`; a run with `--replace` and no rows removes the csv already at `--out`. Reads the chain's facts from the top `config-example.json`, with your `config.json` beside it laid over them, and your settings from `summ-sweep/config.json`. The example keeps the pages in `summ-sweep/input/`, the csv in `summ-sweep/output/csv/` and the report in `summ-sweep/output/json/`, folders where git keeps nothing but the folder. Exits with 0 when the report was written, and the csv with it when there were rows; 1 when they were not. | `npm run summ-sweep -- --wallet 0x… --start-date 2026-01-01 --end-date 2026-11-20 --summ-synced-to "2026-11-20 06:00:00" --summ-results summ-sweep/input/page-1.txt summ-sweep/input/page-2.txt --out summ-sweep/output/csv/rows.csv --report summ-sweep/output/json/report.json` |
 | `summ-pages` | `<files...>`, required; `--check`, `--summarize`, `--prepare-for-sweep`, at least one; `--name <name>` and `--replace`, with `--prepare-for-sweep`, which needs `--name`; `--help` | Does up to three jobs on the pages of Summ's results saved from one query, in this order: `--check` checks that they are whole, as the Summ sweep checks them; `--summarize` gives the number of rows, of the transactions on the chain they belong to and of the rows entered by hand, the earliest and latest of their times, in UTC, and the count of each tag after a row's category and of each category; `--prepare-for-sweep` copies each file, unchanged and readable by its owner alone, into `summ-sweep/input/` as `summ-results-<name>-page-<n>.txt`, and lists the copies as the sweep's `--summ-results` takes them. `--name` takes letters, digits, `.`, `-` and `_`, starting with a letter or a digit. Each file is read once, for every job, and refused as the sweep refuses its pages: a copy of a set that is locked, or a file replaced while it is read. A set the check refuses is neither summed up nor copied, and a copy already there stops the copy, unless `--replace` is given, which also removes the set's copies past its last page. A run holds the set's lock while it copies: another run of the set is refused, and a set a stopped run left locked is copied again only with `--replace`; each run first removes the folders stopped runs left. Exits with 0 when every job asked for was done; 1 when one was not. | `npm run summ-pages -- --check --summarize --prepare-for-sweep --name my-wallet-2026 page-a.txt page-b.txt` |
 | `summ-link` | `--decode <link>` or `--encode <filter>`, one of the two; `--sort <order>`, `--count <rows>` and `--page <page>`, with `--encode`; `--help` | `--decode` reads a link to Summ's transactions page and prints its filter, as JSON, the time of each of its date rules, in UTC, the link's order, page size and page, and the query of Summ's connector that saves its rows for the Summ sweep, hidden rows included. `--encode` writes the link that shows a filter, given as JSON in Summ's filter language, with the order, page size and page given. A link to another page, or with no filter, or a filter that is not JSON or is no rule of Summ's filter language, is refused, as are a `--sort` that is not a word of letters and a `--count` or `--page` that is no whole number above 0. Reads the page's address from `summ-link/config-example.json`, with your `summ-link/config.json` laid over it. Exits with 0 when the link was read or written; 1 when it was not. | `npm run summ-link -- --encode '{"type":"after","value":1767225600000}' --sort oldestFirst --count 250` |
-
----
-
-## Dependency Versions
-
-crypto-price-fetchers is installed from GitHub, at the top, in
-`chart-price-ratio/` and in `check-token-balance/`, at the commit each
-`package-lock.json` keeps. One command, entirely optional, moves all
-three.
-
-| Command | Flags | Description | Example |
-| ------- | ----- | ----------- | ------- |
-| `github-project-deps` | `main` or `release`; `--help` | crypto-price-fetchers' versions tool. Sets every dependency installed from GitHub, in each `package.json` git, the version-control program, keeps, to its project's main branch (`#main`) or latest release (`#semver:*`), then makes each of those folders' `package-lock.json` again from a fresh `node_modules`, so the newest commit of main, or the newest release, is installed. When an install fails, it puts every `package.json` and `package-lock.json` back and installs `node_modules` again from them. | `npm run github-project-deps -- main` |
 
 ---
 

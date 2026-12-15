@@ -1,9 +1,10 @@
 /**
- * Tests of how pulsechain-analytics installs crypto-price-fetchers: from
- * GitHub, following its main branch or its latest release, at the top, in
- * `chart-price-ratio/` and in `check-token-balance/` alike, with the
- * versions tool, `npm run github-project-deps`, that switches between the
- * two; and of the repo's licence, named alike wherever it is named.
+ * Tests of how pulsechain-analytics installs its dependencies, at the top,
+ * in `chart-price-ratio/` and in `check-token-balance/`: crypto-price-fetchers
+ * from npm, by the same range of its versions in all three, as every other
+ * package, and none from git or a url, which npm 12 refuses; no install
+ * script for npm 12 to run or skip; and the repo's licence, named alike
+ * wherever it is named.
  * @module test/dependencies.test
  */
 
@@ -15,6 +16,13 @@ import { fileURLToPath } from "node:url";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
+
+/** The folders that hold a package.json and a lockfile of their own, from the repo's top folder. */
+const PACKAGE_FOLDERS = Object.freeze([
+  ".",
+  "chart-price-ratio",
+  "check-token-balance",
+]);
 
 /**
  * Reads a package.json.
@@ -28,52 +36,94 @@ function readPackage(...parts) {
   );
 }
 
+/**
+ * Reads a package-lock.json.
+ *
+ * @param {string} folder - Its folder, from the repo's top folder
+ * @returns {Object} Its contents
+ */
+function readLock(folder) {
+  return JSON.parse(
+    fs.readFileSync(path.join(REPO_TOP, folder, "package-lock.json"), "utf8"),
+  );
+}
+
+/**
+ * The minor version of a 2.x version or a caret range of 2.x versions.
+ *
+ * @param {string} version - Such as "^2.2.0" or "2.2.0"
+ * @returns {(number|null)} Its minor version, or null for any other version or range
+ */
+function minorOfTwo(version) {
+  const match = /^\^?2\.(\d+)\.\d+$/.exec(version);
+  return match === null ? null : Number(match[1]);
+}
+
 describe("crypto-price-fetchers", () => {
-  it("is installed from GitHub, following its main branch or its latest release", () => {
-    assert.match(
-      readPackage().dependencies["crypto-price-fetchers"],
-      /^github:nottoseethesun\/crypto-price-fetchers#(main|semver:\*)$/,
-    );
+  it("is installed from npm by the same range of its versions at the top, by the ratio chart, which opens the DexTools key with it, and by the balance checker, which checks its days and url with it: from 2.2.0, the first whose runners of actionlint and zizmor try each download three times, each on a connection of its own", () => {
+    const range = readPackage().dependencies["crypto-price-fetchers"];
+    assert.ok(range.startsWith("^"), `${range} is a caret range`);
+    const minor = minorOfTwo(range);
+    assert.ok(minor !== null && minor >= 2, `${range} is a range from 2.2.0`);
+    for (const folder of PACKAGE_FOLDERS) {
+      assert.equal(
+        readPackage(folder).dependencies["crypto-price-fetchers"],
+        range,
+        folder,
+      );
+      const installed =
+        readLock(folder).packages["node_modules/crypto-price-fetchers"].version;
+      const installedMinor = minorOfTwo(installed);
+      assert.ok(
+        installedMinor !== null && installedMinor >= 2,
+        `${folder} installs ${installed}`,
+      );
+    }
+  });
+});
+
+describe("the dependencies", () => {
+  it("each come from the npm registry, by a range of versions, and none from git or a url, which npm 12 refuses to install, in each package.json and each lockfile", () => {
+    for (const folder of PACKAGE_FOLDERS) {
+      const named = readPackage(folder);
+      for (const group of ["dependencies", "devDependencies"]) {
+        for (const [name, spec] of Object.entries(named[group] ?? {})) {
+          assert.doesNotMatch(
+            spec,
+            /^(github:|gitlab:|bitbucket:|git\+|git:|git@|https?:|file:)|^[\w.-]+\/[\w.-]+/,
+            `${folder}: ${group} → ${name} is ${spec}`,
+          );
+        }
+      }
+      for (const [where, entry] of Object.entries(readLock(folder).packages)) {
+        if (where === "" || entry.resolved === undefined) continue;
+        assert.match(
+          entry.resolved,
+          /^https:\/\/registry\.npmjs\.org\//,
+          `${folder}: ${where}`,
+        );
+      }
+    }
   });
 
-  it("is installed the same way by the ratio chart, which opens the DexTools key with it", () => {
-    assert.equal(
-      readPackage("chart-price-ratio").dependencies["crypto-price-fetchers"],
-      readPackage().dependencies["crypto-price-fetchers"],
-    );
-  });
-
-  it("is installed the same way by the balance checker, which checks its days and url with it", () => {
-    assert.equal(
-      readPackage("check-token-balance").dependencies["crypto-price-fetchers"],
-      readPackage().dependencies["crypto-price-fetchers"],
-    );
-  });
-
-  it("gives the versions tool that npm run github-project-deps runs", () => {
-    assert.equal(
-      readPackage().scripts["github-project-deps"],
-      "github-project-deps",
-    );
-    const client = fileURLToPath(
-      import.meta.resolve("crypto-price-fetchers/dex-prices/geckoterminal"),
-    );
-    const packageTop = path.join(path.dirname(client), "..");
-    assert.ok(
-      fs.existsSync(path.join(packageTop, "bin", "github-project-deps.js")),
-    );
+  it("have no install script, so npm 12 skips none and no package.json needs allowScripts", () => {
+    for (const folder of PACKAGE_FOLDERS) {
+      for (const [where, entry] of Object.entries(readLock(folder).packages)) {
+        assert.notEqual(
+          entry.hasInstallScript,
+          true,
+          `${folder}: ${where} has an install script; allow or refuse it in allowScripts`,
+        );
+      }
+      assert.equal(Object.hasOwn(readPackage(folder), "allowScripts"), false);
+    }
   });
 });
 
 describe("the repo's licence", () => {
   it("is the Apache License, version 2.0, in each package.json and lockfile entry for the package that names one, the top's among them, in the README and in LICENSE, which names the repo's contributors", () => {
-    for (const folder of [".", "chart-price-ratio", "check-token-balance"]) {
-      const lock = JSON.parse(
-        fs.readFileSync(
-          path.join(REPO_TOP, folder, "package-lock.json"),
-          "utf8",
-        ),
-      );
+    for (const folder of PACKAGE_FOLDERS) {
+      const lock = readLock(folder);
       for (const named of [
         readPackage(folder).license,
         lock.packages[""].license,

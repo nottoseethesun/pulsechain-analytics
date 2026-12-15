@@ -936,7 +936,7 @@ argument, which the shell's history would keep.
 ## crypto-price-fetchers
 
 This repo installs [crypto-price-fetchers](https://github.com/nottoseethesun/crypto-price-fetchers)
-from GitHub, as a dependency that `npm install` installs, at the top, in
+from npm, as a dependency that `npm install` installs, at the top, in
 `chart-price-ratio/` and in `check-token-balance/`. It gives the runner that runs the Sheets script under
 Node (`crypto-price-fetchers/apps-script-runner`), the key store
 (`crypto-price-fetchers/api-key-store`), the clients the ratio chart asks
@@ -973,15 +973,21 @@ the tests make of each command
 line's help and of the repo's tracked files
 (`crypto-price-fetchers/lib/command-line-help`, `…/lib/repo-checks`).
 
-The three `package.json` files name its main branch (`#main`), the same ref
-(a test holds them equal), and each `package-lock.json` keeps the commit
-installed, which `npm ci` installs. A change there reaches this repo once
-the lockfiles are made again. crypto-price-fetchers' versions tool does
-that, and this repo runs it as `npm run github-project-deps`: `-- main`
-takes main's newest commit, and `-- release` switches all three to the latest
-release (`#semver:*`), its highest version tag. The tool sets the ref,
-makes each lockfile again from a fresh `node_modules`, and puts every
-`package.json` and lockfile back if an install fails.
+The three `package.json` files name the same range of its versions,
+`^2.2.0`: 2.2.0 or any later version 2. A test holds them equal, and holds
+the range to 2.2.0 or later, the first version whose runners of actionlint
+and zizmor try each download three times, each on a connection of its
+own. Each `package-lock.json` keeps the version installed, which `npm ci`
+installs. A change there reaches this repo in a newer version, once each
+lockfile takes it. From the repo's top folder, these set each
+`package.json`'s range to start at the newest version on npm, and install
+that version, which each lockfile then keeps:
+
+```bash
+npm install crypto-price-fetchers@latest
+npm install --prefix chart-price-ratio crypto-price-fetchers@latest
+npm install --prefix check-token-balance crypto-price-fetchers@latest
+```
 
 ---
 

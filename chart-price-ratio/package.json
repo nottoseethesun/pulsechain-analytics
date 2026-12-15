@@ -23,7 +23,7 @@
   "dependencies": {
     "asciichart": "^1.5.25",
     "commander": "^15.1.0",
-    "crypto-price-fetchers": "github:nottoseethesun/crypto-price-fetchers#main"
+    "crypto-price-fetchers": "^2.2.0"
   },
   "overrides": {
     "ethers": {
