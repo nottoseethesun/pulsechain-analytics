@@ -954,9 +954,10 @@ the Summ sweep's command line the message of what it catches
 (`crypto-price-fetchers/lib/message-of`), the lint rules against printing
 a secret (`crypto-price-fetchers/eslint-rules/no-secret-logging`) and
 against a default made with `||`
-(`crypto-price-fetchers/eslint-rules/no-or-default`), the bin
-`run-actionlint`, which runs actionlint, the checker of GitHub Actions
-workflow files, from its official release, refused unless its SHA-256 and
+(`crypto-price-fetchers/eslint-rules/no-or-default`), the bins
+`run-actionlint` and `run-zizmor`, which run actionlint, the checker of
+GitHub Actions workflow files, and zizmor, their checker for security
+problems, each from its official release, refused unless its SHA-256 and
 its program's are the ones crypto-price-fetchers pins, the helpers the
 command lines check a day with and end quietly with when their output
 closes (`crypto-price-fetchers/lib/calendar-day`, `…/lib/closed-output`),
