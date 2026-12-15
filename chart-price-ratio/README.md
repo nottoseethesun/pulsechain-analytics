@@ -78,9 +78,10 @@ npm ci
 
 `npm ci` installs what the chart needs, at the versions
 `package-lock.json` keeps, crypto-price-fetchers among
-it, for its key store and its GeckoTerminal, Moralis and DexTools clients. Which version of
-crypto-price-fetchers is installed, and how to change it, is in the repo's
-[README](../README.md#versions-of-crypto-price-fetchers).
+it, for its key store and its GeckoTerminal, Moralis and DexTools clients. Which versions of
+crypto-price-fetchers the chart takes, and how a newer one is taken, are
+in the repo's
+[`docs/architecture.md`](../docs/architecture.md#crypto-price-fetchers).
 
 ## Configuration
 

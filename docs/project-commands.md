@@ -12,13 +12,12 @@ terminal, from
 the repo's top folder
 ([Commands Run Without npm](#commands-run-without-npm)). Four of the top folder's commands run tools of
 crypto-price-fetchers, the owner's repo of code his projects share, which
-this repo installs from GitHub, the website that hosts his code: `api-keys`,
-its key manager, which saves and lists the api keys and saves their order
-of priority;
-`github-project-deps`, its versions tool, which moves crypto-price-fetchers
-to its newest main or its latest release; and `lint` and
-`audit:actionlint`, which run its `run-actionlint`, the runner of
-actionlint, the checker of GitHub Actions workflow files.
+this repo installs from npm's registry: `api-keys`, its key manager, which
+saves and lists the api keys and saves their order of priority; `lint`,
+which runs its `run-actionlint` and `run-zizmor`, the runners of
+actionlint, the checker of GitHub Actions workflow files, and of zizmor,
+their checker for security problems; and `audit:actionlint` and
+`audit:zizmor`, which check those two releases.
 
 Each command runs on both major versions of Node the repo supports: the
 newest LTS (long-term support) version, today 26, and the version two
@@ -34,7 +33,6 @@ gates work. This file covers how to drive them.
 - [Passing Flags](#passing-flags)
 - [Api Keys](#api-keys)
 - [Bookkeeping](#bookkeeping)
-- [Dependency Versions](#dependency-versions)
 - [Developer Tools](#developer-tools)
 - [Test](#test)
 - [Commands That Are Usually Not Run Alone](#commands-that-are-usually-not-run-alone)
@@ -101,19 +99,6 @@ links to Summ's transactions page; `docs/architecture.md` says how
 
 ---
 
-## Dependency Versions
-
-crypto-price-fetchers is installed from GitHub, at the top, in
-`chart-price-ratio/` and in `check-token-balance/`, at the commit each
-`package-lock.json` keeps. One command, entirely optional, moves all
-three.
-
-| Command | Flags | Description | Example |
-| ------- | ----- | ----------- | ------- |
-| `github-project-deps` | `main` or `release`; `--help` | crypto-price-fetchers' versions tool. Sets every dependency installed from GitHub, in each `package.json` git, the version-control program, keeps, to its project's main branch (`#main`) or latest release (`#semver:*`), then makes each of those folders' `package-lock.json` again from a fresh `node_modules`, so the newest commit of main, or the newest release, is installed. When an install fails, it puts every `package.json` and `package-lock.json` back and installs `node_modules` again from them. | `npm run github-project-deps -- main` |
-
----
-
 ## Developer Tools
 
 These commands check or fix the form of the code: `lint` runs the checks,
@@ -123,7 +108,7 @@ and `format` and `lint:fix` make the fixes the tools can make.
 | ------- | ----- | ----------- | ------- |
 | `format` | — | The write pass of Prettier, the package that formats code, over every JavaScript, Sheets script, JSON and YAML file. | `npm run format` |
 | `knip:files` | — | The dead-code check: fails on any file nothing reaches. `lint` runs it. | `npm run knip:files` |
-| `lint` | — | The linters: ESLint, which checks JavaScript against rules; markdownlint, which checks the form of Markdown files; Prettier in check mode; actionlint, which checks the GitHub Actions workflow files, run from its official release by crypto-price-fetchers' bin `run-actionlint`, which checks the release's SHA-256; and knip's check for files nothing uses. husky, the package that runs scripts at the hooks of git, the version-control program, runs it before each commit. | `npm run lint` |
+| `lint` | — | The linters: ESLint, which checks JavaScript against rules; markdownlint, which checks the form of Markdown files; Prettier in check mode; actionlint, which checks the GitHub Actions workflow files, run from its official release by crypto-price-fetchers' bin `run-actionlint`, which checks the release's SHA-256; zizmor, which checks the workflows for security problems and fails on a finding of high severity, run from its official release by crypto-price-fetchers' bin `run-zizmor`, which checks the release's SHA-256; and knip's check for files nothing uses. husky, the package that runs scripts at the hooks of git, the version-control program, runs it before each commit. | `npm run lint` |
 | `lint:fix` | — | ESLint and markdownlint with their fixes, then `format`. | `npm run lint:fix` |
 
 ---
@@ -136,10 +121,11 @@ them, after the lint, and must pass before a commit and a push.
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
 | `audit:actionlint` | `--help` | Runs `run-actionlint --check`, a bin of crypto-price-fetchers: downloads every archive of the release of actionlint, the checker of GitHub Actions workflow files, that `lint` runs, and fails when one cannot be downloaded or its SHA-256 differs from the one crypto-price-fetchers pins; npm audit does not cover actionlint, which is no npm package. `audit:deps` runs it. | `npm run audit:actionlint` |
-| `audit:deps` | — | `npm audit`, npm's check of the installed packages against known vulnerabilities, at the `high` threshold over the packages that ship (`--omit=dev`): the repo's, the ratio chart's and the balance checker's; then `audit:actionlint`. | `npm run audit:deps` |
+| `audit:deps` | — | `npm audit`, npm's check of the installed packages against known vulnerabilities, at the `high` threshold over the packages that ship (`--omit=dev`): the repo's, the ratio chart's and the balance checker's; then `audit:actionlint` and `audit:zizmor`. | `npm run audit:deps` |
 | `audit:secrets` | — | secretlint, which looks for keys and credentials in files, across the repo. | `npm run audit:secrets` |
 | `audit:security` | — | The security lint, `eslint-security.config.js`: the rules of eslint-plugin-security, against code open to attack, of eslint-plugin-no-secrets, against strings that look like keys, and crypto-price-fetchers' `no-secret-logging`, against printing a name that may hold a secret. | `npm run audit:security` |
-| `check` | — | The full gate: `lint`, `test:coverage`, `audit:deps` (with `audit:actionlint`), `audit:security` and `audit:secrets`, in that order, stopping at the first that fails. | `npm run check` |
+| `audit:zizmor` | `--help` | Runs `run-zizmor --check`, a bin of crypto-price-fetchers: downloads every archive of the release of zizmor, the checker of GitHub Actions workflows for security problems, that `lint` runs, and fails when one cannot be downloaded or its SHA-256, or its program's, differs from the one crypto-price-fetchers pins; npm audit does not cover zizmor, which is no npm package. `audit:deps` runs it. | `npm run audit:zizmor` |
+| `check` | — | The full gate: `lint`, `test:coverage`, `audit:deps` (with `audit:actionlint` and `audit:zizmor`), `audit:security` and `audit:secrets`, in that order, stopping at the first that fails. | `npm run check` |
 | `format:check` | — | Prettier in check mode; fails rather than rewriting. | `npm run format:check` |
 | `test` | — | The tests, on Node's test runner. The tests whose names hold some words run as `node --test --test-timeout=60000 --test-name-pattern="api keys" "test/*.test.js"`, since Node reads that flag only before the file pattern. | `npm test` |
 | `test:coverage` | — | The same tests with coverage, failing below 80% of lines covered. | `npm run test:coverage` |

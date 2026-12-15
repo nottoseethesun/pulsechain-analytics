@@ -15,9 +15,9 @@
  * lists the Summ sweep, its page tool, the link tool, the ratio chart, the balance checker, the Sheets
  * script's Node version, the key manager and its commands,
  * `bin/unlock-api-keys.sh`, which bash runs, and the bins of
- * crypto-price-fetchers the npm targets run: its versions tool, which
- * `npm run github-project-deps` runs, and `run-actionlint`, which the lint
- * and `npm run audit:actionlint` run. A second test holds the list to the repo and the tools' own
+ * crypto-price-fetchers the npm targets run: `run-actionlint` and
+ * `run-zizmor`, which the lint, `npm run audit:actionlint` and
+ * `npm run audit:zizmor` run. A second test holds the list to the repo and the tools' own
  * packages, so a command line added later is held to the rule too. A third
  * runs each tool's start file in `bin/end-user/` with only the packages `npm ci`
  * installs in the tool's folder, as a checkout has them when only that
@@ -105,8 +105,8 @@ const COMMAND_LINES = Object.freeze(
     { file: "bin/end-user/manage-api-keys.js", command: ["rank"] },
     { file: "bin/end-user/manage-api-keys.js", command: ["check-password"] },
     { program: "bash", file: "bin/unlock-api-keys.sh", command: [] },
-    { file: DEPENDENCY_BINS["github-project-deps"], command: [] },
     { file: DEPENDENCY_BINS["run-actionlint"], command: [] },
+    { file: DEPENDENCY_BINS["run-zizmor"], command: [] },
   ].map((commandLine) => ({ ...commandLine, env: HELP_ENV })),
 );
 

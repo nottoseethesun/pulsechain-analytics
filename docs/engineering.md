@@ -42,6 +42,7 @@ manages his 9mm V3 liquidity positions: its `CLAUDE.md` and
   - [How the Sheets Script Is Tested](#how-the-sheets-script-is-tested)
 - [Security Audits](#security-audits)
 - [Dead Code Detection](#dead-code-detection)
+- [npm 12](#npm-12)
 - [CI and Branch Protection](#ci-and-branch-protection)
   - [The Eight Steps to `main`](#the-eight-steps-to-main)
 - [The Listening Page](#the-listening-page)
@@ -56,19 +57,23 @@ support) version, today 26, and the version two majors before it, today
 24. Every tool, every test and every npm command runs on both, and CI runs
 the gate on each (below).
 
-A working copy needs Node 24 or later, the packages of the repo and of its
-two tools that have packages of their own, and the keys the ratio chart
+A working copy needs npm 12, which runs on Node 24 from 24.15 and on
+Node 26 ([npm 12](#npm-12)); the packages of the repo and of its two
+tools that have packages of their own; and the keys the ratio chart
 sends: DexTools', for its fallback to current prices, and, for two years
 of daily candles, Moralis's. DexTools and Moralis are services that price
 tokens from the pools of decentralized exchanges. The keys are kept by the
 key store of
 crypto-price-fetchers, the owner's repo of code his projects share, which
-each of the three `npm ci` below installs from GitHub, at the commit its
-folder's `package-lock.json` keeps. This repo's `npm run api-keys` runs the key
+each of the three `npm ci` below installs from npm, at the version its
+folder's `package-lock.json` keeps
+([crypto-price-fetchers](architecture.md#crypto-price-fetchers) says how
+a newer one is taken). This repo's `npm run api-keys` runs the key
 store's manager, and `npm run check` runs the gate below. From the repo's
 top folder:
 
 ```bash
+npm install --global npm@12   # npm 12, over the npm Node comes with, once
 npm ci
 npm ci --prefix chart-price-ratio
 npm ci --prefix check-token-balance
@@ -273,7 +278,7 @@ Each entry of a trace is one call, with these fields:
 ## The Gate: `npm run check`
 
 `npm run check` runs every gate, in order, and stops at the first that
-fails: the lint, the tests with coverage, then the four security audits. It
+fails: the lint, the tests with coverage, then the five security audits. It
 must pass before every commit and push, and CI runs it on Node 26, the
 newest LTS (long-term support) version, and on Node 24, the oldest the repo
 supports.
@@ -284,9 +289,9 @@ supports.
 
 The lint checks each file's form before any test runs: the rules the code
 follows, its formatting, the workflows, and files nothing uses.
-`npm run lint` runs five tools: four npm packages, and actionlint, a
-program its author publishes for each system, which the table's fourth
-row explains:
+`npm run lint` runs six tools: four npm packages, and actionlint and
+zizmor, programs their authors publish for each system, which the
+table's fourth and fifth rows explain:
 
 | Tool | Configured in | What it does, and what it holds the repo to |
 | ---- | ------------- | ------------------------------------------- |
@@ -294,6 +299,7 @@ row explains:
 | markdownlint | `.markdownlint-cli2.jsonc` | Checks the form of Markdown files, with LP Ranger's settings, over every Markdown file. |
 | Prettier | `.prettierrc`, `.prettierignore` | Formats code; in check mode, it fails when its formatting would change any JavaScript, Sheets script, JSON or YAML file. |
 | actionlint | crypto-price-fetchers' `actionlint/release.js` | Checks the GitHub Actions workflow files, in `.github/workflows/`, for mistakes in their syntax, their expressions and the shell scripts their steps run. The lint runs the official release of actionlint, rhysd's program, through `run-actionlint`, a bin of crypto-price-fetchers: the first run downloads the archive for its system, refuses it unless its SHA-256 is the one crypto-price-fetchers pins, and keeps the program in `node_modules/.cache/actionlint/`, which later runs use. |
+| zizmor | crypto-price-fetchers' `zizmor/release.js` | Checks the GitHub Actions workflows, and any action the repo defines, for security problems, and fails on a finding of high severity, such as an action named by a tag, which its owner can move to other code, rather than by a commit. The lint runs the official release of zizmor, zizmorcore's program, through `run-zizmor`, a bin of crypto-price-fetchers, on the repo's top folder with `--min-severity high`: the first run downloads the archive for its system, refuses it unless its SHA-256 is the one crypto-price-fetchers pins, and keeps the program in `node_modules/.cache/zizmor/`, which later runs use. zizmor runs with `--offline`, so it asks GitHub nothing. |
 | knip | `knip.json` | Finds files outside `test/` that nothing imports or runs, and fails on any. See [Dead Code Detection](#dead-code-detection). |
 
 The Sheets scripts are plain scripts, not modules: Apps Script, Google's
@@ -335,10 +341,10 @@ owner's key file or password.
 | `ratio-series-and-output.test.js` | The rows' dates, with the hour in an hourly run, and their prices and ratios, a value below a millionth in exponent form rather than as 0 (`ratioRows`, in `chart-price-ratio/ratio-series.js`); and the chart's y-axis (`printRatios`, in `chart-price-ratio/ratio-output.js`): in one column on every row, a series whose ratios are all the same labelled with the ratio, and each row's label its own when the range is under 0.00001. |
 | `refused-settings.test.js` | The ratio chart and the balance checker, run whole with a refused settings file handed to them by crypto-price-fetchers' preload of stand-in settings, and the top `config.json` handed to them empty: with a refused `config.json`, each answers `--help` with its help, its defaults the shipped ones, read from a `config-example.json` handed to it with a value of the test's own, and stops any other run, with exit code 1, on the file's problems, and the balance checker names a missing `--block` or `--date` first; with refused shipped defaults, the ratio chart stops every run, `--help` among them. |
 | `pulse-token-ratio-moralis.test.js` | The ratio chart reading Moralis's candles, against a stand-in Moralis, GeckoTerminal and DexTools, with the Moralis and DexTools keys from key files of the test's own: the deepest active pair that lists each token first, the two years of daily candles it reads unless `--moralis-days` names another span, its hourly and weekly charts, its fallback to DexTools when Moralis's candles price another token or when no pair lists a token first, and its stop in that case when no DexTools key is saved; and the choice of the source (`ratio-source.js`): the question asked when a Moralis key is saved, Enter taking Moralis, an answer asked again, `--source` in its place, the stop with no terminal to ask at, and `--source` refused with `--useDexToolsOnly` or with no Moralis key saved; and the question answered at a stand-in terminal: Enter taking Moralis, then the password, which the output never shows, each prompt reading in raw mode and leaving it, and 2 taking GeckoTerminal, opening no key. |
-| `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, its versions tool and `run-actionlint`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and each tool's start file in `bin/end-user/` run with only the packages `npm ci` installs in the tool's folder, from a temp folder that holds a copy of it beside a link to that folder. |
+| `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, `run-actionlint` and `run-zizmor`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and each tool's start file in `bin/end-user/` run with only the packages `npm ci` installs in the tool's folder, from a temp folder that holds a copy of it beside a link to that folder. |
 | `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh`, the script that keeps the password for a terminal ([The Unlock Script](#the-unlock-script)). |
 | `repo-checks.test.js` | The repo's tracked files, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/repo-checks`): every EVM address in EIP-55's form, every npm target named in `docs/project-commands.md`, every test file and helper named in this doc or `CLAUDE.md`, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, at a file or folder it keeps, no committed `config.json`, and a `config-example.json` beside every one the `.gitignore` names; and that git ignores the owner's files in the tools' `output/` folders. |
-| `dependencies.test.js` | crypto-price-fetchers installed from GitHub, following its main branch or its latest release, by the ratio chart and the balance checker too, with the same ref, `npm run github-project-deps` running its versions tool, and the repo's licence, the Apache License, version 2.0, named alike in each `package.json` and lockfile that names one, the README and `LICENSE`. |
+| `dependencies.test.js` | crypto-price-fetchers installed from npm by the same range of its versions, from 2.2.0, at the top and by the ratio chart and the balance checker, each lockfile installing 2.2.0 or later; every dependency in each `package.json`, and every package each lockfile holds, from npm's registry, none from git or a url; no package with an install script, and no `allowScripts`; and the repo's licence, the Apache License, version 2.0, named alike in each `package.json` and lockfile that names one, the README and `LICENSE`. |
 | `readme-banner-caption.test.js` | The README's banner and the listening page ([The Listening Page](#the-listening-page)), held to the caption's files in `assets/readme-banner-caption/`: the picture a JPEG file the repo keeps in `assets/images/`; its alt text the caption, which is the gloss's English, the words that introduce the Quenya and the gloss's Quenya; the same caption beneath the picture, in two paragraphs in italics, and then the link, in the words of the page's heading, to the repo's site on GitHub Pages; the page in `pages-site/` showing that caption, its Quenya marked as Quenya, and playing the MP3 file the folder keeps, which holds no other file; and the caption's files themselves, each sentence with its literal reading, each word of the sentences in the record of words and no other, and the names' sounds given for words of the sentences alone. |
 | `wallet-history.test.js` | The paced provider, the blocks of a range, the logs that name a wallet, the transactions it sent, their receipts and its tokens' facts, a decimals answer above 255 taken for none, a revert or an error of the EVM taken as a token's refusal, and an endpoint's error answer, its limit on a call's time among them, stopping the read, against a stand-in chain. |
 | `wallet-history-coin.test.js` | The PLS a wallet moved: the calls of a trace that pay it, a call under a delegatecall, as a proxy pays, among them, the flows of its own transactions, a transaction with no receipt read stopping them before its trace is asked for, and the payments from elsewhere its balance reveals, a block's trace read transaction by transaction, and a block the endpoint could not trace stopping the search, against a stand-in chain whose balances are worked out apart from the code tested; and the trace lane (`traceLane`), each trace asked for on its own, in turns its spacing apart, through the shared queue. |
@@ -477,16 +483,18 @@ through.
 
 ## Security Audits
 
-Four audits look for security problems: in the packages the repo and its
+Five audits look for security problems: in the packages the repo and its
 tools install, through npm audit, npm's check of installed packages against
-known vulnerabilities; in the release of actionlint the lint runs; in the
-code, through ESLint with security rules; and in the text of every file,
-through secretlint, which looks for keys and credentials.
+known vulnerabilities; in the release of actionlint the lint runs, and in
+that of zizmor; in the code, through ESLint with security rules; and in
+the text of every file, through secretlint, which looks for keys and
+credentials.
 
 | Command | What it runs | What it catches |
 | ------- | ------------ | --------------- |
-| `npm run audit:deps` | `npm audit --audit-level=high --omit=dev`, for the repo, the ratio chart and the balance checker, then `npm run audit:actionlint` | Known vulnerabilities, of high severity or worse, in the packages that ship; then what the next row says. |
+| `npm run audit:deps` | `npm audit --audit-level=high --omit=dev`, for the repo, the ratio chart and the balance checker, then `npm run audit:actionlint` and `npm run audit:zizmor` | Known vulnerabilities, of high severity or worse, in the packages that ship; then what the next two rows say. |
 | `npm run audit:actionlint` | `run-actionlint --check`: downloads every archive of the actionlint release crypto-price-fetchers pins | An archive that cannot be downloaded, or whose SHA-256 differs from the one pinned. npm audit does not cover actionlint, which is no npm package; the lint makes the same check on the one archive it runs. |
+| `npm run audit:zizmor` | `run-zizmor --check`: downloads every archive of the zizmor release crypto-price-fetchers pins | An archive that cannot be downloaded, or whose SHA-256, or its program's, differs from the one pinned. npm audit does not cover zizmor, which is no npm package; the lint makes the same check on the one archive it runs. |
 | `npm run audit:security` | ESLint with `eslint-security.config.js` | Code open to attack (eslint-plugin-security), strings that look like keys (eslint-plugin-no-secrets), and printing a name that may hold a secret (`no-secret-logging`, from crypto-price-fetchers). |
 | `npm run audit:secrets` | secretlint, with `.secretlintrc.json` and `.secretlintignore` | Keys and credentials in any file. |
 
@@ -510,6 +518,33 @@ gated.
 
 ---
 
+## npm 12
+
+The repo is built with npm 12, whose defaults limit what an install
+fetches and runs, as npm 12.0.0's release notes list. An install fetches
+no dependency from git or from a url (`allow-git` and `allow-remote` are
+`none`), so every dependency of the three folders, crypto-price-fetchers
+among them, comes from npm's registry, by a range of versions
+(`test/dependencies.test.js` holds them to it). And it runs no
+dependency's install script, its `preinstall`,
+`install` or `postinstall`, unless `allowScripts`, in the `package.json`
+of the folder installed, names the package; `npm install-scripts ls`
+lists each installed package whose script `allowScripts` does not name.
+No package the top folder, `chart-price-ratio/` or `check-token-balance/`
+installs has an install script, so none of their `package.json` files
+has `allowScripts`.
+
+npm 12 runs on Node 24 from 24.15, and on Node 26. Node 24 and 26 come
+with npm 11, so a working copy installs npm 12 over it once, as
+[Quick Start](#quick-start) does, and each job of CI that runs npm
+installs it after setting up Node: the major version `NPM_VERSION` names
+at the top of its workflow. zizmor reports that step, of low severity, as
+a package installed outside a lockfile; the lint fails only on a finding
+of high severity ([Lint](#lint)). A newer major version of npm changes
+`NPM_VERSION` in `ci.yml` and `security-audit.yml`, and the docs.
+
+---
+
 ## CI and Branch Protection
 
 CI runs the gate again on GitHub, so a change reaches `main` only after it
@@ -518,8 +553,8 @@ request to `main`, and by hand:
 
 | Workflow | Job | Runs |
 | -------- | --- | ---- |
-| `ci.yml` | check-latest-nodejs-lts (Node 26), check-oldest-nodejs-supported (Node 24) | `npm run check`, after installing the repo's packages and the two tools'. |
-| `security-audit.yml` | Dependency Audit, Security Lint, Secret Scan | Each audit as a job of its own; Dependency Audit runs `npm run audit:deps`, so the check of actionlint's archives with it. |
+| `ci.yml` | check-latest-nodejs-lts (Node 26), check-oldest-nodejs-supported (Node 24) | `npm run check`, after installing npm 12, then the repo's packages and the two tools'. |
+| `security-audit.yml` | Dependency Audit, Security Lint, Secret Scan | Each audit as a job of its own, after installing npm 12, then the repo's packages; Dependency Audit runs `npm run audit:deps`, so the checks of actionlint's and zizmor's archives with it. |
 
 The two checks of `ci.yml` are named for their roles, not their Node
 versions, so moving to newer versions renames no check. Each stops at 20
@@ -535,6 +570,13 @@ deleted. A change takes
 A third workflow, `pages.yml`, deploys the repo's site on GitHub Pages on
 every push to `main`, and by hand; it is no check of a pull request
 ([The Listening Page](#the-listening-page)).
+
+The three workflows name each action they run by the commit of one of
+its releases, with the release in a comment, as
+`actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0`: the
+owner of an action can move a tag, such as `v6`, to other code, while a
+commit's name is a hash of its files, so it always names the same code.
+zizmor, in the lint, fails on an action named by a tag ([Lint](#lint)).
 
 ### The Eight Steps to `main`
 

@@ -137,7 +137,6 @@ with your password, and asks for that order while none is saved.
   - [Api Keys](#api-keys)
 - [Optional: Verify Download](#optional-verify-download)
 - [Update](#update)
-  - [Versions of crypto-price-fetchers](#versions-of-crypto-price-fetchers)
 - [Uninstall](#uninstall)
 - [Run](#run)
   - [fetch-amount-of-token-transferred.gs](#fetch-amount-of-token-transferredgs-1)
@@ -207,8 +206,8 @@ name the pools it picked.
 - A terminal, in which the tools and npm run.
 - Node 24 or later, from [nodejs.org](https://nodejs.org/), with npm, the
   package manager that comes with it, which installs a project's packages
-  and runs the commands its `package.json` names. The repo is tested on
-  Node 24 and 26.
+  and runs the commands its `package.json` names. The repo is built and
+  tested with npm 12, on Node 24 and 26.
 - git, the version-control program, to clone the repo from GitHub, the
   website that hosts it.
 - For the amount a transaction sent in a cell: a Google account and a
@@ -247,7 +246,7 @@ npm ci --prefix chart-price-ratio
 npm ci --prefix check-token-balance
 ```
 
-Each installs crypto-price-fetchers from GitHub: it runs the Sheets
+Each installs crypto-price-fetchers from npm: it runs the Sheets
 script under Node, keeps the api keys, writes the Summ sweep's csv, and
 asks, for the ratio chart, GeckoTerminal, a service that lists the pools
 of decentralized exchanges with their prices and candles, and Moralis
@@ -359,13 +358,13 @@ git rev-parse HEAD
 git ls-remote https://github.com/nottoseethesun/pulsechain-analytics.git main
 ```
 
-`npm ci` checks every package it downloads from npm's registry against
+`npm ci` downloads every package from npm's registry, checks each against
 the hash `package-lock.json` keeps for it, its `integrity`, and stops when
-one differs. crypto-price-fetchers comes from GitHub instead, at the
-commit each lockfile names. actionlint, the checker of GitHub Actions
-workflow files that the lint runs, is downloaded by crypto-price-fetchers'
-bin `run-actionlint`, which refuses it unless its SHA-256 is the one that
-repo pins.
+one differs. actionlint and zizmor, the checkers of GitHub Actions
+workflow files that the lint runs, the second for security problems, are
+downloaded by crypto-price-fetchers' bins `run-actionlint` and
+`run-zizmor`, which refuse each unless its SHA-256 is the one that repo
+pins.
 
 ---
 
@@ -388,40 +387,6 @@ files set. A sheet that added the library runs the version it
 chose: to take a newer one, choose it under **Libraries** in the
 sheet's Apps Script project. A pasted copy changes only when it is pasted
 again.
-
-### Versions of crypto-price-fetchers
-
-The top folder, `chart-price-ratio/` and `check-token-balance/` install
-crypto-price-fetchers straight from its GitHub project, rather than from
-npm's registry, at the commit each lockfile names, so this step is
-optional. Each `package.json` names it with a ref: `#main`, its
-main branch, which this repo follows, or `#semver:*`, its latest release,
-its highest version tag. Each `package-lock.json` keeps the commit the ref
-named when the lockfile was made, and `npm ci` installs that commit.
-
-crypto-price-fetchers also holds the tool that moves all three: its
-versions tool, which this repo runs as `npm run github-project-deps`. It
-sets the ref in the three `package.json` files, then makes each folder's
-`package-lock.json` again from a fresh `node_modules`, so the newest
-commit, or the newest release, is installed. If an install fails, every
-`package.json` and `package-lock.json` goes back as it was, and
-`node_modules` is installed again from them. From the repo's top folder,
-the newest commit of main:
-
-```bash
-npm run github-project-deps -- main
-```
-
-The latest release:
-
-```bash
-npm run github-project-deps -- release
-```
-
-No release can be installed yet: every release of crypto-price-fetchers,
-the newest being 1.3.0, came before its `package.json`, so `release`
-fails, and the files go back as they were. It works once a release with a
-`package.json` is tagged.
 
 ---
 
@@ -825,8 +790,8 @@ The gate, LP Ranger's, runs the lint, the tests and the security audits,
 and must pass before every commit and push. The lint runs ESLint, which
 checks JavaScript against rules; markdownlint, which checks the form of
 Markdown files; the check of Prettier, a program that formats code;
-actionlint; and knip, which finds files nothing uses. From the repo's top
-folder, after the installs of [Node](#node):
+actionlint; zizmor; and knip, which finds files nothing uses. From the
+repo's top folder, after the installs of [Node](#node):
 
 ```bash
 npm run lint      # the linters above

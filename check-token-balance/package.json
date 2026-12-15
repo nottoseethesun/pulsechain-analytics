@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "commander": "^14.0.2",
-    "crypto-price-fetchers": "github:nottoseethesun/crypto-price-fetchers#main",
+    "crypto-price-fetchers": "^2.2.0",
     "ethers": "^6.17.0"
   },
   "overrides": {
