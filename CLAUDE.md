@@ -259,10 +259,12 @@ beside it. No test reads the owner's `config.json`.
 `docs/price-determination-rules.md` how the ratio chart decides its
 prices, `docs/engineering.md`
 covers the files, the gates, the tests and CI (the gates, run by GitHub
-Actions on each pull request and each push to `main`), and
+Actions on each pull request and each push to `main`),
 `docs/project-commands.md` lists every command, those npm runs and those
-run with `node` or `source`, as LP Ranger's `docs/` does. A change keeps
-them true.
+run with `node` or `source`, as LP Ranger's `docs/` does,
+`docs/publish-to-npm.md` says what the package on npm holds and how a
+version reaches npm, and `docs/run-programmatically.md` shows the
+package's use from a program. A change keeps them true.
 
 Every doc passes the owner's documentation audit: it tells no story of an
 old bug, leads every topic and sub-topic with the context it needs,
@@ -368,13 +370,41 @@ CI runs the gate on each, as two checks named for their roles, never for
 their versions: `check-latest-nodejs-lts` and
 `check-oldest-nodejs-supported`, in `ci.yml`. Moving to newer versions
 changes the two `node-version` values there, `NODE_VERSION` in
-`security-audit.yml`, `engines` and the docs, but never a check's or a
-file's name, so `main`'s required checks stay as they are.
+`security-audit.yml` and `publish.yml`, `engines` and the docs, but never
+a check's or a file's name, so `main`'s required checks stay as they are.
+
+## The Package on npm
+
+The repo is published on npm as `pulsechain-analytics`: its modules
+alone, the amount a transaction sent and a wallet's history, which a
+program imports by the subpaths `exports` names, and no command; the
+tools run from a clone (the owner's decision of 2026-12-15).
+`docs/publish-to-npm.md` holds the facts; the rules:
+
+- `files` names the files the package ships one by one, and a folder
+  only where git keeps every file in it, since the `.gitignore` does not
+  narrow `files`, so no file of the owner's ships;
+  `test/npm-package.test.js` holds the package to it.
+- The code the package ships imports only what the top `dependencies`
+  names.
+- `package.json` has no `preinstall`, `install`, `postinstall` or
+  `prepare` script; `prelint` installs husky's hook.
+- A version reaches npm only by
+  [A Release](docs/publish-to-npm.md#a-release): `publish.yml` stages it
+  for a release whose tag is the version, and the owner approves it with
+  his second factor. The first, 1.0.0, he stages from his own computer
+  ([The Setup on npm](docs/publish-to-npm.md#the-setup-on-npm)).
+- The system test of the package, `test/system/lxd-package.test.js`,
+  asks services outside the computer and takes many minutes, so it runs
+  only when the owner asks for it, with `npm run test:lxd`, and never in
+  the gate (the owner's rule of 2026-12-15).
 
 ## Tests
 
 The tests are in `test/`, on Node's own test runner. They ask no outside
-service.
+service; the one that does, the system test of the package in
+`test/system/`, runs only when asked
+([The Package on npm](#the-package-on-npm)).
 
 ```bash
 npm ci
@@ -391,8 +421,9 @@ ratio chart, its command line (declared with
 commander, the package that reads a command line's options, in
 `chart-price-ratio/ratio-command.js`) included, the api keys, a wallet's
 history read from the chain alone (`wallet-history/`, below), the
-Summ sweep (`summ-sweep/`), its page tool (`summ-pages/`), and the link
-tool (`summ-link/`). The
+Summ sweep (`summ-sweep/`), its page tool (`summ-pages/`), the link
+tool (`summ-link/`), the package on npm (`npm-package.test.js`), and the
+examples of its use from a program (`run-programmatically.test.js`). The
 Sheets script also has test functions that the owner runs by hand in Apps
 Script; `docs/engineering.md` sets the two kinds apart. `test/helpers/`
 holds the stand-ins:

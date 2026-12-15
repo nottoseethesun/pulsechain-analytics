@@ -116,7 +116,8 @@ and `format` and `lint:fix` make the fixes the tools can make.
 ## Test
 
 These commands run the gates: the tests and the audits. `check` runs all of
-them, after the lint, and must pass before a commit and a push.
+them but `test:lxd`, after the lint, and must pass before a commit and a
+push.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
@@ -129,6 +130,7 @@ them, after the lint, and must pass before a commit and a push.
 | `format:check` | — | Prettier in check mode; fails rather than rewriting. | `npm run format:check` |
 | `test` | — | The tests, on Node's test runner. The tests whose names hold some words run as `node --test --test-timeout=60000 --test-name-pattern="api keys" "test/*.test.js"`, since Node reads that flag only before the file pattern. | `npm test` |
 | `test:coverage` | — | The same tests with coverage, failing below 80% of lines covered. | `npm run test:coverage` |
+| `test:lxd` | — | The system test of the package on npm, `test/system/lxd-package.test.js`, which no other command runs: in fresh Ubuntu containers of LXD, the gate in a copy of the repo, the package npm packs installed in a new project, and the version npm's registry gives installed by `npm install pulsechain-analytics`. It asks services outside the computer and takes many minutes, so it runs only when asked; where LXD cannot run a container, it says why and is skipped ([The System Test of the Package](publish-to-npm.md#the-system-test-of-the-package)). | `npm run test:lxd` |
 
 `test` and `test:coverage`, and so `check`, pass `--test-timeout=60000`
 to Node's test runner: a test or hook still running after a minute
@@ -139,11 +141,11 @@ fails, by name, and the rest of its file runs
 
 ## Commands That Are Usually Not Run Alone
 
-npm runs this command itself, after another one.
+npm runs this command itself, before another one.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `prepare` | — | Runs after `npm install`; installs the husky hooks. | automatic |
+| `prelint` | — | Runs before `lint`; installs the husky hooks, so the pre-commit hook is in place once `lint` or `check` has run. It is here rather than in `prepare`, which npm runs each time it packs the repo ([Its Fields](publish-to-npm.md#its-fields)). | automatic |
 
 ---
 
@@ -187,6 +189,8 @@ shows each at work.
 - [`docs/engineering.md`](engineering.md) — the gates, the tests and CI,
   the checks GitHub Actions runs on each pull request and each push to `main`.
 - [`docs/architecture.md`](architecture.md) — how the tools work.
+- [`docs/publish-to-npm.md`](publish-to-npm.md) — the package on npm, the
+  steps of a release, and the system test `test:lxd` runs.
 - [LP Ranger's `docs/claude/CLAUDE-CI.md`](https://github.com/nottoseethesun/lp-ranger/blob/main/docs/claude/CLAUDE-CI.md)
   — the merge protocol of LP Ranger, the owner's bot that manages his 9mm V3
   liquidity positions, which these gates feed.

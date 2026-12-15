@@ -9,12 +9,15 @@
  * config-example.json beside every config.json, holding what a committed
  * config.json holds. A test of its own checks that git ignores the
  * owner's files in the tools' output/
- * folders.
+ * folders, and another that the README fits the page npm's registry
+ * shows for the package.
  * @module test/repo-checks.test
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {
@@ -27,6 +30,12 @@ import {
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
+
+/**
+ * The characters of a package's README that npm's registry keeps, and
+ * so shows on the package's page: the rest is cut off.
+ */
+const NPM_README_LIMIT = 65_536;
 
 /** Whether git ignores a path, from the repo's top folder. */
 const ignored = (place) =>
@@ -59,6 +68,14 @@ describe("the repo's tracked files", () => {
 
   it("commit no config.json, and ship a config-example.json beside each one the .gitignore names", () => {
     assert.deepEqual(configExampleProblems(REPO_TOP), []);
+  });
+
+  it("keep the README within what npm's registry keeps of it, so the package's page on npm shows the whole of it", () => {
+    const bytes = fs.statSync(path.join(REPO_TOP, "README.md")).size;
+    assert.ok(
+      bytes <= NPM_README_LIMIT,
+      `README.md is ${bytes} bytes, and npm's page shows only its first ${NPM_README_LIMIT} characters`,
+    );
   });
 });
 

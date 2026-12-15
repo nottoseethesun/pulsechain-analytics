@@ -16,7 +16,9 @@ decides its prices, see
 [`docs/price-determination-rules.md`](price-determination-rules.md); for
 every command, those the repo's `package.json` files give npm, the package manager of Node, the
 program that runs JavaScript outside a browser, to run and those run with
-`node` or `source`, see [`docs/project-commands.md`](project-commands.md).
+`node` or `source`, see [`docs/project-commands.md`](project-commands.md);
+for the package the repo publishes on npm, the steps of a release and
+the package's system test, see [`docs/publish-to-npm.md`](publish-to-npm.md).
 
 The repo follows the coding standards of LP Ranger, the owner's bot that
 manages his 9mm V3 liquidity positions: its `CLAUDE.md` and
@@ -311,8 +313,11 @@ it, which no import declares, so a `/* global */` comment declares it.
 The lint covers the tools in `chart-price-ratio/` and `check-token-balance/`,
 whose imports resolve once their own packages are installed. husky, a
 package that runs scripts at git's hooks, runs `npm run lint` before each
-commit (`.husky/pre-commit`); this repo's `prepare` script installs the
-hook at `npm install`. `npm run format` or `npm run lint:fix` fixes
+commit (`.husky/pre-commit`); this repo's `prelint` script installs the
+hook each time `npm run lint` runs, so it is in place once `npm run lint`
+or `npm run check` has run. It is in `prelint` rather than in `prepare`,
+which npm runs each time it packs the repo
+([Its Fields](publish-to-npm.md#its-fields)). `npm run format` or `npm run lint:fix` fixes
 formatting. No rule
 is ever switched off in a file, no file is left out of the lint, and a file
 over 500 lines is split, not excused.
@@ -326,7 +331,12 @@ stand-ins for PulseChain; GeckoTerminal, a service that lists the pools of
 decentralized exchanges with their prices and candles; Moralis; DexTools; and LP
 Ranger's bookkeeping tool, which prints what one transaction moved for a
 wallet; so they ask nothing outside the computer. They never read the
-owner's key file or password.
+owner's key file or password. The one test that asks services outside
+the computer, `lxd-package.test.js`, the system test of the package on
+npm, is in `test/system/`, which the pattern `npm test` and
+`npm run test:coverage` run, `test/*.test.js`, leaves out: it runs only
+when asked, with `npm run test:lxd`, and never in the gate
+([The System Test of the Package](publish-to-npm.md#the-system-test-of-the-package)).
 
 | Test | What it covers |
 | ---- | -------------- |
@@ -343,8 +353,10 @@ owner's key file or password.
 | `pulse-token-ratio-moralis.test.js` | The ratio chart reading Moralis's candles, against a stand-in Moralis, GeckoTerminal and DexTools, with the Moralis and DexTools keys from key files of the test's own: the deepest active pair that lists each token first, the two years of daily candles it reads unless `--moralis-days` names another span, its hourly and weekly charts, its fallback to DexTools when Moralis's candles price another token or when no pair lists a token first, and its stop in that case when no DexTools key is saved; and the choice of the source (`ratio-source.js`): the question asked when a Moralis key is saved, Enter taking Moralis, an answer asked again, `--source` in its place, the stop with no terminal to ask at, and `--source` refused with `--useDexToolsOnly` or with no Moralis key saved; and the question answered at a stand-in terminal: Enter taking Moralis, then the password, which the output never shows, each prompt reading in raw mode and leaving it, and 2 taking GeckoTerminal, opening no key. |
 | `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, `run-actionlint` and `run-zizmor`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and each tool's start file in `bin/end-user/` run with only the packages `npm ci` installs in the tool's folder, from a temp folder that holds a copy of it beside a link to that folder. |
 | `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh`, the script that keeps the password for a terminal ([The Unlock Script](#the-unlock-script)). |
-| `repo-checks.test.js` | The repo's tracked files, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/repo-checks`): every EVM address in EIP-55's form, every npm target named in `docs/project-commands.md`, every test file and helper named in this doc or `CLAUDE.md`, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, at a file or folder it keeps, no committed `config.json`, and a `config-example.json` beside every one the `.gitignore` names; and that git ignores the owner's files in the tools' `output/` folders. |
+| `repo-checks.test.js` | The repo's tracked files, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/repo-checks`): every EVM address in EIP-55's form, every npm target named in `docs/project-commands.md`, every test file and helper named in this doc or `CLAUDE.md`, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, at a file or folder it keeps, no committed `config.json`, and a `config-example.json` beside every one the `.gitignore` names; that git ignores the owner's files in the tools' `output/` folders; and the README within the 65,536 characters npm's registry keeps of it, so the package's page on npm shows the whole of it. |
 | `dependencies.test.js` | crypto-price-fetchers installed from npm by the same range of its versions, from 2.2.0, at the top and by the ratio chart and the balance checker, each lockfile installing 2.2.0 or later; every dependency in each `package.json`, and every package each lockfile holds, from npm's registry, none from git or a url; no package with an install script, and no `allowScripts`; and the repo's licence, the Apache License, version 2.0, named alike in each `package.json` and lockfile that names one, the README and `LICENSE`. |
+| `npm-package.test.js` | The package on npm ([The Package](publish-to-npm.md#the-package)): its name, the repo's, and its repository on GitHub, no `private`, no `bin` or `main`, and no script npm runs as it installs or packs it, husky's hook installed by `prelint`; its exports, the amount a transaction sent and each module of a wallet's history, each imported by the package's own name as the repo's own module; the files `npm pack --dry-run` lists, exactly those modules, every file of the repo's own they import and `config-example.json`, each a file git keeps; and the code it ships importing no package its `dependencies` do not name. |
+| `run-programmatically.test.js` | The examples of [`run-programmatically.md`](run-programmatically.md), which the README's section Run Programmatically links: the install first, one block of JavaScript for each use, importing only the subpaths the package exports and the names those modules export, and no other package but those the install installs; and the example of the amount a transaction sent, run as pasted in a temp project whose `node_modules` links the package to the repo, against a stand-in chain served on the computer, with no settings file of the owner's to read. |
 | `readme-banner-caption.test.js` | The README's banner and the listening page ([The Listening Page](#the-listening-page)), held to the caption's files in `assets/readme-banner-caption/`: the picture a JPEG file the repo keeps in `assets/images/`; its alt text the caption, which is the gloss's English, the words that introduce the Quenya and the gloss's Quenya; the same caption beneath the picture, in two paragraphs in italics, and then the link, in the words of the page's heading, to the repo's site on GitHub Pages; the page in `pages-site/` showing that caption, its Quenya marked as Quenya, and playing the MP3 file the folder keeps, which holds no other file; and the caption's files themselves, each sentence with its literal reading, each word of the sentences in the record of words and no other, and the names' sounds given for words of the sentences alone. |
 | `wallet-history.test.js` | The paced provider, the blocks of a range, the logs that name a wallet, the transactions it sent, their receipts and its tokens' facts, a decimals answer above 255 taken for none, a revert or an error of the EVM taken as a token's refusal, and an endpoint's error answer, its limit on a call's time among them, stopping the read, against a stand-in chain. |
 | `wallet-history-coin.test.js` | The PLS a wallet moved: the calls of a trace that pay it, a call under a delegatecall, as a proxy pays, among them, the flows of its own transactions, a transaction with no receipt read stopping them before its trace is asked for, and the payments from elsewhere its balance reveals, a block's trace read transaction by transaction, and a block the endpoint could not trace stopping the search, against a stand-in chain whose balances are worked out apart from the code tested; and the trace lane (`traceLane`), each trace asked for on its own, in turns its spacing apart, through the shared queue. |
@@ -510,7 +522,8 @@ follows the imports from each entry point, a file that a program or a test
 starts from, and reports any file it never reaches. `npm run knip:files`
 fails on one, as in LP Ranger. The tools are started by their paths rather
 than imported, so `knip.json` names them as entry points, with the
-security config and the tests. knip's plugin for Node's test runner,
+security config and the tests; knip takes each module the package on npm
+exports, as `exports` in `package.json` names it, as an entry point too. knip's plugin for Node's test runner,
 which `npm test` runs, also takes every file under `test/` as an entry
 point, so knip reports no file there: `test/helpers/known-bug.js`, which
 nothing imports while no bug is known, among them. Unused exports are not
@@ -541,7 +554,8 @@ installs it after setting up Node: the major version `NPM_VERSION` names
 at the top of its workflow. zizmor reports that step, of low severity, as
 a package installed outside a lockfile; the lint fails only on a finding
 of high severity ([Lint](#lint)). A newer major version of npm changes
-`NPM_VERSION` in `ci.yml` and `security-audit.yml`, and the docs.
+`NPM_VERSION` in `ci.yml`, `security-audit.yml` and `publish.yml`, and
+the docs.
 
 ---
 
@@ -569,9 +583,12 @@ deleted. A change takes
 
 A third workflow, `pages.yml`, deploys the repo's site on GitHub Pages on
 every push to `main`, and by hand; it is no check of a pull request
-([The Listening Page](#the-listening-page)).
+([The Listening Page](#the-listening-page)). A fourth, `publish.yml`,
+stages a version of the package on npm when the owner publishes a
+release on GitHub, and is no check of a pull request either
+([The Workflow That Stages a Version](publish-to-npm.md#the-workflow-that-stages-a-version)).
 
-The three workflows name each action they run by the commit of one of
+The four workflows name each action they run by the commit of one of
 its releases, with the release in a comment, as
 `actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0`: the
 owner of an action can move a tag, such as `v6`, to other code, while a
@@ -596,7 +613,7 @@ program.
 | 5 | Push the branch to GitHub | `git push -u origin <branch>`. CI does not run on the push of a branch; it runs on the pull request of step 6. |
 | 6 | Open the pull request, and merge it on GitHub | `gh pr create`, then `gh pr checks <number> --watch`, which waits for the five checks, then `gh pr merge <number> --merge`: never squashed, and the branch never deleted. |
 | 7 | Bring `main` here | `git checkout main`, then `git pull origin main`. |
-| 8 | Check `main`'s CI | `gh run list -b main -L 3`: the runs of the three workflows on the merge commit passed, before new work starts. |
+| 8 | Check `main`'s CI | `gh run list -b main -L 3`: the runs of `ci.yml`, `security-audit.yml` and `pages.yml` on the merge commit passed, before new work starts. |
 
 Step 2 catches a problem before it reaches anything shared. Steps 3 and 4
 catch a conflict, or a failure of the merged result, here, then put

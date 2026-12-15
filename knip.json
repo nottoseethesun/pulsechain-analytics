@@ -2,7 +2,6 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
     "bin/end-user/*.js",
-    "fetch-amount-of-token-transferred.js",
     "eslint-security.config.js",
     "test/**/*.test.js"
   ],
