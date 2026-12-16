@@ -4,8 +4,11 @@
  * @module summ-sweep/gap-rules
  *
  * What: the rules are those of the owner's skill for missing
- * transactions, applied to what the chain shows a transaction did. The
- * first rule that fits a leg books it:
+ * transactions, applied to what the chain shows a transaction did. A leg
+ * of a token whose contract gave no decimals, or no symbol a csv can carry
+ * (`csvSymbolOf`), which the owner's settings do not give, is a question
+ * before any rule is tried. Of the other legs, the first rule that fits a
+ * leg books it:
  *
  * 1. A part of a withdrawal from a 9mm V3 position: the principal is
  *    Remove liquidity, and the fees are Income.
@@ -30,20 +33,19 @@
  *
  * Any other leg is a question for the owner, never a guess: a token or an
  * NFT sent to or received from an address on none of his lists, a token
- * burned or minted outside a transaction to the position manager, an NFT
- * minted or burned outside a transaction the wallet sent to the position
- * manager, a transfer from the wallet to itself, a coin of a collect the
- * sweep could not split, a coin the position manager paid that no collect
- * in the transaction accounts for, a swap's token whose legs Summ lacks,
- * in and out, add up to nothing, and a token whose contract gave no
- * decimals, or no symbol a csv can carry (`csvSymbolOf`), which the
- * owner's settings do not give.
+ * or an NFT burned or minted outside a transaction the wallet sent to the
+ * position manager, a transfer from the wallet to itself, a coin of a
+ * collect the sweep could not split, a coin the position manager paid
+ * that no collect in the transaction accounts for, and a swap's token
+ * whose legs Summ lacks, in and out, add up to nothing.
  *
  * How: the swap rule runs first, on the whole transaction, since it needs
  * every leg the wallet has in it, matched or not, and the PLS it sent and
  * was handed back: an asset's side of the swap can be in Summ already. It
  * takes no transaction to the position manager, none with an NFT and none
- * that wraps, so rules 1 to 3 come first in effect.
+ * that wraps, so rules 1 to 3 come first in effect, and none with a leg
+ * of a token without its decimals or a symbol a csv can carry, whose other
+ * legs go through the other rules.
  * The other legs Summ lacks are gathered token by token: the legs of one
  * token, one direction and one NFT id become one row, as the skill
  * allows, and the row says how many legs it adds up.

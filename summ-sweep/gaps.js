@@ -18,11 +18,12 @@
  *   moved no token and no PLS, is a Fee row of its gas: one that failed,
  *   or one such as an approval. One that moved PLS is a question, since
  *   the sweep writes no rows of PLS.
- * - A transaction later than the time the run is given as reached by
- *   Summ's sync of the wallet is one that sync has not read yet. Its rows
- *   say so and carry no gas, which that sync brings; one with no token
- *   legs gets no Fee row. The time is the owner's or Claude's to give,
- *   from Summ: Summ's own rows do not show it.
+ * - A transaction later than the start of the day of Summ's newest sync
+ *   of the wallet, which the run is given, is one the run takes that sync
+ *   not to have read, since a date says no more. Its rows say so and
+ *   carry no gas, for Summ's sync to bring; one with no token legs gets
+ *   nothing, neither a Fee row nor a question. The day is read from the
+ *   list of syncs of Summ's connector: Summ's own rows do not show it.
  *
  * How: the legs are taken transaction by transaction, and each
  * transaction's rows in the order of their logs, so its first row is the
@@ -131,7 +132,8 @@ function legless(sent, flow, wallet) {
  *   with the log index it sorts by, and the questions
  * @param {object} context - `categories`, of Summ's rows of it; `flow`,
  *   its PLS, when the wallet sent it; `later`, the note of a transaction
- *   Summ's sync has not read yet, or `null`
+ *   later than the start of the day of Summ's newest sync, which the run
+ *   takes that sync not to have read, or `null`
  * @returns {{rows: object[], questions: object[]}} The rows, in the order
  *   of their logs, and the questions
  */
@@ -205,8 +207,9 @@ function byHash(items, hashOf) {
  *   each transaction the wallet sent to the position manager
  *   (`summ-sweep/liquidity-events.js`), by hash
  * @param {object[]} gaps.summRows - Summ's rows of the wallet
- * @param {number} gaps.syncedTo - The time Summ's sync of the wallet has
- *   read its transactions to, in seconds since 1970
+ * @param {number} gaps.syncedTo - The start of the day of Summ's newest
+ *   sync of the wallet, up to which the run takes the sync to have read
+ *   its transactions, in seconds since 1970
  * @param {object} gaps.lists - The owner's lists
  * @param {object} gaps.chain - The chain's facts: `positionManager`, in
  *   EIP-55's mixed case
@@ -220,7 +223,7 @@ export function rowsForGaps(gaps) {
   const summByHash = byHash(gaps.summRows, (row) => row.hash);
   const laterNote = (timestamp) =>
     timestamp > syncedTo
-      ? ` It is later than ${timeText(syncedTo)} UTC, the time this run was given as reached by Summ's sync of the wallet, so its gas is left off, for that sync to bring.`
+      ? ` It is later than ${timeText(syncedTo)} UTC, the start of the day this run was given for Summ's newest sync of the wallet, so its gas is left off, for Summ's sync to bring.`
       : null;
   const sentByHash = byHash(history.sent, (one) => one.hash);
   const flowByHash = byHash(history.own, (one) => one.hash);

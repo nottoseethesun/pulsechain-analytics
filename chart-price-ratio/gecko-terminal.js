@@ -92,8 +92,8 @@ export async function getTokenPools(network, tokenAddress) {
  * @param {string} query.network - GeckoTerminal's name for the network, such as `pulsechain`
  * @param {string} query.pool - The pool's address
  * @param {string} query.token - The token's address
- * @param {string} [query.timeframe='day'] - The candles' timeframe: `day` or `hour`
- * @param {number} [query.limit=1000] - The most candles to fetch
+ * @param {string} query.timeframe - The candles' timeframe: `day` or `hour`
+ * @param {number} query.limit - The most candles to fetch
  * @returns {Promise<Array<{timestamp: number, close: number}>>} Each candle's time, in milliseconds, and close, oldest first
  * @throws {Error} When GeckoTerminal does not answer, or has no candles
  */
@@ -101,8 +101,8 @@ export async function getClosesGecko({
   network,
   pool,
   token,
-  timeframe = "day",
-  limit = 1000,
+  timeframe,
+  limit,
 }) {
   const page = await candlePage(
     { network, pool, token, timeframe, limit },

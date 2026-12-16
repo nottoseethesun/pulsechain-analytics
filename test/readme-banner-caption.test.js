@@ -2,8 +2,7 @@
  * Tests that hold the README's banner, and the listening page its link
  * opens, to the files of the banner's caption in
  * `assets/readme-banner-caption/`. The caption beneath the picture, in
- * English and then in Quenya, an Elvish language of J. R. R. Tolkien's,
- * is the picture's alt text, so that a reader who cannot see the picture
+ * English and then in Quenya, is the picture's alt text, so that a reader who cannot see the picture
  * is told what one who can is told, and is the sentences of
  * `caption.gloss.json`. The link beneath it, in the words of the page's
  * heading, opens the repo's site on GitHub Pages. That site, the two

@@ -9,8 +9,8 @@
  * transactions to the position manager, and Summ's rows. These builders make each from the values a test sets,
  * with made-up wallets, tokens and hashes, every address in EIP-55's
  * mixed case, and `runGaps` fills in what a test leaves out: no Summ
- * rows, no collects, empty owner's lists, and a time reached by Summ's
- * sync after every transaction.
+ * rows, no collects, empty owner's lists, and, as the point Summ's sync
+ * has read up to, a time after every transaction.
  *
  * Fit: `test/summ-sweep-gap-rules.test.js` and `test/summ-sweep-gaps.test.js`
  * use it.
@@ -48,7 +48,10 @@ export const ZERO = ZeroAddress;
 /** A made-up time, in seconds since 1970: 2023-11-14 22:13:20 UTC. */
 export const TIME = 1_700_000_000;
 
-/** The time Summ's sync reached, unless a test sets one: after them all. */
+/**
+ * The point Summ's sync has read up to, unless a test sets one: a time
+ * after every transaction.
+ */
 const SYNCED_TO = TIME + 1_000_000;
 
 /** One PLS, in wei. */
@@ -137,8 +140,8 @@ export function summRowOf(n, category) {
  *
  * @param {object} input - `legs`, the wallet's; `gaps`, those Summ lacks,
  *   or else all the legs; `txs`, from `sentBy`; and, when set, `splits`,
- *   `problems`, `records`, `summRows`, `syncedTo`, the time Summ's sync
- *   reached, and `owner`, the owner's settings
+ *   `problems`, `records`, `summRows`, `syncedTo`, the point Summ's sync
+ *   has read up to, and `owner`, the owner's settings
  * @returns {{rows: object[], questions: object[]}} What it gives
  */
 export function runGaps(input) {

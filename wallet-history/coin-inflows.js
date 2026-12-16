@@ -34,8 +34,7 @@
  * Fit: the Summ sweep uses the search to stop on a block whose balance
  * change no payment explains; it books no row from the payments. Balances and
  * traces at past blocks need an endpoint that keeps past state and offers
- * `trace_block`, as rpc.pulsechain.com, PulseChain's own public endpoint,
- * does.
+ * `trace_block`, as rpc.pulsechain.com does.
  */
 
 import { hexBlock } from "./blocks.js";

@@ -23,7 +23,7 @@ import { getClosesGecko, getTokenPools } from "./gecko-terminal.js";
  * Picks the pool a token's prices are read from, from GeckoTerminal's
  * list of its pools, by the rule the module's header gives.
  *
- * @param {string} tokenAddress - Token contract address (lowercase)
+ * @param {string} tokenAddress - The token's contract address, in EIP-55's case
  * @param {string} network - Network name for GeckoTerminal API (e.g., 'pulsechain')
  * @param {number} maxCandles - Maximum candles to fetch for history check
  * @returns {Promise<{address: string, token: string, name: string, liquidity: number, historyDays: number}>}
@@ -31,8 +31,8 @@ import { getClosesGecko, getTokenPools } from "./gecko-terminal.js";
  */
 export async function getBestPoolWithHistory(
   tokenAddress,
-  network = "pulsechain",
-  maxCandles = 1000,
+  network,
+  maxCandles,
 ) {
   const pools = await getTokenPools(network, tokenAddress);
   if (pools.length === 0) throw new Error("No pools found on GeckoTerminal");

@@ -17,8 +17,10 @@ import { spawnSync } from "node:child_process";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { standInSettings } from "crypto-price-fetchers/lib/stand-in-settings";
 import {
   assertKeysNotShown,
   CLOSES_A,
@@ -37,23 +39,29 @@ import {
   TOKEN_B,
 } from "./helpers/ratio-chart.js";
 
+/** The repo's top folder. */
+const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
+
 /** A hundred days' closes for WPLS. */
 const WPLS_CLOSES = Array.from({ length: 100 }, () => 0.00003);
 
+let saving;
 let keys;
 let folder;
 let keyFile;
 
 before(async () => {
-  keys = await saveStandInKeys();
+  saving = saveStandInKeys();
+  keys = await saving;
   folder = keys.folder;
   keyFile = keys.dexTools;
 });
 
-// A test-name pattern that selects none of this file's tests skips the
-// before, so no keys were saved
-after(() => {
-  if (keys !== undefined) keys.remove();
+// Under a test-name pattern that selects none of this file's tests, Node's
+// test runner runs the after without waiting for the before, so the after
+// waits for the keys the before is saving, and removes them.
+after(async () => {
+  if (saving !== undefined) (await saving).remove();
 });
 
 describe("pulse-token-ratio.js", () => {
@@ -99,6 +107,51 @@ describe("pulse-token-ratio.js", () => {
     );
   });
 
+  it("refuses --csv-filename naming a file in a folder that does not exist as commander parses it, before any service is asked", () => {
+    const run = runChart(
+      [
+        TOKEN_A,
+        TOKEN_B,
+        "daily",
+        "--csv",
+        "--csv-filename",
+        path.join(folder, "no-such-folder", "ratios.csv"),
+      ],
+      { answers: geckoAnswers(CLOSES_A, CLOSES_B) },
+    );
+    assert.equal(run.status, 1);
+    assert.deepEqual(run.requests, []);
+    assert.match(run.stderr, /--csv-filename/);
+    assert.match(run.stderr, /no-such-folder, does not exist/);
+  });
+
+  it("refuses, with --csv, the settings' csvFilename in a folder that does not exist, before any service is asked, and takes it without --csv", () => {
+    const settings = standInSettings({
+      [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: JSON.stringify(
+        {
+          csvFilename: path.join(folder, "no-such-folder", "ratios.csv"),
+        },
+      ),
+      [path.join(REPO_TOP, "config.json")]: "{}",
+    });
+    const answers = geckoAnswers(CLOSES_A, CLOSES_B);
+
+    const refused = runChart([TOKEN_A, TOKEN_B, "daily", "--csv"], {
+      answers,
+      env: settings,
+    });
+    assert.equal(refused.status, 1);
+    assert.deepEqual(refused.requests, []);
+    assert.match(refused.stderr, /the settings' csvFilename/);
+    assert.match(refused.stderr, /no-such-folder, does not exist/);
+
+    const charted = runChart([TOKEN_A, TOKEN_B, "daily"], {
+      answers,
+      env: settings,
+    });
+    assert.equal(charted.status, 0, charted.stderr);
+  });
+
   it("falls back to DexTools' current prices, with the key saved in the key store, when GeckoTerminal refuses the pools' hourly candles", () => {
     const run = runChart([TOKEN_A, TOKEN_B, "hourly"], {
       answers: [
@@ -141,18 +194,25 @@ describe("pulse-token-ratio.js", () => {
     assert.ok(run.requests.every(({ url }) => !url.includes("dextools")));
   });
 
-  it("in DexTools-only mode, asks DexTools alone, with the key saved", () => {
+  it("in DexTools-only mode, asks DexTools alone, with the key saved, and prints its one ratio with no chart", () => {
     const run = runChart([TOKEN_A, TOKEN_B, "--useDexToolsOnly"], {
       answers: DEXTOOLS_ANSWERS,
       keyFile,
       env: { API_KEYS_PASSWORD: PASSWORD, STAND_IN_WEB_KEY: DEXTOOLS_KEY },
     });
     assert.equal(run.status, 0, run.stderr);
+    assert.ok(run.requests.length > 0);
+    assert.ok(run.requests.every(({ url }) => url.includes("dextools")));
+    assert.ok(run.requests.every(({ sentKey }) => sentKey));
     assert.match(
       run.stdout,
       /Token A \/ Token B ratio \(current, current only\) - Source: DexTools/,
     );
     assert.match(run.stdout, /Current ratio: 5\.000000000000\n/);
+    assert.match(
+      run.stdout,
+      /\(Single data point - no historical chart available\)\n/,
+    );
     assertKeysNotShown(run);
   });
 
@@ -430,28 +490,37 @@ describe("pulse-token-ratio.js, its command line", () => {
 });
 
 describe("the ratio chart's test files, run by name", () => {
-  it("pass when a name pattern selects none of their tests", () => {
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([name]) => !["NODE_TEST_CONTEXT", "NODE_V8_COVERAGE"].includes(name),
-      ),
+  it("pass when a name pattern selects none of their tests, and leave none of their stand-in keys in the temp folder", () => {
+    const tmp = fs.mkdtempSync(
+      path.join(os.tmpdir(), "pulsechain-analytics-test-tmpdir-"),
     );
-    const run = spawnSync(
-      process.execPath,
-      [
-        "--test",
-        "--test-timeout=60000",
-        "--test-name-pattern=a name no test has",
-        "test/pulse-token-ratio.test.js",
-        "test/pulse-token-ratio-moralis.test.js",
-      ],
-      {
-        cwd: fileURLToPath(new URL("..", import.meta.url)),
-        encoding: "utf8",
-        env,
-      },
-    );
+    try {
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([name]) =>
+            ![
+              "NODE_TEST_CONTEXT",
+              "NODE_V8_COVERAGE",
+              "API_KEYS_PASSWORD",
+            ].includes(name),
+        ),
+      );
+      const run = spawnSync(
+        process.execPath,
+        [
+          "--test",
+          "--test-timeout=60000",
+          "--test-name-pattern=a name no test has",
+          "test/pulse-token-ratio.test.js",
+          "test/pulse-token-ratio-moralis.test.js",
+        ],
+        { cwd: REPO_TOP, encoding: "utf8", env: { ...env, TMPDIR: tmp } },
+      );
 
-    assert.equal(run.status, 0, run.stdout);
+      assert.equal(run.status, 0, run.stdout);
+      assert.deepEqual(fs.readdirSync(tmp), []);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

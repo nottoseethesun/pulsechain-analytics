@@ -4,7 +4,7 @@
  * @module check-token-balance/format-balance
  *
  * The digits come from `decimalFromRaw`, of the Summ csv utility of
- * crypto-price-fetchers, the owner's repo of code his projects share: it
+ * crypto-price-fetchers: it
  * cuts the balance's digits at the token's decimals, any from 0 to 255, as
  * a token's uint8 holds them, so no digit passes through a JavaScript
  * number. The commas come from `BigInt`'s own formatting, which is exact

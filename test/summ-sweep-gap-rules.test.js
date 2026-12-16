@@ -185,7 +185,7 @@ describe("the rules of a position's transactions", () => {
 });
 
 describe("the rules of wraps, spam, the owner's wallets and income", () => {
-  it("books each by its rule, the owner's lists in any case ethers accepts", () => {
+  it("books each by its rule, the owner's lists in capitals or in small letters", () => {
     /*- The owner's lists name the wallet in capitals and the spam token in
      * small letters; the legs, as `tokenLegs` makes them, carry EIP-55's
      * mixed case. */

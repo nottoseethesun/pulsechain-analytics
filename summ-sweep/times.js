@@ -1,22 +1,22 @@
 /**
- * Times as the Summ sweep reads and writes them: days and times in UTC.
+ * Times as the Summ sweep and the page tool write them: days and times in
+ * UTC.
  * @module summ-sweep/times
  *
- * What: the sweep's command line takes days as `YYYY-MM-DD` and a time as
- * `YYYY-MM-DD HH:MM:SS`, both in UTC, and the rows' notes write a time the
- * second way. `secondsOfTime` reads a time into seconds since 1970,
- * `timeText` writes seconds back as a time, and `dayText` a day's start
- * back as a day; a day is read by crypto-price-fetchers' `dayStartSeconds`
- * (`crypto-price-fetchers/lib/calendar-day`).
+ * What: the sweep's command line takes days as `YYYY-MM-DD`, in UTC, read
+ * by crypto-price-fetchers' `dayStartSeconds`
+ * (`crypto-price-fetchers/lib/calendar-day`), and its messages, the rows'
+ * notes and the page tool's summary write times as
+ * `YYYY-MM-DD HH:MM:SS`. `timeText` writes
+ * seconds since 1970 as a time, and `dayText` a day's start as a day.
  *
- * How: a time is read with `Date.parse`, as an ISO time in UTC, and kept
- * only when writing the seconds back gives the same text, so a time on a
- * day that does not exist, such as `2026-02-30`, or an hour past 23, is
- * refused rather than moved to a nearby day.
+ * How: both cut the ISO text of `Date`, in UTC, to the second or to the
+ * day.
  *
- * Fit: `summ-sweep/command-line.js` reads its options with it and names
- * the days of a refusal with it, and `summ-sweep/gaps.js` writes the time
- * in a row's note.
+ * Fit: `summ-sweep/command-line.js` names the days and times of its
+ * messages with it, `summ-sweep/gaps.js` writes the time in a row's note,
+ * and the page tool's command line, `summ-pages/pages-command.js`, writes
+ * the times of the earliest and latest rows of its summary.
  */
 
 /**
@@ -37,17 +37,4 @@ export function timeText(seconds) {
  */
 export function dayText(seconds) {
   return timeText(seconds).slice(0, 10);
-}
-
-/**
- * The seconds since 1970 of a time in UTC.
- *
- * @param {string} text - The time, as `YYYY-MM-DD HH:MM:SS`
- * @returns {number|null} The seconds; `null` when the text is no real time
- *   written that way
- */
-export function secondsOfTime(text) {
-  const seconds = Date.parse(`${text.replace(" ", "T")}Z`) / 1000;
-  if (!Number.isFinite(seconds)) return null;
-  return timeText(seconds) === text ? seconds : null;
 }

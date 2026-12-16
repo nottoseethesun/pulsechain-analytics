@@ -4,18 +4,27 @@
 > without it: each copy below reads the chain as the code it was copied
 > from does.
 
+The tools and terms this page names without introducing them, such as LP
+Ranger, hardhat, Uniswap's SDK, npm's overrides and crypto-price-fetchers,
+are in [`docs/glossary.md`](../../glossary.md).
+
 ## What happens now
 
-LP Ranger, the owner's bot that manages his 9mm V3 liquidity positions,
-is not a dependency of this repo, by the owner's decision of 2026-12-03:
-it is an app, with a dashboard, a server and a bot. Installed as a
-package, its release 0.9.12 stops npm's install, since its install script
-copies its dashboard's fonts from packages it installs only for its own
-development, and its packages bring in hardhat, a toolkit for building
-contracts, through those of Uniswap's SDK, with packages npm's audit
-finds vulnerabilities of high severity in; LP Ranger's own overrides
-remove hardhat from its own install alone, since npm applies a package's
-overrides only when that package is the project installed.
+LP Ranger is not a dependency of this repo, by the owner's decision of
+2026-12-03: it is an app, with a dashboard, a server and a bot. Installed
+as a package, its release 0.9.12 has an install script that fails, since
+it copies its dashboard's fonts from packages LP Ranger installs only for
+its own development: npm 12 runs that script only when `allowScripts`
+names LP Ranger ([npm 12](../../engineering.md#npm-12)), and its failure
+then stops the install. Left unnamed, the script is skipped and the
+install goes through, but `test/dependencies.test.js` then fails: it
+refuses every installed package that has an install script
+([Tests](../../engineering.md#tests)). And its packages bring in hardhat
+through those
+of Uniswap's SDK, with packages npm's audit finds vulnerabilities of high
+severity in; LP Ranger's own overrides remove hardhat from its own install
+alone, not from a project that installs LP Ranger
+([`overrides`](../../glossary.md#programs-and-platforms) says why).
 
 A program here runs only code this repo installs
 ([Dependencies](../../../CLAUDE.md#dependencies)), so the code it needs
@@ -26,11 +35,14 @@ from LP Ranger is copied here, each a second copy:
   from a receipt, as `liquidityEvent` does in LP Ranger's bookkeeping
   tool, `util/bookkeeping/coins-in-transaction.js`, at release 0.9.12.
 - `wallet-history/sent.js` finds the transactions a wallet sent by its
-  nonce, as `walletTransactionsIn` does in LP Ranger's wallet report.
+  nonce, as `walletTransactionsIn` does in LP Ranger's wallet report,
+  `util/bookkeeping/coins-in-transactions-on-wallet/chain.js`, at release
+  0.9.11.
 - `wallet-history/paced-provider.js` spaces the requests to an endpoint,
-  as LP Ranger's wallet report does.
+  as `pacedProvider` does in the same file, at the same release.
 
-A fix made to one copy reaches neither LP Ranger nor the other copy.
+A fix made to either copy, LP Ranger's or this repo's, does not reach the
+other.
 
 ## Shape of the fix
 
@@ -43,6 +55,5 @@ never from this repo.
 
 ## To settle first
 
-- Whether the shared code joins crypto-price-fetchers, the owner's repo
-  of code his projects share, which this repo installs already, or
-  starts a project of its own.
+- Whether the shared code joins crypto-price-fetchers, which this repo
+  installs already, or starts a project of its own.

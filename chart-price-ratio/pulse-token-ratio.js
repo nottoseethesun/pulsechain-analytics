@@ -6,8 +6,7 @@
  * two tokens.
  *
  * How it works:
- *  - A run reads its candles, the open, high, low and close prices and the
- *    volume of each interval, from one of two sources (ratio-source.js):
+ *  - A run reads its candles from one of two sources (ratio-source.js):
  *    GeckoTerminal, whose api is free and takes no key, or Moralis, with
  *    the Moralis api key saved in the repo's key store. With no Moralis key
  *    saved, it reads GeckoTerminal's. With one saved, it asks at the
@@ -32,8 +31,7 @@
  *  - The chart (ratio-output.js):
  *    • The y-axis labels each of the chart's 31 rows with its value: the
  *      highest ratio on the top row, the lowest on the bottom one, and
- *      evenly spaced values between, as asciichart, the package that draws
- *      the chart, works them out, in one row more than the height of 30 it
+ *      evenly spaced values between, as asciichart works them out, in one row more than the height of 30 it
  *      is given; a series whose ratios are all the same is drawn in one
  *      row, labelled with the ratio, written in full; each other label is
  *      rounded to 6, 8, 10 or 12 decimals, more for a narrower range, with
@@ -48,7 +46,7 @@
  *      interval, each under its column, the oldest at the left.
  *  - --csv also writes the ratios to a CSV file: by default
  *    output/csv/token_ratio.csv in this folder, where git keeps nothing
- *    but the folder (config.json's csvFilename, a path read from this
+ *    but the folder (the settings' csvFilename, a path read from this
  *    folder).
  *  - --useDexToolsOnly, or useDexToolsOnly in config.json, asks DexTools
  *    alone, for the current prices, as the fallback below does.

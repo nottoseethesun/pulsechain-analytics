@@ -5,8 +5,7 @@
  * @module test/command-line-help.test
  *
  * The checks are crypto-price-fetchers' (`crypto-price-fetchers/lib/command-line-help`),
- * the owner's repo of code his projects share, so every repo holds its help
- * to the same rule. Each command line runs in a child process, from the
+ * so every repo holds its help to the same rule. Each command line runs in a child process, from the
  * repo's top folder, with no way to the owner's keys, and with the owner's
  * settings files handed to it empty through crypto-price-fetchers' preload
  * of stand-in settings (`NO_OWN_SETTINGS`), named in each command line's

@@ -3,22 +3,18 @@
 pulsechain-analytics answers five questions about PulseChain: how much
 of a token one transaction sent a wallet, what a wallet held at a past
 block or date, how two tokens' prices compare over time, what a wallet
-moved over a range of blocks, and what of those moves Summ, the crypto
-tax calculator the owner keeps his books in, lacks or holds wrongly.
-Every answer comes from a program on Node, the program that runs
-JavaScript outside a browser, and the first, the amount a transaction
-sent, also comes as a function for Google Sheets, Google's spreadsheet
-app, in Apps Script, Google's platform for scripts that run inside its
-apps.
+moved over a range of blocks, and what of those moves Summ lacks or
+holds wrongly. Every answer comes from a program on Node, and the first,
+the amount a transaction sent, also comes as a function for Google
+Sheets, in Apps Script. The tools and terms this doc names without
+introducing them are in [`docs/glossary.md`](glossary.md).
 
 Two companion references sit alongside this one:
 
 - [`docs/engineering.md`](engineering.md): the files on disk, the gates,
-  the tests and CI, the checks GitHub, the website that hosts the repo,
-  runs on each pull request and each push to `main`.
-- [`docs/project-commands.md`](project-commands.md): every command,
-  those the repo's `package.json` files give npm, Node's package manager,
-  to run and those run with `node` or `source`, with its flags.
+  the tests and CI.
+- [`docs/project-commands.md`](project-commands.md): every command, with
+  its flags.
 
 ---
 
@@ -53,16 +49,16 @@ Two companion references sit alongside this one:
 
 Six tools answer the five questions, and two more, the page tool and the
 link tool, ready what the Summ sweep reads. Two of them work out the same
-amount, one with ethers, a library for talking to Ethereum-style chains
-such as PulseChain, and one as a Sheets script. The programs a reader
-runs from a terminal are in `bin/end-user/`: each is a program of its own
-or a start file that loads a tool's program from the tool's folder, whose
-packages it uses. The Sheets scripts are in `src/for-google-apps/`. Each
-command line is declared with commander, the package that parses a
-command line, but for `bin/unlock-api-keys.sh`, a shell script that keeps
-the password of the api keys for a terminal ([Api Keys](#api-keys)),
-whose help is written in it, and each answers `--help` with its options,
-examples of its common uses and its exit codes.
+amount, one with ethers and one as a Sheets script. The programs only an
+end user normally runs are in `bin/end-user/`: each is a program of its
+own or a start file that loads a tool's program from the tool's folder,
+whose packages it uses; any other program, such as
+`bin/unlock-api-keys.sh`, is elsewhere under `bin/`. The Sheets scripts are in `src/for-google-apps/`. Each
+command line is declared with commander, but for
+`bin/unlock-api-keys.sh`
+([The Unlock Script](engineering.md#the-unlock-script)), whose help is
+written in it, and each answers `--help` with its options, examples of
+its common uses and its exit codes.
 
 | Tool | Where | What it answers |
 | ---- | ----- | --------------- |
@@ -102,20 +98,20 @@ The owner deploys the Sheets script as a library. A cell cannot call a
 library's functions directly, only those of the sheet's own project, so a
 sheet reaches them through a wrapper, `wrapper.gs`, pasted into the sheet's
 project. The deployed library also has a function the repo's copy lacks,
-`getTokenTransferredUseCache`, which caches each answer, so a sheet full of
-cells stays within the endpoint's rate limits. The wrapper's
+`getTokenTransferredUseCache`, which caches each answer
+([A Note on Caching](../src/for-google-apps/check-token-balance/README.md#a-note-on-caching)
+says why). The wrapper's
 `getTokenTransferred` calls it; its `getTokenTransferredNoCache` calls the
-function without the cache. Neither catches the library's error, so a
+library's `getTokenTransferred`, which keeps no cache. Neither catches the library's error, so a
 failed read shows in the cell as an error, as it does from the script
 itself.
 
 `bin/end-user/fetch-amount-of-token-transferred.js` is the script's Node version:
 it runs the `.gs` unchanged, so a fix in
-the `.gs` fixes both. It does so through the runner of
-crypto-price-fetchers, the owner's repo of code his projects share, which
-this repo installs ([crypto-price-fetchers](#crypto-price-fetchers)); the
-runner runs an Apps Script file under Node, with Node versions of Apps
-Script's services. The tests hold the two copies to the same answers
+the `.gs` fixes both. It does so through crypto-price-fetchers' runner
+([crypto-price-fetchers](#crypto-price-fetchers)), which runs an Apps
+Script file under Node, with Node versions of Apps Script's services. The tests hold the two copies of the amount's code,
+`fetch-amount-of-token-transferred.js` and the `.gs`, to the same answers
 (`test/helpers/transfer-cases.js`).
 
 ---
@@ -138,8 +134,7 @@ defaults, `config-example.json`, beside it; `settings.js` checks each
 file against its JSON Schema (see [Settings Files](#settings-files)).
 It holds addresses in EIP-55's mixed case. It reads each balance once and
 writes it twice: with commas between the thousands, and again as plain
-digits (`format-balance.js`). A balance at a past block needs an archive
-node, since other nodes keep only the chain's recent state.
+digits (`format-balance.js`).
 
 ---
 
@@ -147,68 +142,38 @@ node, since other nodes keep only the chain's recent state.
 
 `chart-price-ratio/pulse-token-ratio.js`, which `bin/end-user/pulse-token-ratio.js`
 loads, charts the ratio of two tokens' prices, even when no pool holds
-both. A run reads its candles, the open,
-high, low and close prices of each period, from one of two sources, and
-from that one alone:
+both. How it decides those prices is the topic of
+[`docs/price-determination-rules.md`](price-determination-rules.md): the
+source a run reads its candles from, GeckoTerminal or Moralis, the pool
+or pair each token is priced in, the times it charts, its fallback to
+DexTools' current prices, and each case in which a run stops with no
+ratio. This section says which file carries out each step, and how.
 
-- GeckoTerminal, a service that lists the pools of decentralized exchanges
-  with their prices and candles, and takes no key. Its free api serves
-  about the last 184 days of candles.
-- Moralis, a service that prices tokens from the same pools, with the
-  Moralis api key saved in the repo's key store. A run from Moralis reads
-  the last two years of daily candles, unless `moralis.days` in the
-  chart's `config.json`, or `--moralis-days`, names another span.
-
-With no Moralis key saved, a run reads GeckoTerminal's candles. With one
-saved, it asks at the terminal which to read, Enter taking Moralis, unless
-`--source` names one; a run with no terminal to ask at, such as one whose
-input is a pipe, stops and names `--source` (`ratio-source.js`).
-
-1. Each token's pool. From GeckoTerminal, `pool-selector.js` looks at the
-   token's five most liquid pools (`gecko-terminal.js` asks GeckoTerminal
-   through crypto-price-fetchers' client), and takes the most liquid. A new
-   pool can be the most liquid, with little history to chart. So if that
-   pool's history is less than half the longest among the five, it takes
-   the pool with the longest history instead, provided that pool has at
-   least a tenth of the top pool's liquidity. From Moralis, `moralis.js`
-   lists the pairs that trade the token, through crypto-price-fetchers'
-   client, and takes the deepest active pair that lists the token first:
-   Moralis's candles of a pair price the token the pair lists first, as in
-   HEX / WPLS, which prices HEX. For a token no active pair lists first,
-   the chart says to read GeckoTerminal's candles instead, and falls back
-   to DexTools (step 3).
-2. It fetches each token's candles in its pool at the interval asked,
-   hourly, daily, the default, or daily resampled to weeks. A pool holds
-   two tokens. GeckoTerminal's candles price the one GeckoTerminal calls
-   its base unless a request names the other, so each request names the
+1. The source. `ratio-source.js` settles it, asking at the terminal when
+   a Moralis key is saved and no option names one
+   ([Which Source a Run Reads](price-determination-rules.md#which-source-a-run-reads)).
+2. Each token's pool. `pool-selector.js` picks a token's pool from the
+   pools `gecko-terminal.js` lists at GeckoTerminal, and `moralis.js` its
+   pair at Moralis, each asking through crypto-price-fetchers' client
+   ([3. The Pool or Pair Each Token Is Priced In](price-determination-rules.md#3-the-pool-or-pair-each-token-is-priced-in)).
+3. The prices. `ratio-series.js` fetches each token's candles in its pool
+   at the interval asked, and works out the ratios. A pool holds two
+   tokens. GeckoTerminal's candles price the one GeckoTerminal calls its
+   base unless a request names the other, so each request names the
    chart's token by its address, whichever side of the pool it is on.
-   Moralis names in its answer the token its candles price, and the chart
-   checks that it is the chart's token. Both tokens' candles are priced in
-   USD, so the ratio of the two is the ratio of the tokens. A source can
-   list the candles newest first, as GeckoTerminal does, and the chart
-   reads them oldest first. GeckoTerminal makes no candle for a period in
-   which nothing traded, so a pool can lack a time the other has: the
-   chart divides the two tokens' prices of the same time, at the times
-   both pools have, and makes weekly points from the days both pools have,
-   so both series' weeks start on one day.
-3. When the candles cannot be had, the chart falls back to each token's
-   current USD price from DexTools, a third such service, which takes an
-   api key: one point. It asks DexTools through crypto-price-fetchers'
-   client. The candles cannot be had when the source cannot list a token's
-   pools or pairs, or none of a token's most liquid pools at GeckoTerminal,
-   up to five, has daily candles, or the chart's candles cannot be read.
-   Each request through crypto-price-fetchers' clients has 30 seconds to
-   answer in full, and one that runs out of time, or answers with an
-   error, fails as a request with no answer does. The history requests of
-   a token's most liquid pools at GeckoTerminal, each a pool's daily
-   candles, fail the pool lookup only when all of them fail; one that
-   fails drops only its pool. With no DexTools key saved, the run ends
-   with exit code 1, saying how to save one; when DexTools does not answer
-   in time, answers with an error, or gives no price, the run ends with
-   exit code 1, printing no ratio.
-4. It prints the chart, with labels on both axes, then the last ten
-   ratios and the current one, and writes a CSV when asked. asciichart,
-   an npm package that draws a line chart in text, draws the chart in 31
+   `moralis.js` checks that Moralis's candles price the chart's token
+   ([4. Each Token's Price at a Time](price-determination-rules.md#4-each-tokens-price-at-a-time)).
+   A source can list the candles
+   newest first, as GeckoTerminal does, and the chart reads them oldest
+   first. When the candles cannot be had, `ratio-series.js` asks DexTools
+   for each token's current price, through crypto-price-fetchers' client
+   ([6. When the Candles Cannot Be Had: DexTools](price-determination-rules.md#6-when-the-candles-cannot-be-had-dextools)).
+   A request through crypto-price-fetchers' clients that runs out of its
+   time ([crypto-price-fetchers](#crypto-price-fetchers)), or answers with
+   an error, fails as a request with no answer does.
+4. The output. `ratio-output.js` prints the chart, with labels on both
+   axes, then the last ten ratios and the current one, and writes a CSV
+   when asked. asciichart draws the chart in 31
    rows, one more than the height of 30 it is given, and works out each
    row's value: the highest ratio on the top row, the lowest on the bottom
    one, and evenly spaced values between. Each row's label is its value,
@@ -219,50 +184,59 @@ input is a pipe, stops and names `--source` (`ratio-source.js`).
    written in full, since asciichart's own number for that row is the
    ratio rounded to a whole number.
 
-The chart spans at least 90 columns: its x-axis spaces four to ten dates
-under its columns, each ten characters wide, or sixteen with the hour, and
-fewer columns leave them no room. A series of fewer points is drawn wider:
-each point takes the same number of columns, and the columns between two
-points step from the one's ratio to the other's, so the line joins them
-straight (`chartColumns`). One point, a current price, prints no chart.
-GeckoTerminal's 184 days of candles make 184 daily points but at most 27
-weekly ones; a weekly run from GeckoTerminal says so before its chart.
+The chart draws one column for each point, and spans at least 90
+columns: its x-axis spaces four to ten dates under its columns, or one
+under each point of a series of two or three, each ten characters wide,
+or sixteen with the hour, and fewer columns leave them no room. A series
+of fewer than 90 points is drawn wider: each point takes the same number
+of columns, and the columns between two points step from the one's ratio
+to the other's, so the line joins them straight (`chartColumns`). A single point prints no chart
+([5. The Ratio](price-determination-rules.md#5-the-ratio)).
+GeckoTerminal's span of daily candles
+([2. The Interval and the Span](price-determination-rules.md#2-the-interval-and-the-span))
+makes at most one weekly point for each `weeklyResampleDays`
+(`--weekly-days`) of its days, rounded up, 27 with the shipped 7, and a
+weekly run from GeckoTerminal says so before its chart.
 
-`pulse-token-ratio.js` reads `config.json` and runs the command line, which
-`ratio-command.js` declares with commander, the package that reads a
-command line's options and writes its help, with the settings' defaults
-from `config.json`. Before it takes a default, `buildRatioCommand` checks
-the settings against their JSON Schema, `RATIO_SETTINGS_SCHEMA` (see
-[Settings Files](#settings-files)); each option's parser is made from the
-kind of value the schema gives the same setting, and a hook before the
-action refuses `--source` beside a `useDexToolsOnly` the file sets, which
-commander refuses only when both are typed. `ratio-source.js` settles the
-source; `ratio-series.js`
-fetches the prices and works out the ratios; `ratio-output.js` prints
-them. The run ends with exit code 0 when it printed the ratios, and 1 when
-it did not: a mistake in the arguments or in `config.json`, no source
-chosen, no prices, or a request that failed.
+`pulse-token-ratio.js` reads the chart's shipped defaults,
+`config-example.json`, and its `config.json`, each checked against the
+JSON Schema `RATIO_SETTINGS_SCHEMA` before any setting is taken
+(`readShippedRatioSettings`, `readOwnRatioSettings`; see
+[Settings Files](#settings-files)). It runs the command line, which
+`ratio-command.js` declares with commander, with the shipped defaults,
+`config.json` laid over them, as its options' defaults
+(`ratioCommandFrom`), which checks each typed option as
+[Settings Files](#settings-files) says. The run ends with exit code 0 when it
+printed the ratios, and 1 when it did not, in each case
+[7. When the Run Stops With No Ratio](price-determination-rules.md#7-when-the-run-stops-with-no-ratio)
+lists, and when the arguments, `config.json` or `config-example.json`
+hold a mistake.
 
 With `--csv`, a run also writes the ratios to a CSV file: by default at
-config.json's `csvFilename`, `output/csv/token_ratio.csv`, a path read
-from the chart's folder, so the file lands in the chart's own
-`output/csv/` wherever the chart runs. That folder holds the owner's
-files, so git keeps nothing in it but its `.gitkeep`, the empty file that
-keeps it in the repo. A path `--csv-filename` takes is read from the
-folder the chart runs in, as any path a command line takes.
+the setting `csvFilename`, `output/csv/token_ratio.csv` as shipped, a
+path read from the chart's folder, so the file lands in the chart's own
+`output/csv/` wherever the chart runs
+([Files on Disk](engineering.md#files-on-disk)). A path `--csv-filename`
+takes is read from the folder the chart runs in, as any path a command
+line takes. Either path is checked before the run asks anything, with
+crypto-price-fetchers' `fileToWriteArgument`
+([crypto-price-fetchers](#crypto-price-fetchers) says what it refuses):
+a typed one as commander parses it, and the setting's, when `--csv` is
+given, in a hook before the action, since commander takes a default
+without parsing it. A path it refuses stops the run with exit code 1.
 
-Each key is opened from the repo's key store the first time the chart asks
-its service (`api-keys.js`), so a run that reads GeckoTerminal's candles
-and never falls back asks for no password.
+`api-keys.js` opens each key from the repo's key store when
+[7. When the Run Stops With No Ratio](price-determination-rules.md#7-when-the-run-stops-with-no-ratio)
+says a run opens it, so a run that reads GeckoTerminal's candles and
+never falls back asks for no password.
 
 ---
 
 ## A Wallet's History
 
-Bookkeeping needs everything a wallet moved. An explorer, a website that
-shows a chain's blocks and transactions, keeps its list of a wallet's
-transactions as a copy its own indexer makes, which nothing holds
-to the chain, so `wallet-history/` reads the history from the chain alone,
+Bookkeeping needs everything a wallet moved. An explorer's list of a
+wallet's transactions is a copy its own indexer makes, which nothing
+holds to the chain, so `wallet-history/` reads the history from the chain alone,
 through an rpc endpoint, in four parts, each a different record the chain
 keeps:
 
@@ -276,62 +250,65 @@ keeps:
    transactions a wallet has sent rises with each one, whatever it does,
    so `walletSentTransactions` halves every span of blocks whose two ends
    show different counts down to single blocks, and reads those. It finds
-   the transactions no log names: one that reverted, one that only
-   approved, one that cancelled another.
+   the transactions none of item 1's logs names: one that moved no token,
+   such as one that only sent PLS, which moves without a log (item 3), or
+   only approved, whose Approval log item 1 does not read; one that
+   reverted; and one that cancelled another by sending nothing to the
+   wallet itself.
 3. **PLS of the wallet's own transactions, from receipts and traces**
    (`receipts.js`, `coin-flows.js`). PLS moves without a log. A
    transaction's receipt gives its gas, and its value is the PLS it sent;
-   a trace, the transaction replayed call by call, shows the PLS a
-   contract handed back inside it, such as at the end of a swap into PLS.
+   its trace shows the PLS a contract handed back inside it, such as at
+   the end of a swap into PLS.
    `ownCoinFlows` gives each transaction's gas, PLS sent and handed back,
    and the change those make to the wallet's balance.
 4. **PLS from elsewhere, from the balance** (`coin-inflows.js`). PLS also
    arrives from transactions the wallet did not send, from validator
    withdrawals and, for a block's fee recipient, from tips. Only the
    wallet's own transactions can take PLS from it, so
-   `walletCoinInflows` halves each span whose change in balance its own
-   transactions do not explain, and reads each block left for those
-   payments: its trace, its withdrawals, and its tips. A block whose
+   `walletCoinInflows` halves each span whose change in balance the
+   wallet's own transactions do not explain, and reads each block left for
+   those payments: its trace, its withdrawals, and its tips. A block whose
    payments still do not explain its change is reported, never guessed
-   at. A block the endpoint could not trace stops the sweep, with the
-   endpoint's error, since the PLS paid in it cannot be read.
+   at. A block the endpoint could not trace stops the search, which throws
+   the endpoint's error, since the PLS paid in it cannot be read.
 
 `readReceipts` reads each receipt once, and `tokenFacts` asks each token's
 contract once for its symbol and decimals. A contract refuses a call with
-a revert, or with an error of the EVM, the Ethereum Virtual Machine that
-runs a contract's code, such as an invalid opcode, which stops the code;
-either way it gives no symbol or no decimals. A decimals answer above
-255, more than the uint8 that `decimals()` gives holds, as a contract that
-follows no standard can give, counts as no decimals too, so the sweep asks
-the owner about the token's legs rather than read them. ethers, the library the
-sweep reads the chain with, throws the same kind of error, a
-CALL_EXCEPTION, when the endpoint fails the call, so `contract-calls.js`
-tells the contract's refusal apart: a revert by its data or its message,
-and an error of the EVM by its message, worded as geth, the Ethereum node
-program that PulseChain's node, go-pulse, is built from, words it. Any
-other error stops the sweep. `summ-sweep/owed.js` reads a position's coins owed the
-same way. Every request goes through a
-paced provider (`paced-provider.js`), a set time after the one before, as
-LP Ranger, the owner's bot that manages his 9mm V3 liquidity positions and
-whose coding standards this repo follows, paces its own; requests made
-together in one turn go as one
+a revert, or with an error of the EVM, such as an invalid opcode, which
+stops the code; either way it gives no symbol or no decimals. A decimals
+answer above 255, more than the uint8 that `decimals()` gives holds, as a
+contract that follows no standard can give, counts as no decimals too, so
+the Summ sweep asks the owner about the token's legs rather than read
+them ([The Rules](#the-rules)).
+ethers throws the same kind of error, a CALL_EXCEPTION, when the endpoint
+fails the call, so `contract-calls.js` tells the contract's refusal
+apart: a revert by its data or its message, and an error of the EVM by
+its message, worded as geth words it, since go-pulse is built from geth.
+Any other error is thrown. `summ-sweep/owed.js` reads a position's coins owed the
+same way. Every request goes through one
+paced provider (`paced-provider.js`), the shared queue, which sends each
+a set time after the one before, the shared spacing, as LP Ranger paces
+its own; requests made together in one turn go as one
 json-rpc batch. The counts and balances at past blocks need an endpoint
 that keeps past state, and the traces one that offers the trace methods,
-`trace_transaction` and `trace_block`: rpc.pulsechain.com, PulseChain's
-own public endpoint, does both. That endpoint limits its trace methods
+`trace_transaction` and `trace_block`, as rpc.pulsechain.com does. That endpoint limits its trace methods
 apart from its other requests
 ([Trace Queries](engineering.md#trace-queries) says what a trace is and
 how it differs from a lookup), so each trace goes as a request of its own
 through a trace lane (`trace-lane.js`): it waits for its turn in
-the lane, at least the chain's `traceSpacingMs` after the trace before
-it, then for its turn in the shared queue, while every other request
-keeps the shared spacing.
-LP Ranger's wallet report has its own nonce search and pacing, but its
-files load LP Ranger's settings as they load, LP Ranger cannot change,
-and it is not a dependency of this repo, so `wallet-history/` holds a
-second copy of each rather than importing them;
+the lane, at least the lane's spacing after the trace before it went
+out, then for its turn in the shared queue, so two traces go out at
+least the lane's spacing apart, and no request of any kind follows
+another sooner than the shared spacing. Each spacing is its caller's to give: the Summ sweep
+gives the shared queue the chain's spacing of requests,
+`requestSpacingMs`, and the lane the spacing of trace requests,
+`traceSpacingMs`, both among the chain's facts
+([What the Sweep Reads](#what-the-sweep-reads)).
+The nonce search of `sent.js` and the pacing of `paced-provider.js` are
+second copies of LP Ranger's wallet report's;
 [Share LP Ranger's Code Through a Project of Its Own](roadmap/nice-to-haves/project_share_lp_ranger_code.md)
-would leave one copy.
+says why, and how one copy would be left.
 
 ---
 
@@ -353,36 +330,36 @@ steps.
 ### What the Sweep Reads
 
 A sweep takes a wallet, its first and last day, in UTC, Summ's rows of
-the wallet over those days, and the time, in UTC, up to which Summ's sync
-has read the wallet's transactions
-([Summ's sync](#what-every-row-of-a-transaction-shares) says why). The
-command line checks each as it parses it: the wallet must be an address,
-each day a date written as YYYY-MM-DD, and the time one written as
-YYYY-MM-DD HH:MM:SS. crypto-price-fetchers' `dayStartSeconds`
-(`crypto-price-fetchers/lib/calendar-day`) reads each day, and `times.js`
-the time; each reads with `Date.parse` and keeps the value only when
-writing it back gives the same text, so a date that does not exist, such
-as 2026-02-30, is refused rather than moved to a nearby day.
+the wallet over those days, and the day of Summ's newest sync of the
+wallet, in UTC, which `--summ-synced-to` takes
+([Summ's sync](#what-every-row-of-a-transaction-shares) says what the
+run takes it to mean). The command line checks each as it parses it: the
+wallet must be an address, and each day, the sync's among them, a date
+written as YYYY-MM-DD. crypto-price-fetchers' `dayStartSeconds`
+(`crypto-price-fetchers/lib/calendar-day`) reads each day as its start
+in UTC: it reads with `Date.parse` and keeps the value only when writing
+it back gives the same text, so a date that does not exist, such as
+2026-02-30, is refused rather than moved to a nearby day.
 The command line also checks that each file of the saved pages of Summ's
 results, described below, exists, with crypto-price-fetchers'
-`fileToReadArgument` (`crypto-price-fetchers/lib/file-to-read`), and that the csv's path, `--out`, and
-the report's, `--report`, each name no folder, in a folder that exists
-and takes a new file ([What the Sweep Writes](#what-the-sweep-writes)):
+`fileToReadArgument` (`crypto-price-fetchers/lib/file-to-read`), and
+checks the csv's path, `--out`, and the report's, `--report`
+([What the Sweep Writes](#what-the-sweep-writes)), with
 crypto-price-fetchers' `fileToWriteArgument`
-(`crypto-price-fetchers/lib/file-to-write`) checks each, and makes a
-file in its folder and removes it, since only a write tells whether a
-folder takes one. Then it checks the
+([crypto-price-fetchers](#crypto-price-fetchers) says what it refuses).
+Then it checks the
 options against each other: `--out` and `--report` must name two files,
 and the last day, `--end-date`, must not come before the first,
 `--start-date`.
 A mistake stops the run before it reads anything.
 
-Summ's connector for Claude, through which Claude reads and edits the
-owner's records in Summ, returns the rows a page at a time, and the pages
-are saved to files, in the examples in `summ-sweep/input/`, beside which
-the sweep writes its csv in `summ-sweep/output/csv/` and its report in
-`summ-sweep/output/json/`; those files hold the owner's data, so git keeps
-nothing in those folders but their `.gitkeep`. The page tool checks a set
+Summ's connector returns the rows a page at a time, and the pages
+are saved to files, in the examples in `summ-sweep/input/`
+([Files on Disk](engineering.md#files-on-disk) lists the sweep's folders
+and what git keeps of them). The sweep takes every row the pages hold
+as Summ's, the rows Summ hides among them, so the pages are saved with
+the hidden rows ([summ-sweep.js](../README.md#summ-sweepjs-1) says
+why). The page tool checks a set
 of saved pages and copies it into `summ-sweep/input/`
 ([The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)),
 holding the set's lock while it copies. The sweep reads the pages as
@@ -398,16 +375,22 @@ looks, and pages that pass were one set while they were read.
 `summ-results.js` reads
 the pages, and refuses a set with
 a page missing, given twice or past the last, a page holding fewer or
-more rows than it says it returned, two pages that name a different
-number of pages or a different total, or rows that do not add up to the
-total. Pages saved while Summ's rows changed between them disagree on one
-of these, and a row on neither would be booked again as one Summ lacks.
+more rows than its first line says it returned, two pages that name a
+different number of pages or a different total, or rows that do not add
+up to the total. Pages saved while Summ's rows changed between them disagree on one
+of these when the change moved Summ's total. A change that kept the
+total, such as one row removed and another added, passes every check,
+since each compares counts, not rows: a row the change moved off both
+pages is then missing from the set, and its legs would be booked again as
+ones Summ lacks. So the wallet is neither synced in Summ nor its rows
+edited from the first page saved until the sweep has run
+([summ-sweep.js](../README.md#summ-sweepjs-1)).
 The range of blocks runs from the first block of the first day to the
 last block of the last. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
 last day ends after that block runs up to it, and the run says so, since
 a run once the day has ended sweeps the rest. A `--summ-synced-to` after
-now is refused, since Summ's sync cannot have reached a time still to
+today is refused, since Summ's sync cannot have run on a day still to
 come.
 
 Besides a row's amounts, `summ-results.js` keeps the value in USD that
@@ -432,8 +415,7 @@ The chain's facts are in the top `config-example.json`, under
 over them fact by fact: the endpoint, the chain's id, the position
 manager, WPLS, the widest span of a log search, the spacing and size of
 requests, and the spacing of trace requests. The owner's own
-settings are in `summ-sweep/config.json`, which git, the version-control
-program that keeps the repo's history, ignores, since the
+settings are in `summ-sweep/config.json`, which git ignores, since the
 repo is public: the path of his Summ template; his own wallets, each
 with its name; the tokens he counts as
 spam, and those he receives as income; and each token's symbols in Summ
@@ -446,14 +428,13 @@ history.
 
 ### Legs and the Match
 
-A leg is one token in or out of one transaction. `legs.js` makes the
-chain's legs from the history's logs: a Transfer of a token, a position's
-NFT as a leg of 1, and wrapping or unwrapping PLS as a leg of WPLS. A
+`legs.js` makes the chain's legs from the history's logs: a Transfer of a token, an NFT, such
+as a position's, as a leg of 1, and wrapping or unwrapping PLS as a leg of WPLS. A
 transfer from the wallet to itself is two legs, one out and one in. An
 ERC-20 Transfer has three topics, the event and the two addresses, and
 its amount as one 32-byte word of data; an NFT's has a fourth topic, the
-token's id, and its contract gives no decimals, as ERC-721, the standard
-for NFTs, defines none. A four-topic Transfer whose contract gives
+token's id, and its contract gives no decimals, as ERC-721 defines none.
+A four-topic Transfer whose contract gives
 decimals may be an ERC-20 that puts its amount in a topic, so it gives no
 leg, nor does a Transfer log of any other shape, as a contract that
 follows neither standard can emit: the sweep reports each among its
@@ -465,8 +446,11 @@ only the other blocks the logs name.
 
 Every address the sweep keeps, on a leg, a Summ row or the owner's lists,
 is held in EIP-55's mixed case, as LP Ranger holds them: ethers'
-`getAddress` writes it that way, whatever case it came in, and the
-owner's settings can give an address in any case ethers accepts. One
+`getAddress` writes it that way from small letters, capitals or EIP-55's
+own case, and refuses a mixed case whose checksum fails, as the sweep's
+command line refuses such a `--wallet`. The owner's settings can give an
+address in any letter case, since their reader puts each in EIP-55's case
+first ([Settings Files](#settings-files)). One
 address then has one spelling, so the sweep's maps and matches find it
 by its text. An address taken straight from the chain's answers, such as
 a transaction's receiver, is compared without regard to case
@@ -476,9 +460,12 @@ lower case.
 `match.js` makes Summ's legs from its rows: each amount on a row is a leg
 in or out. A transfer between two of the owner's wallets is one row
 holding both sides, so only the swept wallet's side counts. A row entered
-by hand has no hash, so it takes the hash of the transaction at its time,
-and, when more than one transaction has that time, of the one with its
-amount. PLS is left out of both sides, since gas and PLS moves are the
+by hand carries no transaction's hash, only one Summ makes up, ending in
+`-manual`, so it takes the hash of the transaction whose legs have its
+time, when one transaction does, and, when more than one does, of the
+only one with a leg of an amount the row holds. A row neither finds
+keeps Summ's hash, matches no leg, and is listed among Summ's legs no
+chain leg matched. PLS is left out of both sides, since gas and PLS moves are the
 history's flows of PLS rather than token legs.
 
 A chain leg matches a Summ leg of the same transaction, direction and
@@ -501,9 +488,10 @@ as its JavaScript number, or rounded to 10 significant digits, keeping
 every digit of its whole part. A step is the gap between a JavaScript
 number and the next one up. Each turn of an amount into a JavaScript
 number moves it by up to half a step, and Summ's figures sit at most one
-step from the amount they stand for, so `amounts.js` matches a figure
-within two steps of the chain's amount, or of that amount rounded as
-Summ rounds.
+step from the amount they stand for. `amounts.js` turns the chain's
+amount into a JavaScript number too, which moves it up to half a step
+more, so it matches a figure within two steps of the chain's amount, or
+of that amount rounded as Summ rounds.
 
 #### Tokens Summ Prints Alike
 
@@ -552,11 +540,9 @@ received.
    logs. A liquidity event is a log of the position manager's with two
    topics, the event's and the NFT id; its NFT's Transfer and Approval
    carry four, and are passed over. The reading is a second copy of LP
-   Ranger's, in its bookkeeping tool,
-   `util/bookkeeping/coins-in-transaction.js`, since LP Ranger is not a
-   dependency of this repo;
+   Ranger's, in its bookkeeping tool;
    [Share LP Ranger's Code Through a Project of Its Own](roadmap/nice-to-haves/project_share_lp_ranger_code.md)
-   would leave one copy.
+   says why, and how one copy would be left.
 2. `positions.js` works out each coin's principal and fees. A pool holds
    two coins, ordered by their contract addresses read as numbers, lowest
    first, so each coin the wallet received is placed on its side by its
@@ -611,15 +597,20 @@ principal or fees alone.
 What Summ lacks, once the match and the splits are done, is the legs and
 parts left over, and the transactions the wallet sent that Summ holds
 nothing of and that moved no token. `gaps.js` books them by the rules of
-the owner's skill for missing transactions, the written procedure Claude
-follows to book a transaction Summ lacks, kept in his private skill files
-(`gap-rules.js` holds the rules), and a leg no rule books is a question
-for the owner in the report, never a guess.
+the owner's skill for missing transactions (`gap-rules.js` holds the
+rules), and a leg no rule books is a question for the owner in the
+report, never a guess.
 
 #### The Rules
 
 The legs of one transaction are booked by what the chain shows it did.
-The first rule that fits a leg books it:
+A row needs its token's decimals and a symbol a csv can carry: the
+symbol the owner's settings give for the token, or else its contract's,
+unless the contract gave none, a blank one, or PLS, which a token can
+take to pass for the chain's own coin and which the Summ csv utility
+refuses on a token's row. So a leg of a token that lacks either is a
+question before any rule is tried. Of the other legs, the first rule
+that fits a leg books it:
 
 1. **A part of a withdrawal from a position**: the principal is Remove
    liquidity, and the fees are Income.
@@ -653,19 +644,18 @@ on its legs. It takes no transaction to the position manager, none with
 an NFT and none that wraps or unwraps PLS, so rules 1 to 3 come first in
 effect, and a token on the spam list that comes in as a swap's other side
 is booked as a Buy, as the owner's skill books the incoming side of a
-swap.
+swap. Nor does it take a transaction with a leg whose token lacks its
+decimals or a symbol a csv can carry: that leg is a question, and the
+transaction's other legs go through the other rules, so a token on the
+spam list that came in is booked as Spam.
 
 Every other leg is a question: a token or an NFT sent to or received
-from an address on none of the owner's lists, a token burned or minted
-outside a transaction to the position manager, an NFT minted or burned
-outside a transaction the wallet sent to the position manager, a transfer
-from the wallet to itself, a coin of a collect the sweep could not split,
+from an address on none of the owner's lists, a token or an NFT burned
+or minted outside a transaction the wallet sent to the position manager,
+a transfer from the wallet to itself, a coin of a collect the sweep could not split,
 a coin the position manager paid that no collect in the transaction
-accounts for, a swap's token whose legs Summ lacks, in and out, add up to
-nothing, and a token whose contract gave no decimals, or no symbol a csv
-can carry, which the settings do not give: none, a blank one, or PLS, the
-chain's own coin's, which a token can take to pass for the coin and which
-the Summ csv utility refuses on a token's row.
+accounts for, and a swap's token whose legs Summ lacks, in and out, add
+up to nothing.
 The legs of one token, one direction and one NFT id make one row, and the
 row says how many legs it adds up.
 
@@ -674,27 +664,35 @@ row says how many legs it adds up.
 Once the rules have booked a transaction's legs, `gaps.js` gives its rows
 three facts about the transaction as a whole:
 
-- **How much of it Summ holds**, in the description: nothing (bucket B);
+- **How much of it Summ holds**, in the description, by the buckets of
+  the owner's skill for missing transactions: nothing (bucket B);
   only its gas, as an approval (bucket A); or part of it, named by the
   categories Summ gave that part (bucket A).
 - **Its gas**: when the wallet sent the transaction and Summ holds nothing
   of it, its gas goes on its first row, and on no other, so Summ counts it
   once. When the transaction has no row, only questions, its questions
   say so.
-- **Summ's sync**: the run is given the time up to which Summ's sync has
-  read the wallet's transactions (`--summ-synced-to`). The owner gives
-  it, since Summ's connector gives an account's last sync as a date
-  alone, and Summ's newest row of a wallet is the newest transaction Summ
-  holds, which can be older than the point its sync reached. A
-  transaction later than that time is one the sync has not read: its rows
-  say so, and carry no gas, which that sync brings.
+- **Summ's sync**: the run is given the day of Summ's newest sync of the
+  wallet (`--summ-synced-to`), a date in UTC, the time zone Summ must be
+  set to ([Summ's Time Zone](../README.md#summs-time-zone)). Summ's newest
+  row of a wallet is no guide: it is the newest transaction Summ holds,
+  which can be older than the point its sync reached. A date says no
+  more, so the run takes the start of that day, 00:00:00 UTC, as the
+  point the sync is sure to have read the wallet's transactions up to: a
+  transaction later than that is one the sync may not have read, so its
+  rows say so, and carry no gas, for Summ's sync to bring.
 
 A transaction the wallet sent that Summ holds nothing of and that moved
-no token is a Fee row of its gas when it failed, or when it moved no PLS
-either, as an approval does. One that moved PLS is a question, since the
-sweep writes no rows of PLS, and so is one that created a contract. One
-later than the time Summ's sync has reached gets nothing, for that sync
-to bring.
+no token gets nothing when it is later than the start of the day of
+Summ's newest sync, for Summ's sync to bring: no row in the csv, and no
+question in the report. Since the run counts from the start of that
+day, this includes one sent that day before the sync ran; if Summ still
+holds nothing of it after a sync on a later day, a sweep of that day
+given that sync's day books it or asks about it. Otherwise, one that
+created a contract is a question, failed or not; one that failed is a
+Fee row of its gas, and so is one that moved no PLS either, as an
+approval does; and one that moved PLS is a question, since the sweep
+writes no rows of PLS.
 
 ### Rows With a Missing Price
 
@@ -732,20 +730,24 @@ neither over a file already there without `--replace`:
   tell apart (`tokenUnsettled`), each with its legs, the tokens the chain
   moved and the tokens whose pages hold it; the problems, each with its
   transaction's hash, or, for legs checked by symbol alone, their symbol;
-  and the time given as reached by Summ's sync. Amounts are
-  written as decimal text of the token's smallest units, and a question's
-  leg also gives its amount in whole tokens with its csv symbol, such as
-  `2 TKN`, when the token's decimals and that symbol are known.
+  and the start of the day the run was given for Summ's newest sync. The
+  chain's amounts are written as decimal text of the token's smallest
+  units, and a question's leg also gives its amount in whole tokens with
+  its csv symbol, such as `2 TKN`, when the token's decimals and that
+  symbol are known. A leg of Summ's, in a fix or among those no chain leg
+  matched, gives its amount as Summ prints it, in whole tokens
+  ([Amounts as Summ Prints Them](#amounts-as-summ-prints-them)).
 
 Addresses are in EIP-55's mixed case in the report, and in the csv: the
 Summ csv utility writes each address in its canonical form.
 
 Before it asks the chain anything, the run checks that no report is in
 the way of a run without `--replace`, reads the template's header and
-parses Summ's pages. Before it writes either file, it checks both paths,
-`--out` only for a run that has rows, and has the utility check the rows,
-so a path already taken or a row that breaks one of Summ's rules leaves
-both files unwritten. The run ends with exit code
+parses Summ's pages. Before it writes either file, a run without
+`--replace` checks that neither path is taken, `--out` only for a run
+that has rows, and every run has the utility check the rows, so a path
+already taken or a row that breaks one of Summ's rules leaves both files
+unwritten. The run ends with exit code
 0 when the report was written, and the csv with it when there were rows;
 1 when they were not.
 
@@ -766,11 +768,9 @@ three jobs on a set, each asked for by an option of its own, alone or
 together, and run in this order:
 
 1. **The check** (`--check`): `parseSummResults`, the sweep's own reading
-   (`summ-sweep/summ-results.js`), refuses the set as it would for a
-   sweep: a page missing, given twice or past the last, a page holding
-   fewer or more rows than its first line says it returned, pages that
-   disagree on the number of pages or on Summ's total, and rows that do
-   not add up to that total.
+   (`summ-sweep/summ-results.js`), refuses the set in each case
+   [What the Sweep Reads](#what-the-sweep-reads) lists, as it would for a
+   sweep.
 2. **The summary** (`--summarize`): the number of rows; of the
    transactions on the chain they belong to, counted by their hashes; of
    the rows entered by hand, whose hash Summ makes up, ending in
@@ -852,8 +852,8 @@ jobs a run:
   and the query of the connector that saves the link's rows for the
   sweep (`connectorQueryOf`): the filter, its order and page size, and
   the hidden rows included, as the owner's skill for missing transactions
-  asks, since a leg Summ holds in a hidden row that the pages leave out is
-  booked again ([What the Sweep Reads](#what-the-sweep-reads)).
+  asks and the sweep needs
+  ([summ-sweep.js](../README.md#summ-sweepjs-1) says why).
 - **`--encode`** writes the link that shows a filter (`encodeLink`), with
   the order, page size and page `--sort`, `--count` and `--page` give,
   each written only when given, by name in the order the app writes them.
@@ -892,36 +892,41 @@ owner's `summ-link/config.json` can replace, as when Summ moves its app
 A tool keeps its settings in a JSON file, and a setting there is a
 decision the owner made: a misspelled key a tool passes over, or a value
 of the wrong kind it bends to fit, runs the tool on a setting the owner
-did not choose. So each settings file is checked against its JSON Schema,
-a description in JSON of the keys the file may hold and the kind of value
-each takes, before a tool takes a setting, as LP Ranger checks its
+did not choose. So each settings file is checked against its JSON Schema
+before a tool takes a setting, as LP Ranger checks its
 settings. crypto-price-fetchers' shared reader of settings files
-(`crypto-price-fetchers/lib/settings-file`), which every tool of the
-owner's projects reads its settings with, reads a tool's shipped
+(`crypto-price-fetchers/lib/settings-file`), which every tool of this
+repo reads its settings with, reads a tool's shipped
 defaults with its `config.json` laid over them, and each
 schema is built from its kinds of value
 (`crypto-price-fetchers/lib/settings-schema`), each with the words a
-refusal uses, such as "a whole number above 0". Ajv, an npm package that
-checks JSON against a schema, checks them on draft 2020-12, strict. An
-object of settings refuses a key its schema does not name; the Summ
-sweep's `ownWallets`, `summSymbols` and `csvSymbols`, keyed by addresses,
-take any address as a key and refuse any other. A file that is not JSON,
+refusal uses, such as "a whole number above 0". Ajv checks them on draft
+2020-12, strict. Before the check, the reader puts each EVM address a
+file holds, a value or a key, in EIP-55's case (`canonicalAddress`,
+`crypto-price-fetchers/lib/address-styles`), so a file may write an
+address in any letter case, a mixed case whose checksum fails among
+them. An object of settings refuses a key its schema does not name; the
+Summ sweep's `ownWallets`, `summSymbols` and `csvSymbols`, keyed by
+addresses, take any address as a key and refuse any other, and one
+address named twice in different letter cases. A file that is not JSON,
 a key refused, or a value of the wrong kind stops the run, with every
-problem listed, one line each:
+problem listed, one line each, as the ratio chart prints them for a
+`config.json` that sets `maxCandles` to 0 and a key it does not read,
+`colour`:
 
 ```text
-config.json → maxCandles must be a whole number above 0; it is 0
-config.json → colour is not a setting this tool reads
+Error: chart-price-ratio/config.json → colour is not a setting this tool reads
+chart-price-ratio/config.json → maxCandles must be a whole number above 0; it is 0
 ```
 
 | File | Schema | Read by |
 | --- | --- | --- |
-| `chart-price-ratio/config.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional | `buildRatioCommand`, before it takes a default |
-| `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; no file gives PulseChain's own endpoint, with a notice |
-| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, its two contracts in EIP-55's form, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
-| `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists, whose addresses may be in any letter case, each put in EIP-55's case as the file is read | The Summ sweep |
-| `summ-link/config.json`, beside the link tool's files | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; no file gives the shipped address |
-| `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
+| `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
+| `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
+| `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
+| `summ-link/config.json`, beside the link tool's files | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
+| `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests: it names every field the script reads each time it is called, and none it reads as it loads | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
 A command line whose options take their defaults from a settings file
 makes each option's parser from the kind the schema gives the same
@@ -929,7 +934,9 @@ setting, so a typed value and the file's meet one rule. The ratio chart
 and the balance checker read their shipped defaults first. When those
 are refused, every run stops on their problems, `--help` among them.
 When `config.json` is refused, the two build their command lines from
-the shipped defaults alone (`ratioCommandFrom`), so `--help` still
+the shipped defaults alone (`ratioCommandFrom` in
+`chart-price-ratio/ratio-command.js`, `balanceCommand` in
+`check-token-balance/index.js`), so `--help` still
 answers, and a hook before the action stops any other run on the file's
 problems, after commander has named any mistake in the arguments. The
 link tool's options take no default from its settings, but it keeps the
@@ -946,25 +953,25 @@ Each kind of `config.json` ships with a `config-example.json` beside it,
 which git keeps and never ignores: the file's settings with their default
 values, so the owner sees every setting a file may hold. No setting's
 default is written in a program's code. The ratio chart, the balance
-checker and the link tool read their example as their shipped defaults,
-which must hold every setting, and lay their `config.json` over it, so
-that file needs only the settings that differ (`readShippedRatioSettings`
-and `laidRatioSettings` in `chart-price-ratio/ratio-command.js`, whose
-`dextools` and `moralis` settings are laid one by one;
-`readShippedSettings` in `check-token-balance/settings.js`;
-`readShippedLinkSettings` and `linkSettingsFrom` in
-`summ-link/settings.js`). Their
+checker, the link tool and the Sheets script's Node version read their
+example as their shipped defaults, which must hold every setting, and lay
+their `config.json` over it, so that file needs only the settings that
+differ (`readShippedRatioSettings` and `laidRatioSettings` in
+`chart-price-ratio/ratio-command.js`, whose `dextools` and `moralis`
+settings are laid one by one; `readShippedSettings` in
+`check-token-balance/settings.js`; `readShippedLinkSettings` and
+`linkSettingsFrom` in `summ-link/settings.js`; and crypto-price-fetchers'
+runner, to which `bin/end-user/fetch-amount-of-token-transferred.js`
+gives its example, `SHIPPED_CONFIG_FILE`). Their
 `config.json` files are the owner's, which git ignores, and so is the top
 `config.json`, laid fact by fact over the top `config-example.json`,
 which holds the repo's defaults. The Summ sweep's file holds the owner's own settings, which
 git ignores, and its example shows the shape with made-up values. The
-Sheets script's Node version's file, which git ignores too, may name
-another endpoint; its example holds the endpoint written in the `.gs`.
-crypto-price-fetchers' `configExampleProblems`
-(`crypto-price-fetchers/lib/repo-checks`), in `test/repo-checks.test.js`,
-finds a `config.json` git keeps; a `config.json`, kept by git or named
-in the top `.gitignore`, beside which git keeps no `config-example.json`;
-and a `config-example.json` git keeps that the ignore rules match.
+Sheets script's Node version's `config.json` may name another endpoint;
+its example holds the endpoint written in the `.gs`.
+`test/repo-checks.test.js` holds the repo to the rules on which of these
+files git keeps, with crypto-price-fetchers' `configExampleProblems`
+([Tests](engineering.md#tests)).
 
 ---
 
@@ -979,26 +986,21 @@ by crypto-price-fetchers' key store, a module built on LP Ranger's design
 for keeping keys:
 
 - `npm run api-keys`, this repo's command for the key store's manager,
-  lists the keys, numbered in the services' order of priority, saved or
-  not, never showing a key's characters, and saves each key typed once
-  its service takes it. While `api-keys.json` holds no order of priority
-  that ranks exactly the services `config.json` lists, it then asks for
-  one; `npm run api-keys -- rank` changes it.
-- `source ./bin/unlock-api-keys.sh`, a script in this repo's `bin/`, asks
-  for the password once, checks that it opens the keys saved, and keeps it
-  for that terminal in `API_KEYS_PASSWORD`. The script is a copy of
-  crypto-price-fetchers', which a test holds it to.
+  saves each key, and asks for an order of priority while
+  `api-keys.json` holds none that ranks exactly the services `apiKeys`
+  lists ([Api Keys](../README.md#api-keys) in the README shows what it
+  lists and asks).
+- `bin/unlock-api-keys.sh` keeps the password for a terminal, in
+  `API_KEYS_PASSWORD` ([The Unlock Script](engineering.md#the-unlock-script)).
 - A program opens the key it needs with that password, or asks for one,
   has the service check the key, and keeps it in memory for the run.
 
 The order of priority is saved in `api-keys.json` in plain text, as
-`"priority": ["dextools", "moralis"]`; until one is saved, it is the order
-`config.json` lists the services in, DexTools then Moralis. By the owner's
-rule, where more than one service with a key can do one job, a program
-asks them in that order. DexTools and Moralis do different jobs, a
-token's price now and its past candles, so the order changes no run of a
-tool here: the ratio chart asks DexTools only when the candles cannot be
-had
+`"priority": ["dextools", "moralis"]`. By the owner's rule, where more
+than one service with a key can do one job, a program asks them in that
+order. No program of this repo has two such services for one job, so the
+order decides no request: the ratio chart's fallback to DexTools follows
+no order
 ([section 6](price-determination-rules.md#6-when-the-candles-cannot-be-had-dextools)
 of `docs/price-determination-rules.md` says why).
 
@@ -1024,37 +1026,38 @@ csv through (`crypto-price-fetchers/summ-csv`), whose `decimalFromRaw`
 also writes the amounts of `fetch-amount-of-token-transferred.js` and the
 balance checker for any decimals from 0 to 255, as a token's uint8 holds
 them, `messageOf`, which gives
-the Summ sweep's command line the message of what it catches
-(`crypto-price-fetchers/lib/message-of`), the lint rules against printing
+the command lines of the Summ sweep, the page tool and the link tool the
+message of what they catch (`crypto-price-fetchers/lib/message-of`), the lint rules against printing
 a secret (`crypto-price-fetchers/eslint-rules/no-secret-logging`) and
 against a default made with `||`
 (`crypto-price-fetchers/eslint-rules/no-or-default`), the bins
-`run-actionlint` and `run-zizmor`, which run actionlint, the checker of
-GitHub Actions workflow files, and zizmor, their checker for security
-problems, each from its official release, refused unless its SHA-256 and
-its program's are the ones crypto-price-fetchers pins, the helpers the
-command lines check a day with and end quietly with when their output
-closes (`crypto-price-fetchers/lib/calendar-day`, `…/lib/closed-output`),
+`run-actionlint` and `run-zizmor`, which run actionlint and zizmor, each
+from its official release ([Lint](engineering.md#lint)), the helpers the
+command lines check a day and an address with, and end quietly with when
+their output closes (`crypto-price-fetchers/lib/calendar-day`,
+`…/lib/address-styles`, `…/lib/closed-output`),
 the checks of a settings file against its JSON Schema and the option
 parsers made from the same kinds of value (`…/lib/settings-file`,
 `…/lib/settings-schema`), `checkConflicts`, which refuses a typed option
 that conflicts with one a settings file sets (`…/lib/option-conflicts`),
-`fileToWriteArgument`, with which the Summ sweep checks each file it
-writes: no folder, in a folder that exists and takes a new file
-(`…/lib/file-to-write`), `fileToReadArgument`, with which it checks each
-saved page of Summ's results it reads (`…/lib/file-to-read`), and the
-checks
-the tests make of each command
-line's help and of the repo's tracked files
-(`crypto-price-fetchers/lib/command-line-help`, `…/lib/repo-checks`).
+`fileToWriteArgument`, with which the Summ sweep and the ratio chart
+check each file they write: a name that is not empty and names no
+folder, in a folder that exists and takes a new file, which it tells by making a file there and removing it, since
+only a write tells whether a folder takes one (`…/lib/file-to-write`), `fileToReadArgument`, with which the Summ sweep and the page tool check
+each saved page of Summ's results they read (`…/lib/file-to-read`), the
+checks the tests make of each command line's help and of the repo's
+tracked files (`crypto-price-fetchers/lib/command-line-help`,
+`…/lib/repo-checks`), the preload that hands a program a test starts the
+settings files the test gives (`…/lib/stand-in-settings`), and the steps
+of the package's system test (`…/lib/lxd-system-test`).
 
 The three `package.json` files name the same range of its versions,
 `^2.2.0`: 2.2.0 or any later version 2. A test holds them equal, and holds
 the range to 2.2.0 or later, the first version whose runners of actionlint
 and zizmor try each download three times, each on a connection of its
 own. Each `package-lock.json` keeps the version installed, which `npm ci`
-installs. A change there reaches this repo in a newer version, once each
-lockfile takes it. From the repo's top folder, these set each
+installs. A change in crypto-price-fetchers reaches this repo in a newer
+version of it, once each lockfile takes that version. From the repo's top folder, these set each
 `package.json`'s range to start at the newest version on npm, and install
 that version, which each lockfile then keeps:
 
@@ -1068,13 +1071,21 @@ npm install --prefix check-token-balance crypto-price-fetchers@latest
 
 ## Technology Choices
 
-- **Node 24 or later**, ES modules, and Node's own test runner.
-- **ethers** for the chain, where a program reads it in Node.
+Beside Node's own modules and crypto-price-fetchers
+([crypto-price-fetchers](#crypto-price-fetchers)), the tools import the
+packages of four outside parties: ethers, asciichart, commander and
+lz-string.
+
+- **Node**, on the two major versions [Quick Start](engineering.md#quick-start)
+  names, ES modules, and Node's own test runner.
+- **ethers** for the chain, where a program reads it in Node. ethers
+  6.17.0 names `ws` 8.21.0, which has an advisory of high severity
+  (GHSA-37g9-w4hg-h9qr), the level at which the gate's npm audit fails,
+  so `overrides` in each of the three `package.json` files sets the `ws`
+  that ethers uses to `^8.23.0`.
 - **Apps Script's own services** in the Sheets script, which can import no
   package.
-- **asciichart**, a package that draws a line chart in text, for the ratio
-  chart; **commander** for the command lines
-  of the balance checker, the ratio chart, the Summ sweep, the page tool
-  and the link tool.
-- **lz-string**, the package of the compression Summ's app writes a
-  link's filter in, for the link tool, which reads and writes such links.
+- **asciichart** for the ratio chart; **commander** for every command
+  line in JavaScript ([The Tools](#the-tools)).
+- **lz-string** for the link tool, which reads and writes the filters of
+  Summ's links with it.

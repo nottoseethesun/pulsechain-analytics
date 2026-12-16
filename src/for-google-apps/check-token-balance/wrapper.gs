@@ -1,8 +1,7 @@
 /**
- * A cell of Google Sheets, Google's spreadsheet app, calls a function of
- * its own spreadsheet's project in Apps Script, Google's platform for
- * scripts that run inside its apps, but not a function of a library that
- * project adds. So a sheet that uses the library pastes this file into its
+ * A cell of Google Sheets calls a function of its own spreadsheet's
+ * project in Apps Script, but not a function of a library that project
+ * adds. So a sheet that uses the library pastes this file into its
  * project, and its cells call the wrapper functions below, each of which
  * calls the library's. This code goes in the default "Code.gs" file of
  * your spreadsheet's project: open it with the menu option

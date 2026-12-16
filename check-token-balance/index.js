@@ -6,7 +6,7 @@
  *
  * What: for each token named, the wallet's balance at the block, first with
  * commas between the thousands, then as plain digits (`format-balance.js`).
- * PLS, PulseChain's own coin, has no contract: the command line names it
+ * PLS has no contract: the command line names it
  * `Pulse_Native_Gas_Token`, its balance is read with eth_getBalance, and it
  * has 18 decimals. Any other token is an ERC-20 contract, whose balanceOf
  * and decimals are read at the block.
@@ -20,8 +20,7 @@
  *   made at midnight or after holds the day's transactions. A binary
  *   search over the block numbers finds it, which holds because each
  *   block's time is later than the time of the block before it.
- * - A balance at a past block needs an rpc endpoint, the json-rpc api of a
- *   PulseChain node, that keeps past state. The default endpoint is
+ * - A balance at a past block needs an rpc endpoint that keeps past state. The default endpoint is
  *   `defaultRpc` in the config.json beside this file, else in the shipped
  *   defaults, `config-example.json`, beside it; `settings.js` checks each
  *   file against its JSON Schema before the checker takes it.

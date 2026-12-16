@@ -13,14 +13,12 @@
  *   start of that day in UTC, in seconds since 1970, as
  *   crypto-price-fetchers' `dayStartSeconds` reads it;
  * - an address is 0x and 40 hex digits, in any letter case; it is held in
- *   EIP-55's form, its canonical form, from the moment it is read,
- *   as LP Ranger, the owner's bot that manages his 9mm V3 liquidity
- *   positions, holds addresses;
+ *   EIP-55's form from the moment it is read, as LP Ranger holds
+ *   addresses;
  * - each token is `Pulse_Native_Gas_Token`, the name the command line takes
- *   for PLS, PulseChain's own coin, which has no contract, or a contract's
+ *   for PLS, which has no contract, or a contract's
  *   address;
- * - the rpc endpoint, the json-rpc api of the PulseChain node asked, is an
- *   http or https url, by crypto-price-fetchers' kind of value `KINDS.url`
+ * - the rpc endpoint is an http or https url, by crypto-price-fetchers' kind of value `KINDS.url`
  *   (`crypto-price-fetchers/lib/settings-schema`), the same rule
  *   config.json's `defaultRpc` meets (`settings.js`).
  *

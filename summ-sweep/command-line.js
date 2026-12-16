@@ -15,9 +15,9 @@
  * apart, and the problems found.
  *
  * How: each option is checked as it is parsed: the wallet is an address,
- * put in EIP-55's mixed case; each day is a real day, in UTC; the time
- * Summ's sync reached is a real time, in UTC, and not after now; each
- * file of Summ's pages
+ * put in EIP-55's mixed case; each day is a real day, in UTC, and the
+ * day of Summ's newest sync is no day after today; each file of Summ's
+ * pages
  * exists, and each of `--summ-token-results` comes after a token's
  * contract; and each file the sweep writes is no folder, in a folder that
  * exists and takes a new file. Then the options are checked against each
@@ -84,7 +84,7 @@ import { sweepWallet } from "./sweep.js";
 import { rowsByToken } from "./token-check.js";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { readSweepSettings } from "./settings.js";
-import { dayText, secondsOfTime, timeText } from "./times.js";
+import { dayText, timeText } from "./times.js";
 
 /** One day, in seconds. */
 const DAY = 86400;
@@ -111,12 +111,13 @@ currency. Each of their rows must be a row of --summ-results, with the same
 Transaction IDs. Without them, the legs of such tokens are checked by symbol
 alone, and the report names that as a problem.
 
---summ-synced-to is the time up to which Summ's sync has read the wallet's
-transactions, from Summ. A transaction after it is one that sync has not
-read yet: its rows carry no gas, for the sync to bring. A time after now
-is refused, as is a range whose first day begins after the chain's newest
-block; a range whose last day ends after that block is swept up to it,
-and the run says so.
+--summ-synced-to is the day of Summ's newest sync of the wallet, from the
+list of syncs of Summ's connector. A date says no more, so the run takes
+the start of that day, 00:00:00 UTC, as the point the sync is sure to
+have read up to: the rows of a transaction after it carry no gas, for
+Summ's sync to bring. A day after today is refused, as is a range whose
+first day begins after the chain's newest block; a range whose last day
+ends after that block is swept up to it, and the run says so.
 
 The chain's facts come from the top config-example.json, with the top
 config.json, which git ignores, laid over them, and the owner's settings
@@ -134,12 +135,12 @@ nothing in those folders but the folders.
 
 Examples:
   Sweep a wallet's October 2026 against two saved pages of Summ's results:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to "2026-10-31 23:59:59" --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep it with the saved pages of Summ's results filtered for each HEX:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to "2026-10-31 23:59:59" --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Run it again after fixing a leg in Summ and saving Summ's results again,
   writing over the last run's files:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to "2026-10-31 23:59:59" --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 
 Exit codes: 0 when the report was written, and the csv with it when there
 were rows; 1 when they were not.
@@ -177,21 +178,19 @@ function dayArgument(value) {
 }
 
 /**
- * Reads the option of the time Summ's sync reached.
+ * Reads the option of the day of Summ's newest sync: its start, up to
+ * which the run takes the sync to have read the wallet's transactions.
  *
  * @param {string} value - The option's text
- * @returns {number} The seconds since 1970
- * @throws {InvalidArgumentError} When it is no real time
+ * @returns {number} The seconds since 1970 of the day's start, in UTC
+ * @throws {InvalidArgumentError} When it is no real day, or a day after
+ *   today
  */
-function timeArgument(value) {
-  const seconds = secondsOfTime(value);
-  if (seconds === null)
-    throw new InvalidArgumentError(
-      `"${value}" is not a time written as "YYYY-MM-DD HH:MM:SS".`,
-    );
+function syncDayArgument(value) {
+  const seconds = dayArgument(value);
   if (seconds * 1000 > Date.now())
     throw new InvalidArgumentError(
-      `"${value}" is after now: Summ's sync cannot have reached a time still to come.`,
+      `"${value}" is after today: Summ's sync cannot have run on a day still to come.`,
     );
   return seconds;
 }
@@ -421,9 +420,9 @@ function sweepCommand(stdout, stderr) {
       dayArgument,
     )
     .requiredOption(
-      "--summ-synced-to <time>",
-      'the time Summ\'s sync of the wallet reached, as "YYYY-MM-DD HH:MM:SS", in UTC (required)',
-      timeArgument,
+      "--summ-synced-to <day>",
+      "the day of Summ's newest sync of the wallet, as YYYY-MM-DD, in UTC: the run takes the sync to have read up to its start (required)",
+      syncDayArgument,
     )
     .requiredOption(
       "--summ-results <files...>",

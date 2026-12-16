@@ -1,10 +1,11 @@
 # pulsechain-analytics — Run Programmatically
 
 How a program of your own uses pulsechain-analytics as a package
-installed from npm's registry, the service npm installs packages from:
-the install, then one example program for each use, the amount a
-transaction sent and a wallet's history. Each example imports only what
-the package's `exports`, in its `package.json`, names. The package holds
+installed from npm's registry: the install, then one example program for
+each use, the amount a
+transaction sent and a wallet's history. Each example imports from the
+package only what the package's `exports`, in its `package.json`,
+names. The package holds
 no tool: the tools run from a clone of the repo, as the README's
 [Install](../README.md#install) says, and
 [The Package](publish-to-npm.md#the-package) says why.
@@ -37,10 +38,16 @@ npm install pulsechain-analytics
 
 Each example below is a program of its own: save it in that folder, in a
 file whose name ends in `.mjs`, and run it with `node`. The ending `.mjs`
-tells Node that the file is an ES module, the kind of JavaScript file
-that may use `import`, as the examples do, and `await` outside a
-function. A newer version of the package is taken with
+tells Node that the file is an ES module
+([Node](glossary.md#programs-and-platforms)), which may use `import`, as
+the examples do, and `await` outside a function. A newer version of the
+package is taken with
 `npm install pulsechain-analytics@latest`.
+
+The package's override of `ws`, a package ethers uses, does not reach
+your program: [Its Dependencies](publish-to-npm.md#its-dependencies)
+says what your own `npm audit` then reports, and the override in your
+`package.json` that clears it.
 
 ---
 
@@ -49,11 +56,17 @@ function. A newer version of the package is taken with
 `getTokenTransferred` reads how much of a token one transaction sent a
 wallet from the transaction's receipt, and returns it as a number cut off
 at 7 decimal places, or 0 when the transaction sent the wallet none of
-the token. It asks the rpc endpoint given as its fourth argument, or
-else rpc.pulsechain.com, PulseChain's own public endpoint, which the
-package's shipped settings name
-([What It Ships](publish-to-npm.md#what-it-ships)). Saved as
-`amount.mjs`:
+the token. For an amount of 2^29, 536,870,912 tokens, or more, turning
+it into a number can round the 7th place. It asks the rpc endpoint
+given as its fourth argument, or else the one in the chain's settings:
+rpc.pulsechain.com as the package ships them, unless a settings file
+that the environment variable `PROJECT_CONFIG_FILE_PATH` names, laid
+over them, gives another
+([What It Ships](publish-to-npm.md#what-it-ships)). It throws, rather
+than give an amount, when a read fails, when the endpoint does not find
+the transaction, or when that settings file is refused, and, before it
+asks the endpoint, when the token or the wallet is not 0x and 40 hex
+digits. Saved as `amount.mjs`:
 
 ```js
 import { getTokenTransferred } from "pulsechain-analytics/fetch-amount-of-token-transferred";

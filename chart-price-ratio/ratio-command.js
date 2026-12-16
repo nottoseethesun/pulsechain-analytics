@@ -10,7 +10,7 @@
  * setting of `dextools` or `moralis` the place of the same one in its
  * group (`laidRatioSettings`). Each file is read with crypto-price-fetchers'
  * shared reader of settings files (`crypto-price-fetchers/lib/settings-file`),
- * which every tool of the owner's projects reads its settings with, and
+ * which every tool of this repo reads its settings with, and
  * checked against
  * `RATIO_SETTINGS_SCHEMA`, their JSON Schema, built from
  * crypto-price-fetchers' kinds of value
@@ -36,6 +36,14 @@
  * lands in the chart's own `output/csv/` wherever the chart runs, where git
  * keeps nothing but the folder; a path typed on the command line is read
  * from the folder the chart runs in, as any path a command line takes.
+ * Either is checked before the run asks anything, with
+ * crypto-price-fetchers' `fileToWriteArgument`
+ * (`crypto-price-fetchers/lib/file-to-write`): a typed path as commander
+ * parses it, and the settings' one, when `--csv` is given, in a hook
+ * before the action (`checkSettingsCsvFile`), since commander takes a
+ * default as it is, without parsing it. A path that names a folder, or a
+ * file in a folder that does not exist or that takes no new file, stops
+ * the run with exit code 1.
  * `--help` prints the help on stdout, with exit code 0. The message for an
  * option it does not know names the option alone, without what follows its
  * `=`, which may be a secret, such as an api key typed where none is taken.
@@ -54,6 +62,7 @@ import {
   canonicalAddress,
   isEvmAddress,
 } from "crypto-price-fetchers/lib/address-styles";
+import { fileToWriteArgument } from "crypto-price-fetchers/lib/file-to-write";
 import { checkConflicts } from "crypto-price-fetchers/lib/option-conflicts";
 import {
   laySettings,
@@ -271,7 +280,7 @@ export function buildRatioCommand(settings) {
         "--csv-filename <file>",
         "the CSV file, read from the folder the chart runs in",
       )
-        .argParser(PARSE.text)
+        .argParser((value) => fileToWriteArgument(PARSE.text(value)))
         .default(
           path.resolve(CHART_FOLDER, settings.csvFilename),
           `the settings' csvFilename, ${settings.csvFilename}, read from chart-price-ratio/`,
@@ -340,11 +349,33 @@ export function buildRatioCommand(settings) {
       settings.weeklyResampleDays,
     )
     .hook("preAction", (command) => checkConflicts(command, "config.json"))
+    .hook("preAction", checkSettingsCsvFile)
     .addHelpText("after", HELP_AFTER)
     .configureOutput({
       outputError: (message, write) =>
         write(message.replace(/'(-[^'=\s]+)=[^']*'/g, "'$1'")),
     });
+}
+
+/**
+ * Checks the CSV file a run with `--csv` writes when `--csv-filename` is
+ * not typed, the settings' `csvFilename`, as `fileToWriteArgument` checks
+ * a typed one: commander takes a default as it is, without parsing it.
+ * A file it refuses stops the run, with exit code 1, before the run asks
+ * anything.
+ *
+ * @param {import('commander').Command} command - The command, parsed
+ */
+function checkSettingsCsvFile(command) {
+  const { csv, csvFilename } = command.opts();
+  if (!csv || command.getOptionValueSource("csvFilename") !== "default") return;
+  try {
+    fileToWriteArgument(csvFilename);
+  } catch (err) {
+    command.error(
+      `error: the settings' csvFilename, ${csvFilename}, the CSV --csv writes, is refused. ${err.message}`,
+    );
+  }
 }
 
 /**

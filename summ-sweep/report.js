@@ -8,7 +8,8 @@
  * missing price, the rows with a leg Summ holds as the wrong one of two
  * tokens it prints alike, the rows whose legs of such tokens only Summ's
  * `inspect_transaction` can tell apart, and the problems, after the
- * wallet, its blocks and the time given as reached by Summ's sync.
+ * wallet, its blocks and the start of the day of Summ's newest sync of
+ * the wallet.
  *
  * How: a Summ leg is written as its row's ids and category, with its
  * amount and symbol as Summ prints them. A BigInt is written as decimal
@@ -37,8 +38,8 @@ function jsonValue(_key, value) {
  * The report of a sweep.
  *
  * @param {object} result - What `sweepWallet` gave
- * @param {object} range - The wallet, its blocks and the time Summ's sync
- *   reached
+ * @param {object} range - The wallet, its blocks, and the start of the day
+ *   of Summ's newest sync of the wallet, in seconds since 1970
  * @returns {object} The report
  */
 function reportOf(result, range) {
@@ -73,8 +74,8 @@ function reportOf(result, range) {
  * The text of a sweep's report.
  *
  * @param {object} result - What `sweepWallet` gave
- * @param {object} range - The wallet, its blocks and the time Summ's sync
- *   reached
+ * @param {object} range - The wallet, its blocks, and the start of the day
+ *   of Summ's newest sync of the wallet, in seconds since 1970
  * @returns {string} The report, as json, ending with a newline
  */
 export function reportText(result, range) {

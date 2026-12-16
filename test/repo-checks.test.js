@@ -1,9 +1,9 @@
 /**
  * Tests that hold the repo's tracked files to the owner's rules, by the
- * checks of crypto-price-fetchers, the owner's repo of code his projects
- * share (`crypto-price-fetchers/lib/repo-checks`): every EVM address in
+ * checks of crypto-price-fetchers (`crypto-price-fetchers/lib/repo-checks`): every EVM address in
  * EIP-55's form, every npm target named in `docs/project-commands.md`,
- * every test file and helper named in the docs, every link in the docs,
+ * every test file and helper named in `docs/engineering.md`, every link
+ * in the docs,
  * and every path in a code span that starts at the doc's own folder,
  * pointing at a file, folder or heading the repo keeps, and a
  * config-example.json beside every config.json, holding what a committed
@@ -55,9 +55,9 @@ describe("the repo's tracked files", () => {
     );
   });
 
-  it("name every test file and test helper in docs/engineering.md or CLAUDE.md", () => {
+  it("name every test file and test helper in docs/engineering.md", () => {
     assert.deepEqual(
-      testFilesMissingFromDocs(REPO_TOP, ["docs/engineering.md", "CLAUDE.md"]),
+      testFilesMissingFromDocs(REPO_TOP, ["docs/engineering.md"]),
       [],
     );
   });

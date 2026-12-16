@@ -26,8 +26,10 @@
  * given, each must hold the rows its first line says it returned, every
  * page must name the same number of pages and the same total, and the
  * rows of all the pages must add up to that total. Pages saved while
- * Summ's rows changed between them disagree on one of these, so a sweep
- * never compares the chain with part of Summ's rows.
+ * Summ's rows changed between them disagree on one of these when the
+ * change moved Summ's total. A change that kept the total, such as one row
+ * removed and another added, passes every check, since each compares
+ * counts, not rows.
  *
  * Fit: `summ-sweep/` matches each leg the chain shows against these rows
  * (`summ-sweep/match.js`), and reads their transaction ids when a leg Summ

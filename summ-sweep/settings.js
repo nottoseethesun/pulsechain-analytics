@@ -10,7 +10,7 @@
  * which git ignores (`config-example.json` beside it shows the shape).
  * `readSweepSettings` reads them with crypto-price-fetchers' shared reader
  * of settings files (`crypto-price-fetchers/lib/settings-file`), which
- * every tool of the owner's projects reads its settings with, and holds
+ * every tool of this repo reads its settings with, and holds
  * each to its schema,
  * built from crypto-price-fetchers' kinds of value
  * (`crypto-price-fetchers/lib/settings-schema`), as LP Ranger checks its
@@ -20,21 +20,24 @@
  * and `csvSymbols` are keyed by addresses, so each takes any address as a
  * key, and refuses a key that is no address.
  *
- * How: the chain's two contracts are held in EIP-55's mixed case, as the
- * sweep compares addresses as text. The owner's addresses may be written
- * in any letter case: crypto-price-fetchers' shared reader puts each in
- * EIP-55's case before the format `evm-address` checks it, and refuses one
- * written twice in different letter cases; `owner-lists.js` holds each in
- * that case as it reads it.
+ * How: every address in the two files, the chain's two contracts and the
+ * owner's, may be written in any letter case, a mixed case whose checksum
+ * fails among them: crypto-price-fetchers' shared reader puts each in
+ * EIP-55's mixed case, as the sweep compares addresses as text, before the
+ * schema checks it as an address (`KINDS.address`). The reader refuses an
+ * object whose keys name one address twice, in different letter cases,
+ * and the schema a list that names one twice (`uniqueItems`); one address
+ * in two settings, such as `spamTokens` and `incomeTokens`, is taken.
+ * `owner-lists.js` holds each in that case as it reads it.
  *
  * Fit: `command-line.js` calls `readSweepSettings` once the arguments are
  * parsed, and `fetch-amount-of-token-transferred.js`, at the repo's top,
- * reads the chain's rpc endpoint with `readChainSettings`.
+ * reads the chain's id on each call, and its rpc endpoint when a program
+ * names none, with `readChainSettings`.
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { isAddress } from "ethers";
 import { projectConfigFileFor } from "crypto-price-fetchers/api-key-store";
 import {
   readLaidSettings,
@@ -42,34 +45,11 @@ import {
 } from "crypto-price-fetchers/lib/settings-file";
 import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
 
-/**
- * Says whether text is an address the owner's settings may hold: 0x and 40
- * hex digits, in lower case, in upper case, or in EIP-55's mixed case with
- * its checksum right.
- *
- * @param {string} text - The text
- * @returns {boolean} Whether it is one
- */
-function isOwnerAddress(text) {
-  return /^0x[0-9a-fA-F]{40}$/.test(text) && isAddress(text);
-}
-
-/** The format of an address in the owner's settings, for the schema checks. */
-const FORMATS = Object.freeze({ "evm-address": isOwnerAddress });
-
-/** An address in the owner's settings. */
-const OWNER_ADDRESS = Object.freeze({
-  type: "string",
-  format: "evm-address",
-  description:
-    "an address, 0x and 40 hex digits, in lower case or in EIP-55's mixed case",
-});
-
 /** A list of addresses in the owner's settings. */
 const OWNER_ADDRESSES = Object.freeze({
   type: "array",
   uniqueItems: true,
-  items: OWNER_ADDRESS,
+  items: KINDS.address,
   description: "a list of addresses, each once",
 });
 
@@ -120,7 +100,7 @@ export const OWNER_SETTINGS_SCHEMA = Object.freeze({
     templatePath: KINDS.text,
     ownWallets: {
       type: "object",
-      propertyNames: OWNER_ADDRESS,
+      propertyNames: KINDS.address,
       additionalProperties: KINDS.text,
       description: "each wallet's name in Summ, by its address",
     },
@@ -128,7 +108,7 @@ export const OWNER_SETTINGS_SCHEMA = Object.freeze({
     incomeTokens: OWNER_ADDRESSES,
     summSymbols: {
       type: "object",
-      propertyNames: OWNER_ADDRESS,
+      propertyNames: KINDS.address,
       additionalProperties: {
         type: "array",
         minItems: 1,
@@ -140,7 +120,7 @@ export const OWNER_SETTINGS_SCHEMA = Object.freeze({
     },
     csvSymbols: {
       type: "object",
-      propertyNames: OWNER_ADDRESS,
+      propertyNames: KINDS.address,
       additionalProperties: KINDS.text,
       description: "each token's symbol in a csv, by its contract",
     },
@@ -163,7 +143,6 @@ function requiredSettings(file, name, schema, missing) {
   return readSettingsFile(file, {
     required: true,
     schema,
-    formats: FORMATS,
     name,
   });
 }
@@ -187,7 +166,6 @@ export function readChainSettings(repoTop, env = process.env) {
     ownFile,
     schema: CHAIN_SETTINGS_SCHEMA,
     groups: ["pulsechain"],
-    formats: FORMATS,
     shippedName: "config-example.json",
     ownName:
       ownFile === path.join(repoTop, "config.json") ? "config.json" : ownFile,

@@ -5,8 +5,8 @@
  *
  * What: ethers throws a CALL_EXCEPTION for every error answer an endpoint
  * gives to `eth_call` (`JsonRpcApiProvider.getRpcError`). Two are the
- * contract's answer: a revert, and an error of the EVM, the Ethereum
- * Virtual Machine that runs a contract's code, such as an invalid opcode,
+ * contract's answer: a revert, and an error of the EVM, such as an invalid
+ * opcode,
  * which stops the code where it stands. The others are the endpoint's own
  * failures, such as a rate limit, its limit on a call's time or a past
  * state it no longer holds, which say nothing of the contract.

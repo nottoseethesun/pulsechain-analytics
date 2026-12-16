@@ -6,9 +6,10 @@
  *
  * A key is no setting and no command-line argument. `npm run api-keys`, in
  * the repo's top folder, saves it, encrypted with the one password of the
- * repo's keys, in the key store of crypto-price-fetchers, the owner's repo
- * of code his projects share (`crypto-price-fetchers/api-key-store`). The
- * top folder's `config.json` lists the services under `apiKeys`.
+ * repo's keys, in the key store of crypto-price-fetchers
+ * (`crypto-price-fetchers/api-key-store`). The top folder's
+ * `config-example.json` lists the services under `apiKeys`, which the
+ * owner's `config.json` may replace.
  *
  * `keySaved` says whether a service's key is saved, without opening it, so
  * the chart can offer Moralis and warn of a missing DexTools key before it
@@ -28,8 +29,8 @@ import {
 } from "crypto-price-fetchers/api-key-store";
 
 /**
- * The repo's top folder, whose `config.json` lists the keys its programs
- * send, and beside which they are kept.
+ * The repo's top folder, whose settings list the keys its programs send,
+ * under `apiKeys`, and beside which they are kept.
  */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 

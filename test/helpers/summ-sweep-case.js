@@ -79,8 +79,10 @@ export const CHAIN = Object.freeze({
 });
 
 /*-
- * The time the tests give as reached by Summ's sync: block 30's, the
- * time of Summ's newest row of the case, 2023-11-14 22:18:20 UTC.
+ * The time the tests give the sweep as the point Summ's sync has read up
+ * to: block 30's, the time of Summ's newest row of the case, 2023-11-14
+ * 22:18:20 UTC. The command line gives the start of a day; the sweep
+ * takes any time.
  */
 export const SYNCED_TO = 1_700_000_300;
 

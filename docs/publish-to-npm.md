@@ -1,14 +1,15 @@
 # pulsechain-analytics — Publishing to npm
 
-The package this repo publishes on npm's registry, the service
-`npm install` takes packages from, as `pulsechain-analytics`: what it
-holds, how a version of it reaches the registry, and its system test,
-which runs only when asked. A program of your own installs the package
-with `npm install pulsechain-analytics`, with no clone of the repo;
+The package this repo publishes on npm's registry as
+`pulsechain-analytics`: what it holds, how a version of it reaches the
+registry, and its system test, which runs only when asked. A program of
+your own installs the package with `npm install pulsechain-analytics`,
+with no clone of the repo;
 [`run-programmatically.md`](run-programmatically.md) shows its use. The
-package is published as crypto-price-fetchers, the owner's repo of code
-his projects share, is: staged by a workflow, and published once the
-owner approves it.
+package is published as crypto-price-fetchers is: staged by a workflow,
+and published once the owner approves it. The tools and terms this doc
+names without introducing them, such as staged and trusted publishing,
+are in [`docs/glossary.md`](glossary.md).
 
 ---
 
@@ -40,17 +41,10 @@ decision of 2026-12-15.
 
 npm publishes what `npm pack` makes of the repo: an archive of the files
 the package ships, with its `package.json`, which says what the package
-is and what it needs. Three tests hold the package to the rules below:
-
-- `test/npm-package.test.js` holds it to its name, its repository, the
-  absence of `private`, of `bin` and of any script npm runs as it
-  installs or packs a package, its exports, and what
-  `npm pack --dry-run` lists;
-- `test/run-programmatically.test.js` holds the examples of
-  [`run-programmatically.md`](run-programmatically.md) to importing only
-  what its exports give, and runs the example of the amount;
-- `test/dependencies.test.js` holds it to its dependencies and its
-  licence.
+is and what it needs. Three tests hold the package to the rules below,
+`test/npm-package.test.js`, `test/run-programmatically.test.js` and
+`test/dependencies.test.js`, and [Tests](engineering.md#tests) says
+what each checks.
 
 ### Its Fields
 
@@ -75,8 +69,10 @@ that makes npm refuse to publish a package. Nor has it a `preinstall`,
 as it installs a package, so installing this one runs none of its code,
 and no project that installs it names it in `allowScripts`. npm runs
 `prepare` each time it packs the repo, as the workflow that stages a
-version does, so husky's hooks, which belong in a working copy alone,
-are installed by `prelint` instead ([Lint](engineering.md#lint)).
+version does, and each time `npm ci` installs the repo's packages, so
+husky's hooks are installed by `prelint` instead, which npm runs only
+before `npm run lint` ([Lint](engineering.md#lint)): packing the repo,
+or installing its packages, runs none of its scripts.
 
 ### What It Ships
 
@@ -120,7 +116,15 @@ crypto-price-fetchers. `dependencies` also names commander and
 lz-string, which the tools of a clone import and no module the package
 ships does. An install of the package installs them too, and the gate's
 `npm audit --omit=dev` audits them with the rest of `dependencies`
-([Security Audits](engineering.md#security-audits)).
+([Security Audits](engineering.md#security-audits)). That audit passes
+with the repo's override of the `ws` that ethers uses
+([Technology Choices](architecture.md#technology-choices)), which does
+not reach a program that installs this package
+([`overrides`](glossary.md#programs-and-platforms) says why). Such a
+program gets the `ws` its ethers names, and its own `npm audit` reports
+the advisory Technology Choices names, unless its own `package.json`
+overrides `ws` the same way:
+`"overrides": {"ethers": {"ws": "^8.23.0"}}`.
 
 No package the package installs has an install script, so a project that
 installs it allows none in `allowScripts`;
@@ -151,8 +155,7 @@ install it until the owner approves it. Its job, `stage-on-npm`:
    package of their own with `npm ci`, and runs the gate, `npm run check`
    ([The Gate](engineering.md#the-gate-npm-run-check));
 7. stages the version with `npm stage publish --provenance`, so npm keeps
-   its provenance, a signed statement of the repository, workflow and
-   commit that built it.
+   its provenance.
 
 The workflow holds no npm token: it is given no permission by default
 (`permissions: {}`), and its job asks for two, to read the repo
@@ -203,10 +206,9 @@ need.
    npm stage approve <stage-id>
    ```
 
-3. With `npm trust`, npm's command that names the workflow npm trusts to
-   stage or publish a package, let `publish.yml`, run in the environment
-   `npm`, stage a version, and do nothing more; then list the trust to
-   check it:
+3. With `npm trust`, let `publish.yml`, run in the environment `npm`,
+   stage a version, and do nothing more; then list the trust to check
+   it:
 
    ```bash
    npm trust github pulsechain-analytics --file publish.yml --repo nottoseethesun/pulsechain-analytics --env npm --allow-stage-publish --yes
@@ -220,7 +222,7 @@ need.
 
 4. On the package's page on npm's site, in its settings, under
    publishing access, choose "Require two-factor authentication and
-   disallow bypass 2fa tokens (recommended)", so no token publishes a
+   disallow tokens (recommended)", so no token publishes a
    version. Trusted publishing goes on working.
 
 5. Publish the release 1.0.0 on GitHub, its tag `1.0.0`, only once
@@ -230,10 +232,12 @@ need.
    version number twice.
 
 A command that needs the second factor opens npm's sign-in in the
-browser and waits for it, so it runs in a terminal of the owner's own:
-run through a program that cannot wait, such as an agent's shell, it
-stops with `EOTP`. One that asks for a one-time password instead takes
-it as `--otp=<code>`, which a passkey does not give.
+browser and waits for it only when its input and its output are both a
+terminal, so it runs in a terminal of the owner's own, its output
+neither piped nor sent to a file: run anywhere else, such as in an
+agent's shell, it stops with `EOTP`. One that asks for a one-time
+password instead takes it as `--otp=<code>`, which a passkey does not
+give.
 
 ---
 
@@ -281,8 +285,8 @@ a new version, and the faulty one deprecated.
 
 `test/system/lxd-package.test.js` tests the package as a project that
 takes it would install it, on a computer that has never run the repo. It
-runs in containers of LXD, Canonical's manager of system containers on
-Linux, each a fresh Ubuntu 24.04 that runs as a computer of its own. In
+runs in containers of LXD, each a fresh Ubuntu 24.04 that runs as a
+computer of its own. In
 the first, it:
 
 1. installs Node, after libatomic1, a library Node 26's build for Linux
@@ -306,13 +310,12 @@ The owner's rule: the system test runs only when he asks for it, and
 never in the gate. It asks services outside the computer, as no test of
 the gate does: Ubuntu's image and packages; the newest release of the
 major version of the Node that runs the test, from nodejs.org's list of
-releases, taken from the downloads of nvm, the Node version manager, when
-nvm has made one; the packages from npm's registry; and what the gate
+releases, taken from nvm's downloads when nvm has made one; the packages
+from npm's registry; and what the gate
 downloads. And it takes many minutes, so each of its steps has a limit
-longer than the minute each test of the gate has. `npm test`,
-`npm run test:coverage` and so `npm run check` run the test files in
-`test/` alone, and `test/system/` lies outside their pattern. It runs
-with
+longer than the minute each test of the gate has. The gate's
+pattern of test files leaves it out ([Tests](engineering.md#tests)). It
+runs with
 
 ```bash
 npm run test:lxd

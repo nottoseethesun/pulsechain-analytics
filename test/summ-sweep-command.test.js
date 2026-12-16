@@ -76,7 +76,7 @@ describe("runSummSweep", () => {
       fs.readFileSync(path.join(top, "report.json"), "utf8"),
     );
     assert.equal(report.wallet, WALLET);
-    assert.equal(report.summSyncedTo, 1_700_000_300);
+    assert.equal(report.summSyncedTo, 1_700_006_400);
     assert.equal(report.fixes[0].principal, "200000000");
     assert.equal(report.fixes[0].summ.amount, "3");
     assert.deepEqual(
@@ -243,7 +243,7 @@ describe("runSummSweep", () => {
     assert.equal(run.chainMade, false);
   });
 
-  it("refuses one address written twice in different letter cases, as a key and in a list, before it reads the chain", async () => {
+  it("refuses one address written twice in different letter cases, as two keys of one object and as two items of one list, before it reads the chain", async () => {
     const top = repo();
     const ownerFile = path.join(top, "summ-sweep", "config.json");
     const owner = JSON.parse(fs.readFileSync(ownerFile));
@@ -265,6 +265,23 @@ describe("runSummSweep", () => {
       /summ-sweep\/config\.json → spamTokens must be a list of addresses, each once/,
     );
     assert.equal(run.chainMade, false);
+  });
+
+  it("takes the owner's addresses in any letter case, a mixed case whose checksum fails among them, each put in EIP-55's case", () => {
+    const top = repo();
+    const ownerFile = path.join(top, "summ-sweep", "config.json");
+    const owner = JSON.parse(fs.readFileSync(ownerFile));
+    const failedChecksum = `0xa${WPLS.slice(3)}`;
+    owner.ownWallets = { [failedChecksum]: "Mine" };
+    owner.spamTokens = [WPLS.toLowerCase()];
+    owner.incomeTokens = [WPLS.toUpperCase().replace("0X", "0x")];
+    fs.writeFileSync(ownerFile, JSON.stringify(owner));
+
+    const { owner: read } = readSweepSettings(top);
+
+    assert.deepEqual(read.ownWallets, { [WPLS]: "Mine" });
+    assert.deepEqual(read.spamTokens, [WPLS]);
+    assert.deepEqual(read.incomeTokens, [WPLS]);
   });
 
   it("refuses a token's empty list of symbols in Summ in words that ask for one or more", () => {
@@ -307,8 +324,8 @@ describe("runSummSweep", () => {
         /option '--start-date <day>' argument '2023-02-30' is invalid\. "2023-02-30" is not a day written as YYYY-MM-DD\./,
       ],
       [
-        { "--summ-synced-to": "2023-11-14 25:00:00" },
-        /option '--summ-synced-to <time>' argument '2023-11-14 25:00:00' is invalid\./,
+        { "--summ-synced-to": "2023-11-14 22:18:20" },
+        /option '--summ-synced-to <day>' argument '2023-11-14 22:18:20' is invalid\. "2023-11-14 22:18:20" is not a day written as YYYY-MM-DD\./,
       ],
     ];
 
@@ -463,7 +480,7 @@ describe("runSummSweep", () => {
   });
 });
 
-describe("the Summ sweep's command line, on a range or a sync time past the chain", () => {
+describe("the Summ sweep's command line, on a range past the chain's newest block, and on the day of Summ's newest sync", () => {
   it("refuses a range that begins after the chain's newest block, writing nothing", async () => {
     const top = repo();
     const run = await runOn(
@@ -482,15 +499,47 @@ describe("the Summ sweep's command line, on a range or a sync time past the chai
     assert.equal(fs.existsSync(path.join(top, "rows.csv")), false);
   });
 
-  it("refuses a --summ-synced-to after now, asking the chain nothing", async () => {
+  it("refuses a --summ-synced-to after today, asking the chain nothing", async () => {
     const top = repo();
     const run = await runOn(
       top,
-      argsFor(top, { "--summ-synced-to": "2999-01-01 00:00:00" }),
+      argsFor(top, { "--summ-synced-to": "2999-01-01" }),
     );
     assert.equal(run.code, 1, run.err);
-    assert.match(run.err, /"2999-01-01 00:00:00" is after now/);
+    assert.match(run.err, /"2999-01-01" is after today/);
     assert.equal(run.chainMade, false);
+  });
+
+  it("takes a --summ-synced-to up to today as the start of its day, in UTC", async () => {
+    const onTheDay = repo();
+    const run = await runOn(
+      onTheDay,
+      argsFor(onTheDay, { "--summ-synced-to": "2023-11-14" }),
+    );
+    assert.equal(run.code, 0, run.err);
+    const report = JSON.parse(
+      fs.readFileSync(path.join(onTheDay, "report.json"), "utf8"),
+    );
+    assert.equal(report.summSyncedTo, 1_699_920_000);
+    assert.match(
+      fs.readFileSync(path.join(onTheDay, "rows.csv"), "utf8"),
+      / It is later than 2023-11-14 00:00:00 UTC, the start of the day this run was given for Summ's newest sync of the wallet, so its gas is left off, for Summ's sync to bring\./,
+    );
+
+    const today = new Date().toISOString().slice(0, 10);
+    const onToday = repo();
+    const todayRun = await runOn(
+      onToday,
+      argsFor(onToday, { "--summ-synced-to": today }),
+    );
+    assert.equal(todayRun.code, 0, todayRun.err);
+    const todayReport = JSON.parse(
+      fs.readFileSync(path.join(onToday, "report.json"), "utf8"),
+    );
+    assert.equal(
+      todayReport.summSyncedTo,
+      Date.parse(`${today}T00:00:00Z`) / 1000,
+    );
   });
 
   it("says so when the range's last day ends after the chain's newest block, sweeping up to it", async () => {

@@ -298,10 +298,13 @@ describe("traceLane", () => {
     const clock = stoppedClock();
     const shared = [];
     const paced = {
-      ask: async (method, traceMethod, params) => {
-        shared.push({ method, traceMethod, params, at: clock.now() });
-        return `the answer to ${traceMethod}`;
-      },
+      inTurn: async (send) =>
+        send({
+          send: async (traceMethod, params) => {
+            shared.push({ traceMethod, params, at: clock.now() });
+            return `the answer to ${traceMethod}`;
+          },
+        }),
     };
     const tracing = traceLane(paced, { spacingMs: 2000, ...clock });
 
@@ -314,14 +317,34 @@ describe("traceLane", () => {
       "the answer to trace_block",
     );
     assert.deepEqual(shared, [
-      {
-        method: "send",
-        traceMethod: "trace_transaction",
-        params: [hashOf(1)],
-        at: 0,
-      },
-      { method: "send", traceMethod: "trace_block", params: ["0xa"], at: 2000 },
+      { traceMethod: "trace_transaction", params: [hashOf(1)], at: 0 },
+      { traceMethod: "trace_block", params: ["0xa"], at: 2000 },
     ]);
+  });
+
+  it("sends two traces at least its spacing apart, with a request of the shared queue just before each", async () => {
+    const clock = stoppedClock();
+    const sent = [];
+    const endpoint = {
+      send: async (method) => {
+        sent.push({ method, at: clock.now() });
+        return null;
+      },
+    };
+    const paced = pacedProvider(endpoint, { spacingMs: 222, ...clock });
+    const tracing = traceLane(paced, { spacingMs: 2000, ...clock });
+    for (const block of ["0x1", "0x2"]) {
+      await paced.ask("send", "eth_getBlockByNumber", [block, false]);
+      await tracing.trace("trace_block", [block]);
+    }
+
+    const [first, second] = sent.filter(
+      ({ method }) => method === "trace_block",
+    );
+    assert.ok(
+      second.at - first.at >= 2000,
+      `the two traces went out ${second.at - first.at} ms apart`,
+    );
   });
 });
 
