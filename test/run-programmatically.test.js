@@ -4,9 +4,10 @@
  * Programmatically links: each use has one block of JavaScript, which
  * imports from the package only the subpaths its `exports` names, and
  * only the names those modules export, and no other package but those the
- * doc's install installs; and the example of the amount a transaction
- * sent runs as pasted, against a stand-in chain served on the computer,
- * and prints the amount.
+ * package depends on, which the doc's install, of the package alone,
+ * brings; and the example of the amount a transaction sent runs as
+ * pasted, against a stand-in chain served on the computer, and prints the
+ * amount.
  * @module test/run-programmatically.test
  *
  * An example runs in a temp folder of its own, whose `node_modules` holds
@@ -211,8 +212,8 @@ describe("the examples of the package's use from a program", () => {
     assert.ok(section.includes(`](${DOC})`), section);
   });
 
-  it("open with the install, and give each use one block of JavaScript, which imports from the package", () => {
-    assert.equal(installedPackages()[0], PACKAGE);
+  it("open with the install, of the package alone, and give each use one block of JavaScript, which imports from the package", () => {
+    assert.deepEqual(installedPackages(), [PACKAGE]);
     const uses = examples();
     assert.deepEqual(
       [...uses.keys()],
@@ -229,13 +230,17 @@ describe("the examples of the package's use from a program", () => {
     }
   });
 
-  it("import only the subpaths the package exports, only names those modules export, and no other package but those the install installs", async () => {
-    const exported = JSON.parse(repoText("package.json")).exports;
-    const installed = installedPackages();
+  it("import only the subpaths the package exports, only names those modules export, and no other package but those the package depends on, which its install brings", async () => {
+    const { dependencies, exports: exported } = JSON.parse(
+      repoText("package.json"),
+    );
     for (const [heading, [code]] of examples()) {
       for (const { specifier, names } of imports(code)) {
         if (!specifier.startsWith(`${PACKAGE}/`)) {
-          assert.ok(installed.includes(specifier), `${heading}: ${specifier}`);
+          assert.ok(
+            Object.hasOwn(dependencies, specifier),
+            `${heading}: ${specifier}`,
+          );
           continue;
         }
         const subpath = `.${specifier.slice(PACKAGE.length)}`;

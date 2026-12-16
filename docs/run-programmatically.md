@@ -14,6 +14,8 @@ links this doc, and [`docs/architecture.md`](architecture.md) says how
 [the amount](architecture.md#the-amount-a-transaction-sent) and
 [a wallet's history](architecture.md#a-wallets-history) are read from
 the chain.
+The tools and terms it names without introducing them are in
+[`docs/glossary.md`](glossary.md).
 
 ---
 
@@ -27,21 +29,18 @@ the chain.
 
 ## Install
 
+In the folder that will hold your program:
+
 ```bash
 npm install pulsechain-analytics
 ```
 
-The example of a wallet's history also makes a provider of its own with
-ethers, the library for talking to Ethereum-style chains that the
-package reads the chain with, so a program like it installs ethers too:
-
-```bash
-npm install ethers
-```
-
-Each example below is a program of its own: save it in a file whose name
-ends in `.mjs`, and run it with `node`. A newer version of the package
-is taken with `npm install pulsechain-analytics@latest`.
+Each example below is a program of its own: save it in that folder, in a
+file whose name ends in `.mjs`, and run it with `node`. The ending `.mjs`
+tells Node that the file is an ES module, the kind of JavaScript file
+that may use `import`, as the examples do, and `await` outside a
+function. A newer version of the package is taken with
+`npm install pulsechain-analytics@latest`.
 
 ---
 
@@ -79,7 +78,9 @@ The transactions a wallet sent over a range of days, found from its
 count of transactions, and the logs that move a token to or from it,
 with each token's symbol, all read from the chain alone. Every function
 that reads the chain takes a paced provider, which spaces the requests
-so that a public endpoint serves them all. The endpoint must keep past
+so that a public endpoint serves them all. The example builds the
+provider it paces with ethers, which the install brought with the
+package. The endpoint must keep past
 state, as rpc.pulsechain.com does, since the count is read at past
 blocks. The spacing, the widest log search and the wrapped coin, WPLS,
 are those of the package's shipped settings. Saved as `history.mjs`:
