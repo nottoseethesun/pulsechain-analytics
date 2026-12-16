@@ -356,7 +356,7 @@ says when it runs).
 | `refused-settings.test.js` | The ratio chart and the balance checker, run whole with a refused settings file handed to them by crypto-price-fetchers' preload of stand-in settings, and the top `config.json` handed to them empty: with a refused `config.json`, each answers `--help` with its help, its defaults the shipped ones, read from a `config-example.json` handed to it with a value of the test's own, and stops any other run, with exit code 1, on the file's problems, and the balance checker names a missing `--block` or `--date` first; with refused shipped defaults, the ratio chart stops every run, `--help` among them. |
 | `pulse-token-ratio-moralis.test.js` | The ratio chart reading Moralis's candles, against a stand-in Moralis, GeckoTerminal and DexTools, with the Moralis and DexTools keys from key files of the test's own: the deepest active pair that lists each token first, the two years of daily candles it reads unless `--moralis-days` names another span, its hourly and weekly charts, its fallback to DexTools when Moralis's candles price another token or when no pair lists a token first, and its stop in that case when no DexTools key is saved; and the choice of the source (`ratio-source.js`): the question asked when a Moralis key is saved, Enter taking Moralis, an answer asked again, `--source` in its place, the stop with no terminal to ask at, which a run in [DexTools-only mode](price-determination-rules.md#which-source-a-run-reads) does not make, reading DexTools alone though a Moralis key is saved, and `--source` refused with `--useDexToolsOnly` or with no Moralis key saved; and the question answered at a stand-in terminal: Enter taking Moralis, then the password, which the output never shows, each prompt reading in raw mode and leaving it, and 2 taking GeckoTerminal, opening no key. |
 | `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, `run-actionlint` and `run-zizmor`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and each tool's start file in `bin/end-user/` run with only the packages `npm ci` installs in the tool's folder, from a temp folder that holds a copy of it beside a link to that folder. |
-| `known-bugs.test.js` | Each bug known, declared with `knownBug` ([Known Bugs](#known-bugs)): the ratio chart run with `--csv` and a `--csv-filename` naming a read-only file already there, which it should refuse as commander parses the option, before any service is asked; and the Summ sweep run with `--replace` and a `--report` naming a read-only file already there, which it should refuse before the chain is asked, writing neither file; each skipped when run as root, who can write a read-only file. |
+| `known-bugs.test.js` | Each bug known, declared with `knownBug` ([Known Bugs](#known-bugs)): the ratio chart run with `--csv` and a `--csv-filename` naming a read-only file already there, which it should refuse as commander parses the option, before any service is asked; and the Summ sweep run with `--replace` and a `--report` naming a read-only file already there, which it should refuse before the chain is asked, writing neither file, each of the two skipped when run as root, who can write a read-only file; and the trace lane, on a stopped clock, with a request of the shared queue just before each of two traces, which it should send at least its spacing apart. |
 | `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh` ([The Unlock Script](#the-unlock-script)). |
 | `repo-checks.test.js` | The repo's tracked files, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/repo-checks`): every EVM address in EIP-55's form, every npm target named in `docs/project-commands.md`, every test file and helper named in this doc, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, at a file or folder it keeps, no committed `config.json`, a `config-example.json` beside every one the `.gitignore` names, and no `config-example.json` the ignore rules match; that git ignores the owner's files in the tools' `output/` folders; and the README within the 65,536 characters npm's registry keeps of it, so the package's page on npm shows the whole of it. |
 | `dependencies.test.js` | crypto-price-fetchers installed from npm by the same range of its versions, from 2.2.0, at the top and by the ratio chart and the balance checker, each lockfile installing 2.2.0 or later; every dependency in each `package.json`, and every package each lockfile holds, from npm's registry, none from git or a url; no package with an install script, and no `allowScripts`; the oldest supported major of Node named alike as a minimum in each `package.json`'s `engines`, in each lockfile's root entry and in the `@requires` line of `fetch-amount-of-token-transferred.js`; and the repo's licence, the Apache License, version 2.0, named alike in each `package.json` and lockfile that names one, the README and `LICENSE`. |
@@ -728,7 +728,7 @@ fails once it is gone, so the record cannot go stale. The repo's
 [`CLAUDE.md`](../CLAUDE.md#known-bugs) gives the steps: where a known
 bug's test goes, and how its fix moves it.
 
-Two bugs are known, with one cause: crypto-price-fetchers'
+Three bugs are known. Two have one cause: crypto-price-fetchers'
 `fileToWriteArgument`, with which the ratio chart and the Summ sweep
 check each file they write
 ([crypto-price-fetchers](architecture.md#crypto-price-fetchers)), checks
@@ -748,3 +748,19 @@ then takes in a newer version.
   ([What the Sweep Writes](architecture.md#what-the-sweep-writes)), and
   then stops with the file system's error and exit code 1: the report of
   the run before is left beside the new csv, or beside no csv.
+
+The third is this repo's own:
+
+- **The trace lane's spacing.** With the shipped settings, a Summ sweep
+  can send two traces as little as 1,778 milliseconds apart, closer than
+  the 2,000 that `traceSpacingMs` sets, so an endpoint whose limit on
+  traces falls between the two refuses the second trace, with http
+  status 429, and ethers sends it again by itself, after a wait of its
+  own. A trace waits in the shared queue after its turn in the lane, up
+  to the shared spacing, `requestSpacingMs`, 222 milliseconds as shipped,
+  when a request of that queue went out just before it, as
+  `walletCoinInflows` reads each block just before it traces it; the
+  lane books the next trace's turn from the start of that wait, not from
+  when the trace goes out
+  ([A Wallet's History](architecture.md#a-wallets-history)). The fix
+  belongs in `wallet-history/`.
