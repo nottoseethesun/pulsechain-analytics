@@ -177,6 +177,26 @@ describe("pacedProvider", () => {
     assert.equal(await paced.ask("one"), 1);
     assert.equal(await paced.ask("one"), 1);
   });
+
+  it("calls a function with the provider in its turn, and gives its answer", async () => {
+    let time = 0;
+    const provider = { double: async (x) => x * 2 };
+    const paced = pacedProvider(provider, {
+      spacingMs: 222,
+      now: () => time,
+      sleep: async (milliseconds) => {
+        time += milliseconds;
+      },
+    });
+
+    assert.equal(await paced.ask("double", 1), 2);
+    const answer = await paced.inTurn((given) => {
+      assert.equal(given, provider);
+      assert.equal(time, 222);
+      return given.double(2);
+    });
+    assert.equal(answer, 4);
+  });
 });
 
 describe("the blocks of a range", () => {
