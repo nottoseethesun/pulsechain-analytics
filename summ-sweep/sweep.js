@@ -206,8 +206,9 @@ function receivedIn(history, chain) {
  *   income tokens, and each token's symbols in Summ and in a csv
  * @param {object[]} sweep.summRows - Summ's rows for the wallet, from
  *   `parseSummResults`
- * @param {number} sweep.syncedTo - The time Summ's sync of the wallet has
- *   read its transactions to, in seconds since 1970
+ * @param {number} sweep.syncedTo - The start of the day of Summ's newest
+ *   sync of the wallet, up to which the run takes the sync to have read
+ *   its transactions, in seconds since 1970
  * @returns {Promise<object>} `history`; `records`, the liquidity events
  *   of each transaction the wallet sent to the position manager, by hash;
  *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`; `fixes`,

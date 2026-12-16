@@ -328,16 +328,16 @@ steps.
 ### What the Sweep Reads
 
 A sweep takes a wallet, its first and last day, in UTC, Summ's rows of
-the wallet over those days, and the time, in UTC, up to which Summ's sync
-has read the wallet's transactions
-([Summ's sync](#what-every-row-of-a-transaction-shares) says why). The
-command line checks each as it parses it: the wallet must be an address,
-each day a date written as YYYY-MM-DD, and the time one written as
-YYYY-MM-DD HH:MM:SS. crypto-price-fetchers' `dayStartSeconds`
-(`crypto-price-fetchers/lib/calendar-day`) reads each day, and `times.js`
-the time; each reads with `Date.parse` and keeps the value only when
-writing it back gives the same text, so a date that does not exist, such
-as 2026-02-30, is refused rather than moved to a nearby day.
+the wallet over those days, and the day of Summ's newest sync of the
+wallet, in UTC, which `--summ-synced-to` takes
+([Summ's sync](#what-every-row-of-a-transaction-shares) says what the
+run takes it to mean). The command line checks each as it parses it: the
+wallet must be an address, and each day, the sync's among them, a date
+written as YYYY-MM-DD. crypto-price-fetchers' `dayStartSeconds`
+(`crypto-price-fetchers/lib/calendar-day`) reads each day as its start
+in UTC: it reads with `Date.parse` and keeps the value only when writing
+it back gives the same text, so a date that does not exist, such as
+2026-02-30, is refused rather than moved to a nearby day.
 The command line also checks that each file of the saved pages of Summ's
 results, described below, exists, with crypto-price-fetchers'
 `fileToReadArgument` (`crypto-price-fetchers/lib/file-to-read`), and
@@ -388,7 +388,7 @@ last block of the last. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
 last day ends after that block runs up to it, and the run says so, since
 a run once the day has ended sweeps the rest. A `--summ-synced-to` after
-now is refused, since Summ's sync cannot have reached a time still to
+today is refused, since Summ's sync cannot have run on a day still to
 come.
 
 The chain's facts are in the top `config-example.json`, under
@@ -626,20 +626,27 @@ three facts about the transaction as a whole:
   of it, its gas goes on its first row, and on no other, so Summ counts it
   once. When the transaction has no row, only questions, its questions
   say so.
-- **Summ's sync**: the run is given the time up to which Summ's sync has
-  read the wallet's transactions (`--summ-synced-to`). The owner gives
-  it, since Summ's connector gives an account's last sync as a date
-  alone, and Summ's newest row of a wallet is the newest transaction Summ
-  holds, which can be older than the point its sync reached. A
-  transaction later than that time is one the sync has not read: its rows
-  say so, and carry no gas, which that sync brings.
+- **Summ's sync**: the run is given the day of Summ's newest sync of the
+  wallet (`--summ-synced-to`), a date in UTC, the time zone Summ must be
+  set to ([Summ's Time Zone](../README.md#summs-time-zone)). Summ's newest
+  row of a wallet is no guide: it is the newest transaction Summ holds,
+  which can be older than the point its sync reached. A date says no
+  more, so the run takes the start of that day, 00:00:00 UTC, as the
+  point the sync is sure to have read the wallet's transactions up to: a
+  transaction later than that is one the sync may not have read, so its
+  rows say so, and carry no gas, for Summ's sync to bring.
 
 A transaction the wallet sent that Summ holds nothing of and that moved
-no token gets nothing when it is later than the time Summ's sync has
-reached, for that sync to bring. Otherwise, one that created a contract
-is a question, failed or not; one that failed is a Fee row of its gas,
-and so is one that moved no PLS either, as an approval does; and one
-that moved PLS is a question, since the sweep writes no rows of PLS.
+no token gets nothing when it is later than the start of the day of
+Summ's newest sync, for Summ's sync to bring: no row in the csv, and no
+question in the report. Since the run counts from the start of that
+day, this includes one sent that day before the sync ran; if Summ still
+holds nothing of it after a sync on a later day, a sweep of that day
+given that sync's day books it or asks about it. Otherwise, one that
+created a contract is a question, failed or not; one that failed is a
+Fee row of its gas, and so is one that moved no PLS either, as an
+approval does; and one that moved PLS is a question, since the sweep
+writes no rows of PLS.
 
 ### What the Sweep Writes
 
@@ -656,7 +663,8 @@ neither over a file already there without `--replace`:
 - **The report**, as json: the fixes, each with the ids Summ gave its
   leg; the legs and parts Summ lacks; the questions, each with its legs
   and the reason no rule books them; Summ's legs no chain leg matched;
-  the problems; and the time given as reached by Summ's sync. The chain's
+  the problems; and the start of the day the run was given for Summ's
+  newest sync. The chain's
   amounts are written as decimal text of the token's smallest units, and
   a question's leg also gives its amount in whole tokens with its csv
   symbol, such as `2 TKN`, when the token's decimals and that symbol are

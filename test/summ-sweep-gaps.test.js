@@ -240,23 +240,51 @@ describe("what all the rows of a transaction share", () => {
     assert.equal(rows[1].feeAmount, undefined);
   });
 
-  it("leaves the gas of a transaction later than the time given as reached by Summ's sync to that sync", () => {
+  it("leaves the gas of a transaction later than the start of the day of Summ's newest sync to Summ's sync, and gives a later one that moved no token neither a row nor a question", () => {
     const legs = [gapLeg({ n: 9, counterparty: OTHER })];
 
-    const { rows } = runGaps({
+    const { rows, questions } = runGaps({
       legs,
       txs: [sentBy(9), sentBy(10, { succeeded: false })],
       summRows: [summRowOf(20, "trade")],
-      syncedTo: TIME + 5,
+      // 2023-11-14 00:00:00 UTC, the start of the day of every transaction here
+      syncedTo: TIME - 80_000,
       owner: { incomeTokens: [TKN] },
     });
 
     assert.equal(rows.length, 1);
+    assert.deepEqual(questions, []);
     assert.equal(rows[0].feeAmount, undefined);
     assert.match(
       rows[0].description,
-      / It is later than 2023-11-14 22:13:25 UTC, the time this run was given as reached by Summ's sync of the wallet, so its gas is left off, for that sync to bring\.$/,
+      / It is later than 2023-11-14 00:00:00 UTC, the start of the day this run was given for Summ's newest sync of the wallet, so its gas is left off, for Summ's sync to bring\.$/,
     );
+  });
+
+  it("takes a transaction at the very start of the day of Summ's newest sync as one the sync has read: its row carries its gas and no note, and one that moved no token gets its Fee row", () => {
+    // 2023-11-14 00:00:00 UTC
+    const start = TIME - 80_000;
+
+    const { rows, questions } = runGaps({
+      legs: [gapLeg({ n: 9, timestamp: start, counterparty: OTHER })],
+      txs: [
+        sentBy(9, { timestamp: start }),
+        sentBy(10, { timestamp: start, succeeded: false }),
+      ],
+      syncedTo: start,
+      owner: { incomeTokens: [TKN] },
+    });
+
+    assert.deepEqual(questions, []);
+    assert.deepEqual(
+      rows.map((row) => [row.id, row.type]),
+      [
+        [hashOf(9), "income"],
+        [hashOf(10), "fee"],
+      ],
+    );
+    assert.notEqual(rows[0].feeAmount, undefined);
+    assert.doesNotMatch(rows[0].description, /It is later than/);
   });
 
   it("notes the gas on the questions of a transaction Summ holds nothing of", () => {

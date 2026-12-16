@@ -158,6 +158,7 @@ priority of their services ([Api Keys](#api-keys)).
     - [Usage of manage-api-keys.js](#usage-of-manage-api-keysjs)
   - [Run Programmatically](#run-programmatically)
 - [Configure](#configure)
+  - [Summ's Time Zone](#summs-time-zone)
 - [Lint & Test](#lint--test)
   - [Optional: the Ratio Chart's Questions at a Terminal, by Hand](#optional-the-ratio-charts-questions-at-a-terminal-by-hand)
 - [Private Key Security](#private-key-security)
@@ -566,7 +567,7 @@ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb3
 ### summ-sweep.js
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to "2026-10-31 23:59:59" --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
 ```
 
 This sweeps a wallet's October 2026 against two saved pages of Summ's
@@ -590,19 +591,24 @@ it runs in, the repo's top folder. It needs three things:
   when it changes how many rows Summ holds
   ([What the Sweep Reads](docs/architecture.md#what-the-sweep-reads)).
   A sync after the last page is saved brings transactions the pages lack:
-  given the time that sync reached in `--summ-synced-to`, the sweep would
-  book them as missing too.
+  given that sync's day in `--summ-synced-to`, the sweep would book them
+  as missing too.
   The rows include those Summ hides, marked spam, ignored or dust, which
   the connector leaves out unless asked (`includeHidden`): a leg Summ
   holds in a hidden row that the pages leave out is booked again, as one
   Summ lacks. [summ-pages.js](#summ-pagesjs-1) checks such a set of pages
   and copies it into `summ-sweep/input/`;
-- the time, in UTC, up to which Summ's sync has read the wallet's
-  transactions, which `--summ-synced-to` takes, since Summ's connector
-  gives an account's last sync as a date alone. The connector's list of syncs
-  gives each sync of the wallet on PulseChain with its date, newest
-  first; the last sync its list of accounts gives an account can be older
-  than the newest sync of the account's wallet there.
+- the day of Summ's newest sync of the wallet, which `--summ-synced-to`
+  takes, in UTC, the time zone Summ must be set to
+  ([Summ's Time Zone](#summs-time-zone)). The list of syncs of Summ's
+  connector gives each sync of the wallet on PulseChain with its date,
+  newest first; the last sync its list of accounts gives an account can
+  be older than the newest sync of the account's wallet there, so the
+  day is read from the list of syncs.
+  The sweep takes the sync to have read the wallet's transactions up to
+  the start of that day, 00:00:00 UTC
+  ([What Every Row of a Transaction Shares](docs/architecture.md#what-every-row-of-a-transaction-shares)
+  says why).
 
 It writes the csv in `summ-sweep/output/csv/` and the report in
 `summ-sweep/output/json/`, as the examples name them. The files hold your
@@ -615,15 +621,15 @@ The same sweep run again after fixing a leg in Summ and saving Summ's
 results again, writing over the last run's files:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to "2026-10-31 23:59:59" --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 ```
 
-The first 23 days of November, while Summ's sync has read the wallet's
-transactions only up to 18:00 UTC on 22 November: the rows of the
-transactions after that time carry no gas, for the sync to bring:
+The first 23 days of November, when Summ's newest sync of the wallet
+ran on 22 November: the rows of the transactions after 00:00:00 UTC on
+that day carry no gas, for Summ's sync to bring:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-11-23 --summ-synced-to "2026-11-22 18:00:00" --summ-results summ-sweep/input/summ-results-1.json --out summ-sweep/output/csv/missing-1-to-23.csv --report summ-sweep/output/json/report-1-to-23.json
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-11-23 --summ-synced-to 2026-11-22 --summ-results summ-sweep/input/summ-results-1.json --out summ-sweep/output/csv/missing-1-to-23.csv --report summ-sweep/output/json/report-1-to-23.json
 ```
 
 [The Summ Sweep](docs/architecture.md#the-summ-sweep) explains its rules.
@@ -781,6 +787,16 @@ copy the example to it, and put your own path and lists in place of the
 made-up ones.
 [Settings Files](docs/architecture.md#settings-files) explains the
 schemas.
+
+### Summ's Time Zone
+
+The Summ tools give and take every time in UTC: the sweep reads Summ's
+rows over whole days in UTC, takes the day of Summ's newest sync as a
+day in UTC, and writes its csv's times in UTC; the page tool sums up
+the rows' times in UTC; and the link tool prints the times of a link's
+date rules in UTC. So set Summ's time zone to UTC, in Summ's settings,
+before you use the Summ tools with it: the dates and times Summ shows
+are then in UTC as well.
 
 ---
 

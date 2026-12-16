@@ -99,7 +99,7 @@ export function argsFor(top, changes = {}) {
     "--wallet": WALLET,
     "--start-date": "2023-11-14",
     "--end-date": "2023-11-14",
-    "--summ-synced-to": "2023-11-14 22:18:20",
+    "--summ-synced-to": "2023-11-15",
     "--summ-results": path.join(top, "page-1.txt"),
     "--out": path.join(top, "rows.csv"),
     "--report": path.join(top, "report.json"),

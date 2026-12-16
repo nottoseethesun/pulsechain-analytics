@@ -141,10 +141,10 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   questions for the legs no rule books: Claude makes the fixes through
   Summ's connector, and puts the questions to the owner
   ([The Summ Sweep](docs/architecture.md#the-summ-sweep)).
-- The time up to which Summ's sync has read a wallet, `--summ-synced-to`,
-  is the owner's to give, since Summ's connector gives an account's last
-  sync as a date alone
-  ([What Every Row of a Transaction Shares](docs/architecture.md#what-every-row-of-a-transaction-shares)).
+- The day of Summ's newest sync of a wallet, which `--summ-synced-to`
+  takes, is the user's to give: the user manages Summ's syncs, by the
+  steps of [summ-sweep.js](README.md#summ-sweepjs-1), and Claude does
+  not look them up (the owner's decision of 2026-12-16).
 - A wallet's history is read from the chain alone, and an explorer is
   never asked ([A Wallet's History](docs/architecture.md#a-wallets-history)).
 - An address the sweep keeps, on a leg, a Summ row or the owner's lists,
