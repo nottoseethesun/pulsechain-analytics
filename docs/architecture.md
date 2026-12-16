@@ -33,10 +33,12 @@ Two companion references sit alongside this one:
   - [What the Sweep Reads](#what-the-sweep-reads)
   - [Legs and the Match](#legs-and-the-match)
     - [Amounts as Summ Prints Them](#amounts-as-summ-prints-them)
+    - [Tokens Summ Prints Alike](#tokens-summ-prints-alike)
   - [Withdrawals from Positions](#withdrawals-from-positions)
   - [Rows for What Summ Lacks](#rows-for-what-summ-lacks)
     - [The Rules](#the-rules)
     - [What Every Row of a Transaction Shares](#what-every-row-of-a-transaction-shares)
+  - [Rows With a Missing Price](#rows-with-a-missing-price)
   - [What the Sweep Writes](#what-the-sweep-writes)
 - [The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)
 - [Links to Summ's Transactions Page](#links-to-summs-transactions-page)
@@ -408,6 +410,23 @@ a run once the day has ended sweeps the rest. A `--summ-synced-to` after
 now is refused, since Summ's sync cannot have reached a time still to
 come.
 
+Besides a row's amounts, `summ-results.js` keeps the value in USD that
+Summ prints after each side's amounts, and the codes of the warnings Summ
+marks the row with, such as `missingPrice`
+([Rows With a Missing Price](#rows-with-a-missing-price)). Summ's pages
+print no fee. For each token whose symbol in Summ the owner's settings
+give another token too ([Tokens Summ Prints Alike](#tokens-summ-prints-alike)),
+the sweep can also take the pages of the same query of Summ's rows,
+filtered for that token's currency with Summ's filter `txCurrency`:
+`--summ-token-results` names the token's contract, then the files of its
+pages, and is given once for each token. The command line refuses a file
+given before any contract, a contract with no files after it, and a
+token given twice. `summ-results.js` reads each token's pages as it
+reads the main pages, and `token-check.js` refuses a row of them that no
+row of the main pages holds with the same Transaction IDs, which Summ
+never changes: the pages were then saved while Summ's rows changed. Each
+of these stops the run before the chain is asked anything.
+
 The chain's facts are in the top `config-example.json`, under
 `pulsechain`, with the owner's top `config.json`, which git ignores, laid
 over them fact by fact: the endpoint, the chain's id, the position
@@ -485,6 +504,33 @@ number moves it by up to half a step, and Summ's figures sit at most one
 step from the amount they stand for, so `amounts.js` matches a figure
 within two steps of the chain's amount, or of that amount rounded as
 Summ rounds.
+
+#### Tokens Summ Prints Alike
+
+Summ's pages give a leg's currency by its symbol alone, and print some
+tokens alike: PulseChain's HEX,
+`0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39`, and the HEX bridged from
+Ethereum, `0x57fde0a71132198BBeC939B98976993d8D89D225`, both as `HEX`.
+The owner's settings give such tokens their symbol in common, so a chain
+leg of either matches Summ's leg of that symbol and amount, whichever
+token Summ holds. `token-check.js` tells which, from each token's pages
+([What the Sweep Reads](#what-the-sweep-reads)). Those pages hold the
+rows with a leg of the token, each printed whole, so they tell which of
+the tokens a row holds, but not which leg is which. For each of Summ's
+rows that a chain leg of such a token matched, the tokens whose pages
+hold the row are compared with the tokens of the chain's legs matched to
+its legs of that symbol:
+
+- **The same one token:** the row passes.
+- **The same two or more:** the pages cannot show a row whose legs are
+  the wrong way round, so the report lists the row for Claude to read
+  each leg's contract with Summ's `inspect_transaction`.
+- **Any other difference:** a fix. Summ holds a leg as a token the chain
+  did not move in that transaction, or, when no token's pages hold the
+  row, as another token of that symbol, such as HEX on Ethereum.
+
+When one of a symbol's tokens has no pages, its legs are checked by
+symbol alone, and the report names that among its problems.
 
 ### Withdrawals from Positions
 
@@ -650,6 +696,20 @@ sweep writes no rows of PLS, and so is one that created a contract. One
 later than the time Summ's sync has reached gets nothing, for that sync
 to bring.
 
+### Rows With a Missing Price
+
+Summ marks a row with the warning `missingPrice` when it knows no price
+for one of the row's legs, and values that leg at zero. A match of
+amounts passes such a row, so `missing-prices.js` lists each, by time,
+with the leg most likely unpriced:
+
+- **A side valued at 0:** its amounts.
+- **Every side printed has a value:** the fee, which Summ's pages never
+  print, with the transaction's gas, from the flows of the wallet's own
+  transactions ([A Wallet's History](#a-wallets-history)), when the
+  wallet sent it.
+- **A side printed with no value:** the leg is unknown.
+
 ### What the Sweep Writes
 
 A sweep writes two files, at the paths its command line names, and
@@ -662,10 +722,17 @@ neither over a file already there without `--replace`:
   while a row breaks one. A sweep with no rows writes no csv, and with
   `--replace` removes the csv already at its path, whose rows, of the run
   before, may already be in Summ.
-- **The report**, as json: the fixes, each with the ids Summ gave its
-  leg; the legs and parts Summ lacks; the questions, each with its legs
-  and the reason no rule books them; Summ's legs no chain leg matched;
-  the problems; and the time given as reached by Summ's sync. Amounts are
+- **The report**, as json, written by `report.js`: the fixes, each with
+  the ids Summ gave its leg; the legs and parts Summ lacks; the
+  questions, each with its legs and the reason no rule books them; Summ's
+  legs no chain leg matched; the rows with a missing price
+  (`missingPrices`), each with the leg most likely unpriced; the rows
+  with a leg Summ holds as the wrong one of two tokens it prints alike
+  (`tokenFixes`), and those whose legs only `inspect_transaction` can
+  tell apart (`tokenUnsettled`), each with its legs, the tokens the chain
+  moved and the tokens whose pages hold it; the problems, each with its
+  transaction's hash, or, for legs checked by symbol alone, their symbol;
+  and the time given as reached by Summ's sync. Amounts are
   written as decimal text of the token's smallest units, and a question's
   leg also gives its amount in whole tokens with its csv symbol, such as
   `2 TKN`, when the token's decimals and that symbol are known.

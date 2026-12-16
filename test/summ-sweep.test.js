@@ -123,7 +123,34 @@ describe("parseSummResults", () => {
       to: { name: "First (PulseChain) (pulsechain)", address: WALLET },
       incoming: [{ amount: "12345.67890123", symbol: "HEX" }],
       outgoing: [{ amount: "12345.67890123", symbol: "HEX" }],
+      incomingValue: 1.23,
+      outgoingValue: 1.23,
+      warnings: [],
     });
+  });
+
+  it("reads each side's value in USD, and the code of each of the row's warnings", () => {
+    const [parsed] = parseSummResults([
+      summPage({
+        page: 1,
+        pages: 1,
+        rows: [
+          {
+            ...row,
+            incomingValue: "0.00",
+            outgoingValue: "1,234.56",
+            warnings: [
+              { label: "Missing market price", code: "missingPrice" },
+              { label: "Missing purchase history", code: "negativeBalance" },
+            ],
+          },
+        ],
+      }),
+    ]);
+
+    assert.equal(parsed.incomingValue, 0);
+    assert.equal(parsed.outgoingValue, 1234.56);
+    assert.deepEqual(parsed.warnings, ["missingPrice", "negativeBalance"]);
   });
 
   it("reads pages in any order, and a page saved as the connector's json", () => {

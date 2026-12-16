@@ -215,6 +215,7 @@ describe("sweepWallet", () => {
       to: side(WALLET),
       incoming: [{ amount, symbol }],
       outgoing: [],
+      warnings: [],
     });
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
