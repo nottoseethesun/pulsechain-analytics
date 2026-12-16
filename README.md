@@ -610,6 +610,15 @@ it runs in, the repo's top folder. It needs three things:
   ([What Every Row of a Transaction Shares](docs/architecture.md#what-every-row-of-a-transaction-shares)
   says why).
 
+Summ prints some tokens alike: PulseChain's HEX and the HEX bridged from
+Ethereum are both `HEX` on its pages. For each token whose symbol in Summ
+`summ-sweep/config.json` gives another token too, the sweep also takes
+the same query's rows saved again, filtered for that token's currency in
+Summ (`txCurrency`), with `--summ-token-results`: the token's contract,
+then the files of its pages. Without them, it checks those tokens' legs
+by symbol alone, and the report says so
+([Tokens Summ Prints Alike](docs/architecture.md#tokens-summ-prints-alike)).
+
 It writes the csv in `summ-sweep/output/csv/` and the report in
 `summ-sweep/output/json/`, as the examples name them. The files hold your
 own data, and the repo is public, so git keeps nothing in those folders
@@ -622,6 +631,13 @@ results again, writing over the last run's files:
 
 ```bash
 npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+```
+
+The same sweep with Summ's rows saved again for each HEX, so the report
+tells which HEX Summ holds on each leg:
+
+```bash
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 ```
 
 The first 23 days of November, when Summ's newest sync of the wallet

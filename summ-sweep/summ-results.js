@@ -9,14 +9,18 @@
  * files, and `parseSummResults` reads them into rows: each row is one of
  * Summ's actions, with its ids, the transaction's hash, its time, its
  * category, its two sides (each a name and an address, in EIP-55's mixed
- * case), and the amounts of each currency that came in and went out, as
- * Summ prints them.
+ * case), the amounts of each currency that came in and went out, as
+ * Summ prints them, the value in USD Summ gives each of those two sides,
+ * and the codes of the warnings Summ marks the row with, such as
+ * `missingPrice`. Summ's pages print no fee.
  *
  * How: a page starts with a line giving its number, how many rows it
  * returned and how many there are in all, then a block per row, headed
  * `## <n>. <category>`, with one `- **Field**: value` line per field. An
  * amounts line lists `<amount> <symbol>` items, joined by `, `, and ends
- * with their value in USD in parentheses, which is dropped. A saved file
+ * with their value in USD in parentheses, which is read apart from them.
+ * The row's warnings are the lines under its `- **Warnings**:` line, each
+ * `  - **<label>** (<code>): <text>`, the code in back-ticks. A saved file
  * holds the page's text, or the connector's answer as JSON, a list of
  * parts whose `text` fields hold it. Every page from 1 to the last must be
  * given, each must hold the rows its first line says it returned, every
@@ -29,7 +33,10 @@
  *
  * Fit: `summ-sweep/` matches each leg the chain shows against these rows
  * (`summ-sweep/match.js`), and reads their transaction ids when a leg Summ
- * holds is to be edited. `summ-pages/` checks a set of saved pages with
+ * holds is to be edited; it lists the rows Summ marks with a missing
+ * price by their warnings and values (`summ-sweep/missing-prices.js`),
+ * and tells the rows of each token's pages by their transaction ids
+ * (`summ-sweep/token-check.js`). `summ-pages/` checks a set of saved pages with
  * `parseSummResults` before it sums up their rows or copies them for the
  * sweep, and names each copy for its page with `pageCountsOf`.
  */
@@ -48,6 +55,12 @@ const FIELD_LINE = /^- \*\*([^*]+)\*\*: ?(.*)$/;
 
 /** An address in a side's text, after `rawAddress: `. */
 const RAW_ADDRESS = /rawAddress: (0x[0-9a-fA-F]{40})/;
+
+/** The value in USD, in parentheses, that ends an amounts line. */
+const VALUE_AT_END = /\s*\(([-0-9.,]+)\)\s*$/;
+
+/** A warning's line under a row's `Warnings`, with its code. */
+const WARNING_LINE = /^\s+- \*\*[^*]+\*\* \(`([^`]+)`\)/;
 
 /**
  * The text of a saved page: the file's text, or, when the file holds the
@@ -71,7 +84,7 @@ function pageText(saved) {
  *   prints it, with its currency's symbol
  */
 export function amountsOf(text) {
-  const withoutValue = text.replace(/\s*\([-0-9.,]+\)\s*$/, "");
+  const withoutValue = text.replace(VALUE_AT_END, "");
   return withoutValue
     .split(", ")
     .map((item) => item.trim())
@@ -80,6 +93,18 @@ export function amountsOf(text) {
       const space = item.indexOf(" ");
       return { amount: item.slice(0, space), symbol: item.slice(space + 1) };
     });
+}
+
+/**
+ * The value in USD that ends an amounts line.
+ *
+ * @param {string} text - Such as `40.28 HEX, 1 9MM-V3-POS (1,332.27)`
+ * @returns {number|null} The value, such as 1332.27; `null` when the line
+ *   ends with none
+ */
+function valueOf(text) {
+  const found = VALUE_AT_END.exec(text);
+  return found === null ? null : Number(found[1].replaceAll(",", ""));
 }
 
 /**
@@ -128,9 +153,11 @@ const FIELDS = Object.freeze({
   },
   Incoming: (row, text) => {
     row.incoming = amountsOf(text);
+    row.incomingValue = valueOf(text);
   },
   Outgoing: (row, text) => {
     row.outgoing = amountsOf(text);
+    row.outgoingValue = valueOf(text);
   },
 });
 
@@ -152,11 +179,21 @@ function rowOf(block, page) {
     to: { name: "", address: null },
     incoming: [],
     outgoing: [],
+    incomingValue: null,
+    outgoingValue: null,
+    warnings: [],
   };
+  let underWarnings = false;
   for (const line of lines.slice(1)) {
     const field = FIELD_LINE.exec(line);
-    if (field !== null && Object.hasOwn(FIELDS, field[1]))
-      FIELDS[field[1]](row, field[2].trim());
+    if (field !== null) {
+      underWarnings = field[1] === "Warnings";
+      if (Object.hasOwn(FIELDS, field[1]))
+        FIELDS[field[1]](row, field[2].trim());
+      continue;
+    }
+    const warning = WARNING_LINE.exec(line);
+    if (underWarnings && warning !== null) row.warnings.push(warning[1]);
   }
   return row;
 }
@@ -201,7 +238,10 @@ export function pageCountsOf(saved) {
  * @returns {object[]} The rows, page by page in order, each with
  *   `actionId`, `transactionIds`, `hash`, `timestamp` (seconds since 1970),
  *   `category`, `type`, `heading`, `from` and `to` (`name`, `address`),
- *   and `incoming` and `outgoing` (`amount`, `symbol`)
+ *   `incoming` and `outgoing` (`amount`, `symbol`), `incomingValue` and
+ *   `outgoingValue`, each side's value in USD (`null` when the row has no
+ *   such side, or Summ prints none), and `warnings`, the codes of the
+ *   row's warnings
  * @throws {Error} When a file is no page of Summ's results, a page is
  *   given twice or missing or past the last, a page holds fewer or more
  *   rows than its first line says, two pages name a different number of

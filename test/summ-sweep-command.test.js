@@ -67,7 +67,7 @@ describe("runSummSweep", () => {
     assert.equal(run.code, 0);
     assert.match(
       run.out,
-      /3 legs and parts Summ lacks, 1 splits to fix in Summ, 1 questions, 0 problems\.\nWrote 4 rows to /,
+      /3 legs and parts Summ lacks, 1 splits to fix in Summ, 1 questions, 0 rows with a missing price, 0 rows holding a leg as the wrong token, 0 rows to check with inspect_transaction, 0 problems\.\nWrote 4 rows to /,
     );
     const csv = fs.readFileSync(path.join(top, "rows.csv"), "utf8").split("\n");
     assert.match(csv[1], /^2023-11-14 22:15:00,income,HEX,1,/);

@@ -22,8 +22,9 @@
  * make are listed here, so a test file removes them once its tests end.
  *
  * Fit: `test/summ-sweep.test.js`, `test/summ-sweep-splits.test.js`,
- * `test/summ-sweep-positions.test.js`, `test/summ-sweep-run.test.js` and
- * `test/summ-sweep-command.test.js` use it; `test/helpers/summ-gaps.js`
+ * `test/summ-sweep-positions.test.js`, `test/summ-sweep-run.test.js`,
+ * `test/summ-sweep-command.test.js` and `test/summ-sweep-checks.test.js`
+ * use it; `test/helpers/summ-gaps.js`
  * takes its wallets, tokens and hashes, and
  * `test/helpers/summ-sweep-command-run.js` its chain, records, rows and
  * temp folders.
@@ -283,7 +284,9 @@ export function sweepChain(positions, records = RECORDS) {
 }
 
 /**
- * Summ's rows of the history, as `helpers/summ-pages.js` takes them.
+ * Summ's rows of the history, as `helpers/summ-pages.js` takes them, each
+ * with no warning, as `summ-sweep/summ-results.js` reads a row Summ marks
+ * with none, so a test can also hand them to the sweep as its rows.
  *
  * @returns {object[]} The rows
  */
@@ -298,6 +301,7 @@ export function summRows() {
       to: side(WALLET),
       incoming: [{ amount: "3", symbol: "HEX" }],
       outgoing: [],
+      warnings: [],
     },
     {
       category: "in",
@@ -310,6 +314,7 @@ export function summRows() {
         { amount: "0.5", symbol: "HEX" },
       ],
       outgoing: [],
+      warnings: [],
     },
   ];
 }

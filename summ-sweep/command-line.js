@@ -7,18 +7,23 @@
  * `summ-sweep/sweep.js`) against the pages of Summ's results Claude saved,
  * and writes two files: the csv of rows for Summ, through
  * crypto-price-fetchers' Summ csv utility, the one way such a file is
- * made, and a report, as json, of the splits to fix in Summ, the legs
- * Summ lacks, the questions for the owner about the legs no rule books,
- * Summ's legs no leg matched, and the problems found.
+ * made, and a report, as json (`summ-sweep/report.js`), of the splits to
+ * fix in Summ, the legs Summ lacks, the questions for the owner about the
+ * legs no rule books, Summ's legs no leg matched, the rows with a missing
+ * price, the rows with a leg Summ holds as the wrong one of two tokens it
+ * prints alike, those whose legs only `inspect_transaction` can tell
+ * apart, and the problems found.
  *
  * How: each option is checked as it is parsed: the wallet is an address,
  * put in EIP-55's mixed case; each day is a real day, in UTC, and the
  * day of Summ's newest sync is no day after today; each file of Summ's
  * pages
- * exists; and each file the sweep writes is no folder, in a folder that
+ * exists, and each of `--summ-token-results` comes after a token's
+ * contract; and each file the sweep writes is no folder, in a folder that
  * exists and takes a new file. Then the options are checked against each
- * other: `--out` and `--report` name two files, and `--end-date` names
- * no day before `--start-date`'s. A mistake there is
+ * other: `--out` and `--report` name two files, `--end-date` names
+ * no day before `--start-date`'s, and `--summ-token-results` gives each
+ * token's pages once, after its contract. A mistake there is
  * refused before anything is read, with the option named. The chain's
  * facts (endpoint, chain id, position manager, wrapped coin, span of a
  * log search, spacing and size of requests) are in the top
@@ -40,13 +45,14 @@
  * refusing pages that are copies of a set `npm run summ-pages` holds
  * locked, being copied or left by a copy stopped before it finished, and
  * pages replaced while it read them (`readSavedPages`,
- * `summ-sweep/page-sets.js`), and parses them. Before either
+ * `summ-sweep/page-sets.js`), and parses them, refusing a token's page
+ * with a row the main pages lack (`rowsByToken`,
+ * `summ-sweep/token-check.js`). Before either
  * file is written, the rows are checked by the csv
  * utility, and both paths for files already there: a csv at `--out` is in
  * the way only of a run that has rows, which only the sweep can tell. So
  * a mistake these checks find, in an option, a setting, a page or a row,
- * writes neither file. A report's amounts, which are BigInts, are written
- * as decimal text, json having no BigInt.
+ * writes neither file.
  *
  * Fit: `bin/end-user/summ-sweep.js` runs `runSummSweep`. The tests
  * give it a stand-in chain.
@@ -67,8 +73,15 @@ import { pacedProvider } from "../wallet-history/paced-provider.js";
 import { blockAtOrAfter } from "../wallet-history/blocks.js";
 import { parseSummResults } from "./summ-results.js";
 import { readSavedPages } from "./page-sets.js";
-import { savedPageArgument } from "./saved-page-argument.js";
+import {
+  savedPageArgument,
+  tokenPagesArgument,
+  tokenPagesProblem,
+} from "./saved-page-argument.js";
+import { ownerLists } from "./owner-lists.js";
+import { reportText } from "./report.js";
 import { sweepWallet } from "./sweep.js";
+import { rowsByToken } from "./token-check.js";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { readSweepSettings } from "./settings.js";
 import { dayText, timeText } from "./times.js";
@@ -83,9 +96,20 @@ Summ csv utility; the report, as json, lists the splits to fix in Summ (a
 leg holding a withdrawal's principal and fees together, its principal
 alone not booked as Remove liquidity, or its fees alone not booked as
 Income), the legs Summ lacks, the questions about the legs no rule books,
-Summ's legs no leg matched, and the problems found. Neither is written
-over without --replace, and a run with --replace that has no rows removes
-the csv already at --out, which would hold rows of the run before.
+Summ's legs no leg matched, the rows Summ marks with a missing price, the
+rows with a leg Summ holds as the wrong one of two tokens it prints alike,
+the rows whose legs of such tokens only Summ's inspect_transaction can tell
+apart, and the problems found. Neither is written over without --replace,
+and a run with --replace that has no rows removes the csv already at
+--out, which would hold rows of the run before.
+
+--summ-token-results is given once for each token that shares its symbol in
+Summ with another, by summ-sweep/config.json's summSymbols, as PulseChain's
+HEX and the HEX bridged from Ethereum share HEX: the token's contract, then
+the saved pages of the query of --summ-results, filtered for the token's
+currency. Each of their rows must be a row of --summ-results, with the same
+Transaction IDs. Without them, the legs of such tokens are checked by symbol
+alone, and the report names that as a problem.
 
 --summ-synced-to is the day of Summ's newest sync of the wallet, from the
 list of syncs of Summ's connector. A date says no more, so the run takes
@@ -112,6 +136,8 @@ nothing in those folders but the folders.
 Examples:
   Sweep a wallet's October 2026 against two saved pages of Summ's results:
     $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+  Sweep it with the saved pages of Summ's results filtered for each HEX:
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Run it again after fixing a leg in Summ and saving Summ's results again,
   writing over the last run's files:
     $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
@@ -170,51 +196,38 @@ function syncDayArgument(value) {
 }
 
 /**
- * A value of a report as json writes it: a BigInt as decimal text, a Map
- * as an object, a Set as a list.
+ * Summ's rows from a set of saved pages, which `readSavedPages` reads.
  *
- * @param {string} _key - The key, unused
- * @param {*} value - The value
- * @returns {*} What json writes
+ * @param {string[]} files - The files of the pages
+ * @returns {object[]} The rows, from `parseSummResults`
  */
-function jsonValue(_key, value) {
-  if (typeof value === "bigint") return value.toString();
-  if (value instanceof Map) return Object.fromEntries(value);
-  if (value instanceof Set) return [...value];
-  return value;
+function rowsOfPages(files) {
+  return parseSummResults(
+    readSavedPages(files).map((page) => page.toString("utf8")),
+  );
 }
 
 /**
- * The report of a sweep.
+ * Summ's rows from each token's pages, which `--summ-token-results` names.
  *
- * @param {object} result - What `sweepWallet` gave
- * @param {object} range - The wallet, its blocks, and the start of the day
- *   of Summ's newest sync of the wallet, in seconds since 1970
- * @returns {object} The report
+ * @param {Array<{token: string, files: string[]}>} tokens - The tokens,
+ *   each with the files of its pages
+ * @returns {Map<string, object[]>} Each token's rows, by contract
+ * @throws {Error} When a token's pages are refused, naming the token
  */
-function reportOf(result, range) {
-  const summ = (leg) => ({
-    actionId: leg.row.actionId,
-    transactionIds: leg.row.transactionIds,
-    category: leg.row.category,
-    amount: leg.amount,
-    symbol: leg.symbol,
-  });
-  return {
-    ...range,
-    fixes: result.fixes.map(({ summLeg, ...fix }) => ({
-      ...fix,
-      summ: summ(summLeg),
-    })),
-    unmatched: result.unmatched.map(({ split: _split, ...leg }) => leg),
-    questions: result.questions,
-    summUnmatched: result.summUnmatched.map((leg) => ({
-      hash: leg.hash,
-      direction: leg.direction,
-      ...summ(leg),
-    })),
-    problems: result.problems,
-  };
+function tokenRowsOf(tokens) {
+  return new Map(
+    tokens.map(({ token, files }) => {
+      try {
+        return [token, rowsOfPages(files)];
+      } catch (thrown) {
+        throw new Error(
+          `The pages --summ-token-results gives for ${token}: ${messageOf(thrown)}`,
+          { cause: thrown },
+        );
+      }
+    }),
+  );
 }
 
 /**
@@ -222,17 +235,22 @@ function reportOf(result, range) {
  * it: that no report is in the way of a run without `--replace`, that
  * the template's header can be read, that no page is a copy of a locked
  * set nor was replaced while it was read, and Summ's pages, which it
- * parses.
+ * parses, each token's pages among them, whose rows must be rows of the
+ * main pages (`rowsByToken`).
  * A csv already at `--out` is in the way only of a run that has rows to
  * write, which only the sweep can tell, so `checkBeforeWriting` checks
  * it.
  *
  * @param {object} options - The parsed options
- * @param {object} owner - The owner's settings: `templatePath`
- * @returns {object[]} Summ's rows, from the pages
+ * @param {object} owner - The owner's settings: `templatePath` and
+ *   `summSymbols`
+ * @returns {{summRows: object[], byToken: Map<string, Set<string>>}}
+ *   Summ's rows, from the main pages, and the rows each token's pages
+ *   hold
  * @throws {Error} When the report is in the way, the template names no
  *   file, a page is a copy of a set that is locked or was replaced while
- *   it was read (`readSavedPages`), or a page is refused
+ *   it was read (`readSavedPages`), a page is refused, or a token's pages
+ *   are (`rowsByToken`)
  */
 function checkBeforeReading(options, owner) {
   if (options.replace !== true && fs.existsSync(options.report))
@@ -244,9 +262,13 @@ function checkBeforeReading(options, owner) {
       `summ-sweep/config.json → templatePath names no file: ${owner.templatePath}`,
     );
   readTemplateHeader(owner.templatePath);
-  return parseSummResults(
-    readSavedPages(options.summResults).map((page) => page.toString("utf8")),
+  const summRows = rowsOfPages(options.summResults);
+  const byToken = rowsByToken(
+    tokenRowsOf(options.summTokenResults ?? []),
+    summRows,
+    ownerLists(owner).summSymbols,
   );
+  return { summRows, byToken };
 }
 
 /**
@@ -292,7 +314,7 @@ async function madeAt(paced, number) {
  */
 async function sweepWith(options, context) {
   const { chain, owner, say, makeProvider } = context;
-  const summRows = checkBeforeReading(options, owner);
+  const { summRows, byToken } = checkBeforeReading(options, owner);
   const paced = pacedProvider(makeProvider(chain), {
     spacingMs: chain.requestSpacingMs,
   });
@@ -315,6 +337,7 @@ async function sweepWith(options, context) {
     chain,
     owner,
     summRows,
+    byToken,
     syncedTo: options.summSyncedTo,
   });
   checkBeforeWriting(result, options, owner);
@@ -337,13 +360,11 @@ async function sweepWith(options, context) {
     toBlock,
     summSyncedTo: options.summSyncedTo,
   };
-  fs.writeFileSync(
-    options.report,
-    `${JSON.stringify(reportOf(result, range), jsonValue, 2)}\n`,
-    { flag: replace ? "w" : "wx" },
-  );
+  fs.writeFileSync(options.report, reportText(result, range), {
+    flag: replace ? "w" : "wx",
+  });
   say(
-    `Blocks ${fromBlock} to ${toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.problems.length} problems.`,
+    `Blocks ${fromBlock} to ${toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${result.problems.length} problems.`,
   );
   say(
     result.rows.length > 0
@@ -408,6 +429,11 @@ function sweepCommand(stdout, stderr) {
       "the saved pages of Summ's results (required)",
       savedPageArgument,
     )
+    .option(
+      "--summ-token-results <contract-and-pages...>",
+      "a token Summ prints alike with another: its contract, then the saved pages of Summ's results filtered for it; given once for each such token",
+      tokenPagesArgument,
+    )
     .requiredOption(
       "--out <file>",
       "the csv to write (required)",
@@ -455,6 +481,11 @@ export async function runSummSweep(argv, deps = {}) {
     if (path.resolve(options.out) === path.resolve(options.report))
       program.error(
         `error: option '--report <file>' argument '${options.report}' is invalid. It names the file --out names; the csv and the report need two.`,
+      );
+    const tokenPages = tokenPagesProblem(options.summTokenResults ?? []);
+    if (tokenPages !== null)
+      program.error(
+        `error: option '--summ-token-results <contract-and-pages...>' ${tokenPages}`,
       );
     const { chain, owner } = readSweepSettings(repoTop);
     await sweepWith(options, {
