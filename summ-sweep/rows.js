@@ -22,7 +22,7 @@
 /** The blockchain the rows name, as Summ and the csv utility name it. */
 export const BLOCKCHAIN = "pulsechain";
 
-/** The decimals of PLS, PulseChain's own coin: amounts count in wei. */
+/** The decimals of PLS: amounts count in wei. */
 export const PLS_DECIMALS = 18;
 
 /** The symbol of PLS, which has no contract. */

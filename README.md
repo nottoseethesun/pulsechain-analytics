@@ -17,37 +17,34 @@
 Tools that answer questions about PulseChain:
 
 - how much of a token one transaction sent a wallet, in a cell of Google
-  Sheets, Google's spreadsheet app, or at a terminal;
+  Sheets, or at a terminal;
 - what a wallet held at a past block or date (the balance checker,
   `check-token-balance/`);
 - how two tokens' prices compare over time, charted in the terminal (the
   ratio chart, `chart-price-ratio/`);
-- what of a wallet's moves over a range of days Summ, the crypto tax
-  calculator the repo's owner, nottoseethesun on GitHub, keeps his books
-  in, lacks or holds wrongly (the Summ sweep, `summ-sweep/`), reading what
-  the wallet moved from the chain alone (`wallet-history/`, the sweep's
-  module, which has no command of its own).
+- what of a wallet's moves over a range of days Summ lacks or holds
+  wrongly, for the repo's owner, nottoseethesun on GitHub, who keeps his
+  books in Summ (the Summ sweep, `summ-sweep/`), reading what the wallet
+  moved from the chain alone (`wallet-history/`, the sweep's module, which
+  has no command of its own).
+
+[`docs/glossary.md`](docs/glossary.md) is a glossary of the programs,
+packages, services and terms this README and the docs name without
+introducing them, from Node, Google Sheets and Summ to PulseChain's
+receipts, logs and traces, each said in a few words.
 
 The ratio chart is the one tool that decides on prices:
 [`docs/price-determination-rules.md`](docs/price-determination-rules.md)
 says which prices it charts, where it reads them, and when it charts
 none.
 
-The tools run on Node, the program that runs JavaScript outside a
-browser. The first also comes as a script for Google Sheets, written in
-Apps Script, Google's platform for scripts that run inside its apps, so
-that a sheet's cell can call it. Apps Script cannot import npm packages,
-such as ethers, a library for talking to Ethereum-style chains such as
-PulseChain. So the script does by hand what the module at the repo's top
-folder, `fetch-amount-of-token-transferred.js`, does with ethers: it asks
-the chain's rpc endpoint in json-rpc, the protocol such an endpoint
-answers, through `UrlFetchApp`, Apps Script's service for web requests.
-The module has no command; other Node code imports it, and running it
-does nothing.
-
-[`docs/glossary.md`](docs/glossary.md) is a glossary of the programs,
-packages, services and terms the docs use, from Node and npm to
-PulseChain's receipts, logs and traces, each said in a few words.
+The tools run on Node. The first also comes as a script for Google
+Sheets, written in Apps Script, so that a sheet's cell can call it. Apps
+Script cannot import npm packages, such as ethers. So the script does by
+hand what the module at the repo's top folder,
+`fetch-amount-of-token-transferred.js`, does with ethers: it asks the
+chain's rpc endpoint in json-rpc, through `UrlFetchApp`. The module has
+no command; other Node code imports it, and running it does nothing.
 
 ### The Scripts
 
@@ -73,10 +70,9 @@ function a cell calls.
 #### fetch-amount-of-token-transferred.js
 
 The Sheets script's Node version: it runs
-`fetch-amount-of-token-transferred.gs` itself, unchanged, through the
-runner of crypto-price-fetchers, the owner's repo of code his projects
-share, which [Install](#install) brings, and prints what the script's cell would
-show. It is not the module of the same name at the repo's top folder,
+`fetch-amount-of-token-transferred.gs` itself, unchanged, through
+crypto-price-fetchers' runner, which [Install](#install) brings, and
+prints what the script's cell would show. It is not the module of the same name at the repo's top folder,
 which works out the same amount with ethers and has no command.
 
 #### check-token-balance.js
@@ -112,10 +108,9 @@ query, which shows its rows in Summ's app. Its code is in `summ-link/`.
 
 #### manage-api-keys.js
 
-The key manager, crypto-price-fetchers' too: it lists the api keys the top
-`config.json` names, numbered in the services' order of priority, saved or
-not, never showing a key's characters, saves each key typed, encrypted
-with your password, and asks for that order while none is saved.
+The key manager, crypto-price-fetchers' too: it saves the api keys the
+ratio chart sends, encrypted with a password you choose, and the order of
+priority of their services ([Api Keys](#api-keys)).
 
 ## Table of Contents
 
@@ -210,20 +205,17 @@ name the pools it picked.
 ## Prerequisites
 
 - A terminal, in which the tools and npm run.
-- Node 24 or later, from [nodejs.org](https://nodejs.org/), with npm, the
-  package manager that comes with it, which installs a project's packages
-  and runs the commands its `package.json` names. The repo is built and
-  tested with npm 12, on Node 24 and 26.
-- git, the version-control program, to clone the repo from GitHub, the
-  website that hosts it.
+- Node 24 or later, from [nodejs.org](https://nodejs.org/), with npm,
+  which comes with it. The repo is built and tested with npm 12, on
+  Node 24 and 26.
+- git, to clone the repo from GitHub.
 - For the amount a transaction sent in a cell: a Google account and a
   spreadsheet in Google Sheets. Apps Script itself has no versions to
   choose from: every script runs on the current one. When a script stops
   working, [Google's release notes](https://developers.google.com/apps-script/release-notes)
   may say what changed.
 - For a balance at a past block: an rpc endpoint that keeps past state,
-  such as the default, rpc.pulsechain.com, PulseChain's own public
-  endpoint.
+  such as the default, rpc.pulsechain.com.
 - For the Summ sweep: an rpc endpoint that keeps past state and offers
   the trace methods `trace_transaction` and `trace_block`, as the default
   does, and a copy of Summ's csv template.
@@ -252,33 +244,26 @@ npm ci --prefix chart-price-ratio
 npm ci --prefix check-token-balance
 ```
 
-Each installs crypto-price-fetchers from npm: it runs the Sheets
-script under Node, keeps the api keys, writes the Summ sweep's csv, and
-asks, for the ratio chart, GeckoTerminal, a service that lists the pools
-of decentralized exchanges with their prices and candles, and Moralis
-and DexTools, two services that price tokens from those pools.
+Each installs crypto-price-fetchers from npm, whose parts the tools run
+([crypto-price-fetchers](docs/architecture.md#crypto-price-fetchers)
+lists them).
 
 ### Google Sheets
 
 A sheet can run the Sheets script, `fetch-amount-of-token-transferred.gs`
 in `src/for-google-apps/check-token-balance/`, two ways: as a library, the
-owner's deployed copy, which he updates and which keeps each answer in a
-cache, or as a copy pasted into the sheet's own project, which does not
-change when the repo does and keeps no cache. A sheet with a pasted copy
-needs no wrapper: its cells call the copy's `getTokenTransferred`.
+owner's deployed copy, which keeps each answer in a cache, or as a copy
+pasted into the sheet's own project, which keeps no cache;
+[Update](#update) says how each takes a newer version. A sheet with a
+pasted copy needs no wrapper: its cells call the copy's
+`getTokenTransferred`.
 
 #### Adding the Library
 
-A sheet's project adds the library by the script's ID, which the
-[README beside the script](src/for-google-apps/check-token-balance/README.md)
-gives: the part of the library's URL after `/d/`, before the version
-number. That README gives the full deployment info too, such as:
-
-```terminal
-Version 5 on Nov 21, 2025, 4:07 PM
-Deployment ID: AKfycbyBWersgxf4_JBg40CT-h9iAwfcfC3Rj4T_3aoVtfTj1EpjLQtqH6Ac3xG7CjyGZ4c
-Library URL:  https://script.google.com/macros/library/d/1HFXEAhRh3-fSqNLzi9i-oMDLwr2aV4zp8-NNxv6moDfRDVGDgHn7BtqG/5
-```
+A sheet's project adds the library by the script's ID, the part of the
+library's URL after `/d/`, before the version number, which the
+[README beside the script](src/for-google-apps/check-token-balance/README.md#installation)
+gives, with the library's full deployment info.
 
 1. Copy the script's ID from the README beside the script.
 2. In the sheet, choose **Extensions → Apps Script**.
@@ -288,12 +273,10 @@ Library URL:  https://script.google.com/macros/library/d/1HFXEAhRh3-fSqNLzi9i-oM
    keep the identifier `FetchTokenAmountTransferredSA`, which `wrapper.gs`
    calls, and click **Add**.
 
-A cell cannot call a library's functions directly, only those of the
-sheet's own Apps Script project. So the project also needs a wrapper: a
-function of its own for each library function, which calls the library.
-Paste the tool's `wrapper.gs` into the sheet's project, as
-[Pasting a Script In](#pasting-a-script-in) describes, and call the
-wrapper's functions from cells. You can add wrappers of your own.
+The project also needs the wrapper, [wrapper.gs](#wrappergs): paste it
+into the sheet's project, as [Pasting a Script In](#pasting-a-script-in)
+describes, and call the wrapper's functions from cells. You can add
+wrappers of your own.
 
 #### Pasting a Script In
 
@@ -315,9 +298,10 @@ The ratio chart sends two api keys: Moralis's, to read two years of daily
 candles from Moralis, and DexTools', to fall back to current prices when
 the candles cannot be had. The keys are kept in
 `api-keys.json` in the repo's top folder, which git ignores, encrypted
-with a password you choose, by crypto-price-fetchers' key store, which
-keeps keys as LP Ranger keeps its own. This repo's `npm run api-keys` runs
-the store's key manager. To save the keys, from the repo's top folder:
+with a password you choose, by crypto-price-fetchers' key store
+([Private Key Security](#private-key-security)). This repo's
+`npm run api-keys` runs the store's key manager. To save the keys, from
+the repo's top folder:
 
 ```bash
 npm run api-keys
@@ -331,20 +315,19 @@ what is typed. The password is typed twice while no key is saved, and
 once after that. A program that opens the keys, the key manager among
 them, takes the password from the environment variable
 `API_KEYS_PASSWORD` when it holds one, and asks for it only when it does
-not; [`docs/engineering.md`](docs/engineering.md) says how a terminal can
-keep it there. Each key is saved only once its service takes it.
+not; [`docs/engineering.md`](docs/engineering.md#the-unlock-script) says
+how a terminal can keep it there. Each key is saved only once its service takes it.
 
 Then, while no order of priority is saved for the two services, it asks
 for one, showing what is typed, since the order is no secret: their
 numbers, highest priority first, such as `2 1` to put Moralis first.
 Enter alone keeps the order shown, which until an order is saved is the
-one `config.json` lists them in, DexTools then Moralis. The order is saved
-in `api-keys.json`, and `npm run api-keys -- rank` changes it. Where two
-services with keys can do one job, the programs ask them in that order;
-DexTools and Moralis do different jobs, so the order changes nothing the
-ratio chart does
+one `apiKeys` lists them in, DexTools then Moralis. The order is saved
+in `api-keys.json`, and `npm run api-keys -- rank` changes it. The ratio
+chart, whose two keys do different jobs, follows no order
 ([section 6 of How the Ratio Chart Decides Its Prices](docs/price-determination-rules.md#6-when-the-candles-cannot-be-had-dextools)
-says why).
+says why), so the order decides no request here;
+[Api Keys](docs/architecture.md#api-keys) gives the rule it is kept for.
 
 ---
 
@@ -366,11 +349,8 @@ git ls-remote https://github.com/nottoseethesun/pulsechain-analytics.git main
 
 `npm ci` downloads every package from npm's registry, checks each against
 the hash `package-lock.json` keeps for it, its `integrity`, and stops when
-one differs. actionlint and zizmor, the checkers of GitHub Actions
-workflow files that the lint runs, the second for security problems, are
-downloaded by crypto-price-fetchers' bins `run-actionlint` and
-`run-zizmor`, which refuse each unless its SHA-256 is the one that repo
-pins.
+one differs. The programs the lint downloads, actionlint and zizmor, are
+checked as [Lint](docs/engineering.md#lint) says.
 
 ---
 
@@ -388,8 +368,8 @@ npm ci --prefix check-token-balance
 
 The api keys, in `api-keys.json`, and your settings, in the `config.json`
 files, which git ignores, stay as they are; a newer commit's defaults
-reach you through each `config-example.json`, under the settings your
-files set. A sheet that added the library runs the version it
+reach you through each `config-example.json` but the Summ sweep's, which
+it never reads, under the settings your files set. A sheet that added the library runs the version it
 chose: to take a newer one, choose it under **Libraries** in the
 sheet's Apps Script project. A pasted copy changes only when it is pasted
 again.
@@ -436,10 +416,9 @@ covers a program of your own that installs the repo's modules from npm.
 ```
 
 In a cell, this gives the HEX that the transaction in cell A2 sent the
-wallet in cell B2. `getTokenTransferred(transaction, token, wallet)` gives how much of a
-token one PulseChain transaction sent a wallet: it reads the
-transaction's receipt and adds up the token's transfers to the wallet in
-it, cut off at 7 decimal places rather than rounded. For an amount of
+wallet in cell B2. `getTokenTransferred(transaction, token, wallet)` reads
+the transaction's receipt and adds up the token's transfers to the wallet
+in it, cut off at 7 decimal places rather than rounded. For an amount of
 2^29, 536,870,912 tokens, or more, turning it into a number can round the
 7th place. A failed read shows in the cell as an error. With the script
 pasted into the sheet's project, a cell calls the copy's
@@ -469,12 +448,12 @@ formula:
 ```
 
 With the library and the wrapper in the sheet's project, this gives the
-same amount as above. The wrapper's
-`getTokenTransferred` asks the library's caching function, which answers
-a repeated call from its cache, since a transaction's amount does not
-change once it is on the chain, and its `getTokenTransferredNoCache`
-asks without the cache. A sheet with a pasted copy of the script has no
-`getTokenTransferredNoCache`.
+same amount as above. The wrapper's `getTokenTransferred` asks the
+library's caching function, which answers a repeated call from its cache,
+and its `getTokenTransferredNoCache` asks without the cache
+([A Note on Caching](src/for-google-apps/check-token-balance/README.md#a-note-on-caching)
+says why the library caches). A sheet with a pasted copy of the script
+has no `getTokenTransferredNoCache`.
 
 #### Usage of wrapper.gs
 
@@ -497,10 +476,9 @@ Each row's own token, its contract address in column C, from the cache:
 node bin/end-user/fetch-amount-of-token-transferred.js <transaction-hash> 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 <wallet>
 ```
 
-This prints how much HEX one transaction sent a wallet.
-`bin/end-user/fetch-amount-of-token-transferred.js` runs the Sheets script under
-Node, unchanged, and prints what its cell would show, with exit code 0,
-or the script's message on stderr, with exit code 1. It asks the rpc
+This prints how much HEX one transaction sent a wallet, as the Sheets
+script's cell would show it, with exit code 0, or the script's message on
+stderr, with exit code 1. It asks the rpc
 endpoint the optional `config.json` beside the Sheets script names, or
 else the one the script is written with, PulseChain's own
 ([Configure](#configure)).
@@ -527,18 +505,15 @@ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --
 ```
 
 This prints a wallet's PLS and HEX at the start of 1 November 2026, UTC.
-`bin/end-user/check-token-balance.js`, the balance checker, prints a wallet's
-balance of each token named, at a block or at the start of a day in UTC.
-A token is named by its contract address; PLS, the chain's own coin, has
-no contract, so it is named `Pulse_Native_Gas_Token`. It reads its
-settings from the `config.json` in `check-token-balance/`, whichever
-folder it runs in.
+A token is named by its contract address; PLS has no contract, so it is
+named `Pulse_Native_Gas_Token`. The balance checker reads its settings
+from the `config.json` in `check-token-balance/`, whichever folder it
+runs in.
 
 #### Usage of check-token-balance.js
 
 The same wallet's PLS at one block, from another rpc endpoint that keeps
-past state, that of thirdweb, a company that makes tools for building
-apps on blockchains:
+past state, thirdweb's:
 
 ```bash
 node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://369.rpc.thirdweb.com
@@ -557,20 +532,17 @@ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-01-01 --
 node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27
 ```
 
-This charts the ratio of HEX's price to wrapped PLS's, day by day.
-`bin/end-user/pulse-token-ratio.js`, the ratio chart, charts the ratio of two
-PulseChain tokens' prices (token A / token B) in the terminal, even when
-no pool trades one for the other: it prices each token in USD, from a
-pool of its own. It reads the candles of GeckoTerminal, which takes no
-key, or of Moralis, which takes one. With a Moralis key saved, it asks
-which to read, Enter taking Moralis, unless `--source` names one. When
-the candles cannot be had, as when the source cannot list a token's pools
-or pairs, or gives no candles of them, it falls back to each token's
-current price from DexTools, one point, with a DexTools key saved. With
-no DexTools key saved, or when DexTools gives no price, the run stops
-with exit code 1. It reads its settings from the
-`config.json` in `chart-price-ratio/`, whichever folder it runs in.
-[Its README](chart-price-ratio/README.md) covers how it picks each pool.
+This charts the ratio of HEX's price to wrapped PLS's, day by day. The
+ratio chart prices each token in USD, from a pool of its own, so no pool
+need trade one for the other. It reads the candles of GeckoTerminal,
+which takes no key, or of Moralis, which takes one: with a Moralis key
+saved, it asks which to read, unless `--source` names one. When the
+candles cannot be had, it falls back to each token's current price from
+DexTools; with no DexTools key saved, it stops, with exit code 1.
+[How the Ratio Chart Decides Its Prices](docs/price-determination-rules.md)
+gives each rule, and when a run stops with no ratio. The chart reads its
+settings from the `config.json` in `chart-price-ratio/`, whichever folder
+it runs in ([its README](chart-price-ratio/README.md)).
 `npm start -- <options>`, in `chart-price-ratio/`, runs the same command
 line.
 
@@ -598,26 +570,36 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-
 ```
 
 This sweeps a wallet's October 2026 against two saved pages of Summ's
-results. `bin/end-user/summ-sweep.js`, the Summ sweep, which `npm run summ-sweep` runs,
-compares a wallet's history on PulseChain, read from the chain alone,
-with its records in Summ, and writes a csv of rows for what Summ lacks
-and a report, as json, of what to fix. It reads its settings from the
-folder it runs in, the repo's top folder. It needs three things:
+results: it writes a csv of rows for what Summ lacks and a report, as
+json, of what to fix. The Summ sweep reads its settings from the folder
+it runs in, the repo's top folder. It needs three things:
 
 - the owner's settings in `summ-sweep/config.json`
   ([Configure](#configure));
 - Summ's rows of the wallet on PulseChain over the days the sweep reads,
   from 00:00:00 UTC on the first to 23:59:59 UTC on the last, saved to
-  files a page at a time, in `summ-sweep/input/`, from Summ's connector
-  for Claude, Anthropic's AI assistant, which reaches Summ through it.
+  files a page at a time, in `summ-sweep/input/`, from Summ's connector.
+  **From the first page you save until the sweep has run, don't sync the
+  wallet in Summ, and don't edit its rows**: don't change one, add one,
+  merge some or delete one, by hand or through Summ's connector. Each page
+  is a query of its own, asked when it is saved, so a change between two
+  pages can shift a row onto a page already saved, and then no saved page
+  holds it. The sweep would find that transaction missing from Summ, and
+  book it in the csv or ask about it; imported, the csv would put it in
+  Summ a second time. The checks of the pages notice such a change only
+  when it changes how many rows Summ holds
+  ([What the Sweep Reads](docs/architecture.md#what-the-sweep-reads)).
+  A sync after the last page is saved brings transactions the pages lack:
+  given the time that sync reached in `--summ-synced-to`, the sweep would
+  book them as missing too.
   The rows include those Summ hides, marked spam, ignored or dust, which
   the connector leaves out unless asked (`includeHidden`): a leg Summ
   holds in a hidden row that the pages leave out is booked again, as one
   Summ lacks. [summ-pages.js](#summ-pagesjs-1) checks such a set of pages
   and copies it into `summ-sweep/input/`;
-- the time up to which Summ's sync has read the wallet's transactions,
-  which `--summ-synced-to` takes, since Summ's connector gives an
-  account's last sync as a date alone. The connector's list of syncs
+- the time, in UTC, up to which Summ's sync has read the wallet's
+  transactions, which `--summ-synced-to` takes, since Summ's connector
+  gives an account's last sync as a date alone. The connector's list of syncs
   gives each sync of the wallet on PulseChain with its date, newest
   first; the last sync its list of accounts gives an account can be older
   than the newest sync of the account's wallet there.
@@ -656,13 +638,14 @@ This checks that three pages of Summ's results, saved from one query of
 Summ's connector, are whole, sums up their rows, and copies them into
 `summ-sweep/input/` as `summ-results-my-wallet-2026-page-1.txt` to
 `summ-results-my-wallet-2026-page-3.txt`, then lists the copies as the
-sweep's `--summ-results` takes them. `bin/end-user/summ-pages.js`, the
-page tool, which `npm run summ-pages` runs, does three jobs, each asked
-for by an option of its own, alone or together:
+sweep's `--summ-results` takes them. The page tool does three jobs, each
+asked for by an option of its own, alone or together:
 
 - `--check`: the pages are whole, as the Summ sweep needs them: none
   missing or given twice, each holding the rows it says it returned, and
-  all agreeing on Summ's total, which their rows add up to;
+  all agreeing on Summ's total, which their rows add up to, though pages
+  saved while Summ's rows changed can pass it
+  ([summ-sweep.js](#summ-sweepjs-1));
 - `--summarize`: the number of rows, of the transactions on the chain
   they belong to and of the rows entered by hand, the earliest and latest
   of their times, and the count of each tag Summ writes after a row's
@@ -704,9 +687,9 @@ filter, in
 Summ's filter language, as JSON; the time of each of the filter's date
 rules, in UTC; the link's order, page size and page; and the query of
 Summ's connector that saves those rows for the Summ sweep, hidden rows
-included. `bin/end-user/summ-link.js`, the link tool, which
-`npm run summ-link` runs, reads Summ's address from
-`summ-link/config-example.json` ([Configure](#configure)).
+included. The link tool reads Summ's address from
+`summ-link/config-example.json`, with your `summ-link/config.json` laid
+over it ([Configure](#configure)).
 
 #### Usage of summ-link.js
 
@@ -726,12 +709,9 @@ explains how it works.
 npm run api-keys
 ```
 
-This lists each key the project's `apiKeys` names, numbered in the
-services' order of priority, saved or not, never showing its characters,
-with a question for each one not saved, and then, while no order of
-priority is saved, a question for one ([Api Keys](#api-keys)):
-`bin/end-user/manage-api-keys.js`, which `npm run api-keys` runs, is
-crypto-price-fetchers' key manager.
+This lists the api keys, asks for each one not saved, and asks for the
+services' order of priority while none is saved, as
+[Api Keys](#api-keys) describes.
 
 #### Usage of manage-api-keys.js
 
@@ -773,14 +753,13 @@ program for each use.
 The tools run as they come, but for the Summ sweep, which needs the
 owner's settings in `summ-sweep/config.json`, with the path of his Summ
 csv template set. A settings file changes how
-a tool runs. Each file is JSON, checked against its JSON Schema, a description of the keys
-the file may hold and the kind of value each takes, before the tool takes
-any setting: a key the tool does not read, or a value of the wrong kind,
+a tool runs. Each file is JSON, checked against its JSON Schema before the
+tool takes any setting: a key the tool does not read, or a value of the wrong kind,
 stops the run, with every problem listed, one line each.
 
 | File | Read by | Holds |
 | ---- | ------- | ----- |
-| `config.json`, at the repo's top, optional, which git ignores | the key store, the Summ sweep and `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in `config-example.json` |
+| `config.json`, at the repo's top, optional, which git ignores | the key store, the Summ sweep and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in `config-example.json` |
 | `chart-price-ratio/config.json`, optional, which git ignores | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
 | `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
@@ -789,13 +768,17 @@ stops the run, with every problem listed, one line each.
 
 Beside each `config.json` is a `config-example.json`, which git keeps,
 holding its settings with their default values, or, for the Summ
-sweep's, made-up ones that show the shape. Each tool reads its example
-as its shipped defaults, and each setting in its `config.json` takes the
-place of the same one there, so that file needs only the settings you
-change. Without one, each tool but the Summ sweep runs on its shipped
-defaults. To change a setting, copy the example to `config.json`, beside
-it, and edit the copy. For `summ-sweep/config.json`, your own paths and
-lists, copy its example the same way and change what you need.
+sweep's, made-up ones that show the shape. Each `config.json` but the
+Summ sweep's is laid over its example, which its tools read as their
+shipped defaults: each setting in it takes the place of the same one
+there, so it needs only the settings you change, and without it the
+tools run on the shipped defaults. To change a setting, copy the example
+to `config.json`, beside it, edit that setting in the copy, and delete
+the ones you leave as they are, so that a newer commit's defaults of
+those reach you ([Update](#update)). The Summ sweep reads
+`summ-sweep/config.json` alone, never its example, and stops without it:
+copy the example to it, and put your own path and lists in place of the
+made-up ones.
 [Settings Files](docs/architecture.md#settings-files) explains the
 schemas.
 
@@ -804,11 +787,10 @@ schemas.
 ## Lint & Test
 
 The gate, LP Ranger's, runs the lint, the tests and the security audits,
-and must pass before every commit and push. The lint runs ESLint, which
-checks JavaScript against rules; markdownlint, which checks the form of
-Markdown files; the check of Prettier, a program that formats code;
-actionlint; zizmor; and knip, which finds files nothing uses. From the
-repo's top folder, after the installs of [Node](#node):
+and must pass before every commit and push. The lint runs ESLint,
+markdownlint, Prettier's check, actionlint, zizmor and knip
+([Lint](docs/engineering.md#lint)). From the repo's top folder, after the
+installs of [Node](#node):
 
 ```bash
 npm run lint      # the linters above
@@ -821,16 +803,17 @@ stand-ins on the computer. The system test of the package on npm, which
 asks npm's registry, runs only when asked, with `npm run test:lxd`
 ([The System Test of the Package](docs/publish-to-npm.md#the-system-test-of-the-package)).
 The Sheets script also holds test functions that run only in
-Apps Script, by hand; [`docs/engineering.md`](docs/engineering.md) sets
-the two kinds apart.
+Apps Script, by hand;
+[`docs/engineering.md`](docs/engineering.md#how-the-sheets-script-is-tested)
+sets the two kinds apart.
 
 ### Optional: the Ratio Chart's Questions at a Terminal, by Hand
 
 At a terminal, the ratio chart asks which source to read when a Moralis
 key is saved and no `--source` names one, and the key store then asks
-for the password of the keys. A terminal shows each key typed unless the
-program reading it turns the terminal's raw mode on, which both prompts
-do. The tests run on Node alone, so they answer the questions at a
+for the password of the keys. Both prompts turn the terminal's raw mode
+on: the chart's question then writes back each key typed, and the key
+store's password prompt writes back none. The tests run on Node alone, so they answer the questions at a
 stand-in terminal (`test/helpers/stand-in-terminal-preload.js`), which
 checks that each prompt turns raw mode on and then off, but not what a
 real terminal shows. To see that, with a Moralis key saved by
@@ -844,8 +827,9 @@ from the repo's top folder:
 2. Press Enter, which takes Moralis. It asks for the password of the api
    keys; type it: the terminal shows nothing typed, and the chart is
    drawn from Moralis's candles.
-3. Run the same command again, and answer 2. It asks for no password,
-   and the chart is drawn from GeckoTerminal's candles.
+3. Run the same command again, and answer 2, which the terminal shows.
+   It asks for no password, and the chart is drawn from GeckoTerminal's
+   candles.
 
 ---
 
@@ -870,16 +854,18 @@ be opened: delete `api-keys.json` and save each key again with
 
 ## Development
 
-The repo follows the coding standards of LP Ranger: its `CLAUDE.md` and
-everything under its `docs/claude/`.
+A change to the repo follows the coding standards that
+[`docs/engineering.md`](docs/engineering.md) names.
 
 ### Node Versions of the Sheets Scripts
 
-A Google Apps Script here can have a Node version in `bin/end-user/`, of the same
-name ending in `.js`, which runs the same `.gs` file under Node, unchanged,
-through crypto-price-fetchers' runner, so the two give the same answers.
+A Google Apps Script here can have a Node version in `bin/end-user/`, of
+the same name ending in `.js`, such as
+[fetch-amount-of-token-transferred.js](#fetch-amount-of-token-transferredjs),
+the Node version of
 `src/for-google-apps/check-token-balance/fetch-amount-of-token-transferred.gs`
-has one, `bin/end-user/fetch-amount-of-token-transferred.js`; the
+([The Amount a Transaction Sent](docs/architecture.md#the-amount-a-transaction-sent)
+says how it runs the script); the
 [README beside the script](src/for-google-apps/check-token-balance/README.md)
 says how a Node program uses it.
 
@@ -891,8 +877,7 @@ The `docs/` folder holds seven references:
 - [`docs/price-determination-rules.md`](docs/price-determination-rules.md):
   how the ratio chart decides its prices.
 - [`docs/engineering.md`](docs/engineering.md): the files, the gates, the
-  tests and CI: the checks GitHub runs, through its GitHub Actions
-  service, on each pull request and each push to `main`.
+  tests and CI.
 - [`docs/project-commands.md`](docs/project-commands.md): every command,
   with its flags and an example.
 - [`docs/run-programmatically.md`](docs/run-programmatically.md): the
@@ -918,16 +903,17 @@ the full text.
 ## Road Map
 
 Have no expectation that these items will be done. They are presented
-for the purpose of future focus. No bug is known.
+for the purpose of future focus.
+[Known Bugs](docs/engineering.md#known-bugs) lists the bugs known.
 
 ### Nice to Have's
 
-These are refinements, not bugs: the tools work correctly today, and
-each item below is a change considered and deliberately deferred.
+These are refinements, not bugs: each item below is a change considered
+and deliberately deferred.
 
 | Item | Description |
 | ---- | ----------- |
-| [Share LP Ranger's Code Through a Project of Its Own](docs/roadmap/nice-to-haves/project_share_lp_ranger_code.md) | LP Ranger, the owner's bot that manages his 9mm V3 liquidity positions, is not a dependency of this repo, so the Summ sweep reads the position manager's liquidity events with a second copy of LP Ranger's reading, and `wallet-history/` holds second copies of LP Ranger's nonce search and request pacing. A project of its own, which both install, would hold one copy. |
+| [Share LP Ranger's Code Through a Project of Its Own](docs/roadmap/nice-to-haves/project_share_lp_ranger_code.md) | LP Ranger is not a dependency of this repo, so the Summ sweep reads the position manager's liquidity events with a second copy of LP Ranger's reading, and `wallet-history/` holds second copies of LP Ranger's nonce search and request pacing. A project of its own, which both install, would hold one copy. |
 
 ---
 

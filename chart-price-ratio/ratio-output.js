@@ -5,12 +5,12 @@
  *
  * The chart draws one column for each point, and spans at least
  * `MIN_CHART_COLUMNS` columns: its x-axis spaces four to ten dates under
- * its columns, each date ten characters wide, or sixteen with its hour, and
- * fewer columns leave the dates no room. A series of fewer points is drawn
- * wider: each point takes the same number of columns, and the columns
- * between two points step from the one's ratio to the other's, so the line
- * joins them straight. A run of one point, a current price, prints no
- * chart.
+ * its columns, or one under each point of a series of two or three, each
+ * date ten characters wide, or sixteen with its hour, and fewer columns
+ * leave the dates no room. A series of fewer points is drawn wider: each
+ * point takes the same number of columns, and the columns between two
+ * points step from the one's ratio to the other's, so the line joins them
+ * straight. A single point prints no chart.
  */
 
 import asciichart from "asciichart";

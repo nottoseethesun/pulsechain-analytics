@@ -3,7 +3,7 @@
  * receipt shows, and what only a trace shows.
  * @module wallet-history/coin-flows
  *
- * What: PLS, the chain's own coin, leaves no Transfer log when it moves.
+ * What: PLS leaves no Transfer log when it moves.
  * A transaction the wallet sends spends the PLS it carries, its value,
  * and its gas, which the receipt gives as the gas used times the price
  * paid per unit. A contract the transaction calls can also send PLS back
@@ -30,8 +30,7 @@
  * for on its own, in its turn of the trace lane
  * (`wallet-history/trace-lane.js`), since an endpoint can limit its trace
  * methods apart from its other requests. Tracing needs an endpoint that
- * offers `trace_transaction`, as
- * rpc.pulsechain.com, PulseChain's own public endpoint, does.
+ * offers `trace_transaction`, as rpc.pulsechain.com does.
  *
  * Fit: `walletCoinInflows` (`wallet-history/coin-inflows.js`) sets the
  * changes these transactions made against the wallet's balance, to find

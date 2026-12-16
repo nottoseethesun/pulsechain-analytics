@@ -10,8 +10,8 @@
  * defaults: every setting, each with its default, so no default is
  * written in the code. A setting in `config.json` takes the place of the
  * same one there. crypto-price-fetchers' shared reader of settings files
- * (`crypto-price-fetchers/lib/settings-file`), which every tool of the
- * owner's projects reads its settings with, reads each file and holds it
+ * (`crypto-price-fetchers/lib/settings-file`), which every tool of this
+ * repo reads its settings with, reads each file and holds it
  * to `SETTINGS_SCHEMA`, built from crypto-price-fetchers' kinds of value
  * (`crypto-price-fetchers/lib/settings-schema`), as LP Ranger checks its
  * settings: a file that is not JSON, a key the schema does not name, or a

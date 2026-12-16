@@ -12,8 +12,8 @@
  * Summ moves its app.
  *
  * How: crypto-price-fetchers' shared reader of settings files
- * (`crypto-price-fetchers/lib/settings-file`), which every tool of the
- * owner's projects reads its settings with, reads each file and holds it
+ * (`crypto-price-fetchers/lib/settings-file`), which every tool of this
+ * repo reads its settings with, reads each file and holds it
  * to `LINK_SETTINGS_SCHEMA`, built from crypto-price-fetchers' kinds of
  * value (`crypto-price-fetchers/lib/settings-schema`): a file that is not
  * JSON, a key the schema does not name, or an address that is no http or

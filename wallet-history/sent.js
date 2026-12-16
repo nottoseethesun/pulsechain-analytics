@@ -18,9 +18,11 @@
  * keeping the transactions the wallet sent. A count at a past block needs
  * an endpoint that keeps past state: rpc.pulsechain.com does;
  * publicnode's does not. LP Ranger's wallet report searches the same way
- * (`walletTransactionsIn`), but its file loads LP Ranger's settings as it
- * loads, and LP Ranger cannot change, so this is a second copy of that
- * search rather than an import.
+ * (`walletTransactionsIn`, in
+ * `util/bookkeeping/coins-in-transactions-on-wallet/chain.js`, at release
+ * 0.9.11), but its file loads LP Ranger's settings as it loads, and LP
+ * Ranger cannot change, so this is a second copy of that search rather
+ * than an import.
  *
  * Fit: a sweep of a wallet reads the gas each of these transactions paid
  * and the PLS it sent, and traces each for PLS handed back to the wallet

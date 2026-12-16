@@ -27,6 +27,7 @@ import {
   CLOSES_A,
   CLOSES_B,
   DEXTOOLS_ANSWERS,
+  DEXTOOLS_KEY,
   geckoAnswers,
   MORALIS_CHECK_URL,
   MORALIS_KEY,
@@ -216,6 +217,19 @@ describe("pulse-token-ratio.js, reading Moralis's candles", () => {
       /there is no terminal to ask which: name one with --source moralis or --source geckoterminal\.\n/,
     );
     assert.deepEqual(run.requests, []);
+  });
+
+  it("in DexTools-only mode, with a Moralis key saved and no terminal to ask at, asks no question and reads DexTools alone", () => {
+    const run = runChart([TOKEN_A, TOKEN_B, "--useDexToolsOnly"], {
+      answers: DEXTOOLS_ANSWERS,
+      keyFile: keys.both,
+      env: { API_KEYS_PASSWORD: PASSWORD, STAND_IN_WEB_KEY: DEXTOOLS_KEY },
+    });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /Source: DexTools/);
+    assert.ok(run.requests.length > 0);
+    assert.ok(run.requests.every(({ url }) => url.includes("dextools")));
+    assertKeysNotShown(run);
   });
 
   it("with --source geckoterminal, reads GeckoTerminal's candles though a Moralis key is saved, opening no key", () => {

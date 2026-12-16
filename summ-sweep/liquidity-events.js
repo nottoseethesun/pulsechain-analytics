@@ -18,9 +18,8 @@
  * topics, the event's and the NFT id. The position manager's other logs,
  * an NFT's Transfer and Approval, carry four topics, and are passed over.
  * The receipts are those the sweep read for the wallet's history, so no
- * endpoint is asked again. This is a second copy of how LP Ranger, the
- * owner's bot that manages his 9mm V3 liquidity positions, reads these
- * events, in `liquidityEvent` of its bookkeeping tool,
+ * endpoint is asked again. This is a second copy of how LP Ranger reads
+ * these events, in `liquidityEvent` of its bookkeeping tool,
  * `util/bookkeeping/coins-in-transaction.js`, at release 0.9.12: LP Ranger
  * is not a dependency of this repo, and is never changed from here.
  * Breaking the reading out into a project both install is a nice-to-have

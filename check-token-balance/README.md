@@ -1,8 +1,10 @@
 # Token Balance Checker
 
 Finds how much of each token a PulseChain wallet held, at a block or at the
-start of a UTC date. Each token is named by its contract address. PLS, the
-native gas token, has no contract, so it is named `Pulse_Native_Gas_Token`.
+start of a UTC date. Each token is named by its contract address. PLS has
+no contract, so it is named `Pulse_Native_Gas_Token`. The tools and terms
+this README names without introducing them are in the repo's
+[`docs/glossary.md`](../docs/glossary.md).
 A balance at a past block needs an archive node, since other nodes keep
 only the chain's recent state.
 
@@ -16,12 +18,10 @@ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --
 
 Run from the repo's top folder, this prints the PLS and the HEX of the
 wallet `<wallet>` stands for at the start of 1 November 2026, UTC. The
-checker runs on Node, the program that runs JavaScript outside a browser.
-In this folder, `npm ci` (npm is Node's package manager) installs its
-packages, at the versions `package-lock.json` keeps. It runs through its
-start file, `bin/end-user/check-token-balance.js`, in the repo's
-`bin/end-user/`, the folder of the programs only an end user runs, and
-reads its settings here whichever folder it runs in: the shipped
+checker runs on Node. In this folder, `npm ci` installs its packages, at
+the versions `package-lock.json` keeps. It runs through its start file,
+`bin/end-user/check-token-balance.js`, and reads its settings here
+whichever folder it runs in: the shipped
 defaults in `config-example.json`, with `config.json` laid over them.
 
 ### Usage of check-token-balance.js
@@ -31,8 +31,7 @@ of its common uses and its exit codes, and the file header in `index.js`
 gives the details.
 
 The same wallet's PLS at one block, from another rpc endpoint that keeps
-past state, that of thirdweb, a company that makes tools for building
-apps on blockchains:
+past state, thirdweb's:
 
 ```bash
 node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens Pulse_Native_Gas_Token --rpc https://369.rpc.thirdweb.com

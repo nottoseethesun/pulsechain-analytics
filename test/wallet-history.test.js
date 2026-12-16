@@ -48,7 +48,7 @@ const POOL = getAddress(`0x${"cc".repeat(20)}`);
 /** A token. */
 const TOKEN = getAddress(`0x${"dd".repeat(20)}`);
 
-/** WPLS, PulseChain's wrapped PLS. */
+/** The contract of WPLS. */
 const WPLS = "0xA1077a294dDE1B09bB078844df40758a5D0f9a27";
 
 /**

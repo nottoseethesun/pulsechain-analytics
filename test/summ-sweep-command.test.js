@@ -243,7 +243,7 @@ describe("runSummSweep", () => {
     assert.equal(run.chainMade, false);
   });
 
-  it("refuses one address written twice in different letter cases, as a key and in a list, before it reads the chain", async () => {
+  it("refuses one address written twice in different letter cases, as two keys of one object and as two items of one list, before it reads the chain", async () => {
     const top = repo();
     const ownerFile = path.join(top, "summ-sweep", "config.json");
     const owner = JSON.parse(fs.readFileSync(ownerFile));
@@ -265,6 +265,23 @@ describe("runSummSweep", () => {
       /summ-sweep\/config\.json → spamTokens must be a list of addresses, each once/,
     );
     assert.equal(run.chainMade, false);
+  });
+
+  it("takes the owner's addresses in any letter case, a mixed case whose checksum fails among them, each put in EIP-55's case", () => {
+    const top = repo();
+    const ownerFile = path.join(top, "summ-sweep", "config.json");
+    const owner = JSON.parse(fs.readFileSync(ownerFile));
+    const failedChecksum = `0xa${WPLS.slice(3)}`;
+    owner.ownWallets = { [failedChecksum]: "Mine" };
+    owner.spamTokens = [WPLS.toLowerCase()];
+    owner.incomeTokens = [WPLS.toUpperCase().replace("0X", "0x")];
+    fs.writeFileSync(ownerFile, JSON.stringify(owner));
+
+    const { owner: read } = readSweepSettings(top);
+
+    assert.deepEqual(read.ownWallets, { [WPLS]: "Mine" });
+    assert.deepEqual(read.spamTokens, [WPLS]);
+    assert.deepEqual(read.incomeTokens, [WPLS]);
   });
 
   it("refuses a token's empty list of symbols in Summ in words that ask for one or more", () => {

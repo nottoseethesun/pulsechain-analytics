@@ -6,15 +6,16 @@
  *
  * What: a trace replays a transaction, or every transaction of a block,
  * call by call, and an endpoint can limit its trace methods apart from its
- * other requests. rpc.pulsechain.com, PulseChain's own public endpoint,
- * takes the history's other requests at the shared spacing, 222
- * milliseconds as shipped, but refuses trace requests sent that close
- * together, with http status 429 and json-rpc error -32005, "rate limit
- * exceeded for trace and debug methods". A wallet's history traces each
- * transaction the wallet sent (`trace_transaction`) and each block that
- * paid it PLS from elsewhere (`trace_block`), one after another.
- * `traceLane` gives those requests a lane of their own, whose turns are a
- * least time apart: the chain's `traceSpacingMs`.
+ * other requests. rpc.pulsechain.com takes the history's other requests
+ * at the shared spacing, the chain's `requestSpacingMs`, shipped as 222
+ * milliseconds in the top `config-example.json`, but refuses trace
+ * requests sent that close together, with http status 429 and json-rpc
+ * error -32005, "rate limit exceeded for trace and debug methods". A
+ * wallet's history traces each transaction the wallet sent
+ * (`trace_transaction`) and each block that paid it PLS from elsewhere
+ * (`trace_block`), one after another. `traceLane` gives those requests a
+ * lane of their own, whose turns are a least time apart: the chain's
+ * `traceSpacingMs`.
  *
  * How: the lane is a paced provider (`wallet-history/paced-provider.js`)
  * whose provider sends each request through the paced provider every

@@ -3,8 +3,11 @@
  * in `chart-price-ratio/` and in `check-token-balance/`: crypto-price-fetchers
  * from npm, by the same range of its versions in all three, as every other
  * package, and none from git or a url, which npm 12 refuses; no install
- * script for npm 12 to run or skip; and the repo's licence, named alike
- * wherever it is named.
+ * script for npm 12 to run or skip; the oldest supported major of Node,
+ * named alike as a minimum in each package.json's `engines`, in the root
+ * entry of each lockfile, and in the `@requires` line of
+ * `fetch-amount-of-token-transferred.js`; and the repo's licence, named
+ * alike wherever it is named.
  * @module test/dependencies.test
  */
 
@@ -117,6 +120,48 @@ describe("the dependencies", () => {
       }
       assert.equal(Object.hasOwn(readPackage(folder), "allowScripts"), false);
     }
+  });
+});
+
+describe("the versions of Node", () => {
+  it("are named alike as a minimum in each package.json's engines and each lockfile's root entry, the oldest supported major, and in the @requires line of fetch-amount-of-token-transferred.js", () => {
+    const named = readPackage().engines?.node;
+    const match = /^>=(\d+)$/.exec(named) ?? /^>=(\d+)\.\d+$/.exec(named);
+    assert.notEqual(match, null, `engines names ${named}`);
+    const ci = fs.readFileSync(
+      path.join(REPO_TOP, ".github", "workflows", "ci.yml"),
+      "utf8",
+    );
+    const oldest =
+      /- check: check-oldest-nodejs-supported\n\s+node-version: "(\d+)"/.exec(
+        ci,
+      );
+    assert.notEqual(
+      oldest,
+      null,
+      "ci.yml names no node-version for check-oldest-nodejs-supported",
+    );
+    assert.equal(
+      match[1],
+      oldest[1],
+      "engines' minimum is the major ci.yml's check-oldest-nodejs-supported runs",
+    );
+    for (const folder of PACKAGE_FOLDERS) {
+      assert.equal(readPackage(folder).engines?.node, named, folder);
+      assert.equal(
+        readLock(folder).packages[""].engines?.node,
+        named,
+        `${folder}/package-lock.json`,
+      );
+    }
+    const module = fs.readFileSync(
+      path.join(REPO_TOP, "fetch-amount-of-token-transferred.js"),
+      "utf8",
+    );
+    assert.ok(
+      module.includes(`\n * @requires Node ${match[1]} or later,`),
+      `fetch-amount-of-token-transferred.js has no line "@requires Node ${match[1]} or later,"`,
+    );
   });
 });
 

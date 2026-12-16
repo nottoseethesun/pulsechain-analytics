@@ -72,6 +72,11 @@ export const TRANSFER_CASES = [
     amount: 250,
   },
   {
+    name: "keeps all 7 decimal places of an amount just below 2^29 tokens, 536,870,911.9999999",
+    chain: () => standInChain(5368709119999999n, { decimals: 25 }),
+    amount: 536870911.9999999,
+  },
+  {
     name: "gives the amount of a token whose decimals are above 80",
     chain: () => standInChain(10n ** 59n, { decimals: 81 }),
     amount: 0.0001,

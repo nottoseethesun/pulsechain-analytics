@@ -185,6 +185,23 @@ describe("parseSummResults", () => {
     );
   });
 
+  it("takes pages saved across a change that kept Summ's total, since its checks compare counts, not rows: a row the change moved off both pages is missing from them", () => {
+    const rowOf = (n) => ({
+      ...row,
+      hash: `0x${String(n).repeat(64)}`,
+      actionId: String(n).repeat(24),
+    });
+    const rows = parseSummResults([
+      summPage({ page: 1, pages: 2, rows: [rowOf(1), rowOf(2)], total: 4 }),
+      summPage({ page: 2, pages: 2, rows: [rowOf(4), rowOf(5)], total: 4 }),
+    ]);
+
+    assert.deepEqual(
+      rows.map((one) => one.actionId),
+      [1, 2, 4, 5].map((n) => String(n).repeat(24)),
+    );
+  });
+
   it("refuses a missing page, a page given twice, a short page, and a file that is no page", () => {
     const one = summPage({ page: 1, pages: 2, rows: [row] });
 

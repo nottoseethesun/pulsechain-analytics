@@ -8,16 +8,20 @@
  * symbols in Summ and in a csv, where they differ from its contract's
  * own. `ownerLists` reads them into lookups by address, and `csvSymbolOf`
  * gives the symbol a token takes in a csv: the owner's, or else its
- * contract's, unless that is blank or PLS, the chain's own coin's, which
+ * contract's, unless that is blank or PLS, which
  * the Summ csv utility refuses on a token's row, as a token that names
  * itself PLS to pass for the coin can. Such a token has no symbol for the
  * csv until the owner's settings give one (`symbolLack` says why).
  *
- * How: the sweep holds every address in EIP-55's mixed case, so every
- * address in the lists is put in that case as it is read; an address
- * written in mixed case with a wrong checksum is refused, as ethers'
- * `getAddress` refuses it. A list the settings leave out is empty: a leg
- * it would have settled becomes a question for the owner, never a guess.
+ * How: the sweep holds every address in EIP-55's mixed case.
+ * crypto-price-fetchers' shared reader has put every address in the lists
+ * in that case, from any letter case it was written in, a mixed case whose
+ * checksum fails among them (`summ-sweep/settings.js`), and `ownerLists`
+ * puts each in that case again with ethers' `getAddress`, for a caller
+ * that skips the reader, as the gap rules' test does: `getAddress` takes
+ * small letters or capitals, and refuses a mixed case whose checksum
+ * fails. A list the settings leave out is empty: a leg it would have
+ * settled becomes a question for the owner, never a guess.
  *
  * Fit: `summ-sweep/sweep.js` reads the lists once, `summ-sweep/match.js`
  * reads Summ's symbols from them, and `summ-sweep/gap-rules.js` the rest.

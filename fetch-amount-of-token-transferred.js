@@ -1,8 +1,7 @@
 /**
  * @fileoverview
- * This is a module for programs on Node, the program that runs JavaScript outside a browser: it reads the Pulsechain
- * blockchain (a fork of Ethereum) with ethers.js, a library for talking to Ethereum-style chains. Running this file
- * alone does nothing; other code imports its function.
+ * This is a module for programs on Node: it reads the PulseChain blockchain with ethers.js. Running this file alone does
+ * nothing; other code imports its function.
  * It provides a function to read how much of a specific ERC-20 token one transaction transferred to a given wallet address.
  * It reads the transaction's own receipt and adds up the token's Transfer events to the wallet in it. The receipt holds
  * that transaction's events alone, so another transaction in the same block never counts, and it needs no archive node,
@@ -11,8 +10,7 @@
  * @requires Node 24 or later, as the repo's package.json says
  * @requires ethers.js, which the repo's package.json lists among its dependencies, so `npm ci` installs it, as an
  *   install of the package from npm does
- * @requires crypto-price-fetchers, the owner's repo of code his projects share, which `npm ci` installs: its Summ csv
- *   utility's `decimalFromRaw` writes the amount for any decimals from 0 to 255, as a token's uint8 holds them
+ * @requires crypto-price-fetchers, which `npm ci` installs: its Summ csv utility's `decimalFromRaw` writes the amount for any decimals from 0 to 255, as a token's uint8 holds them
  *
  * How to use:
  * 1. Install dependencies: run `npm ci` in the repo's top folder.
@@ -144,7 +142,7 @@ function cutOffDecimals(wholeTokens) {
  * @param {string} walletAddress - The wallet address to check transfers to (e.g., '0x61C8D2DeE20F8e303B999D485cFa577054196B40').
  * @param {string} [rpcEndpoint] - The rpc endpoint to ask; when absent, the one the repo's top settings name (`readChainSettings`)
  * @returns {Promise<number>} The amount, cut off at 7 decimal places, or 0 if the transaction transferred none of the token to the wallet.
- * @throws {Error} When a read fails or the transaction is not found, or when the top settings are refused.
+ * @throws {Error} When the token or the wallet is not 0x and 40 hex digits, when a read fails or the transaction is not found, or when the top settings are refused.
  */
 export async function getTokenTransferred(
   txId,

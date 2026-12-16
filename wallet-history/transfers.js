@@ -18,8 +18,7 @@
  * wrapped coin's Deposit or Withdrawal for the wallet. A transfer from the
  * wallet to itself is found by both of the first two, and kept once. Each
  * span of the range is searched in its own turn, no wider than the
- * endpoint takes. The explorer, the website that shows PulseChain's
- * blocks and transactions, is not asked: its lists are a copy its own
+ * endpoint takes. The explorer is not asked: its lists are a copy its own
  * indexer makes, which nothing holds to the chain, where the logs are the
  * chain's own record.
  *

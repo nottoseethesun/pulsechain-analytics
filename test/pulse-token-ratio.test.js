@@ -141,18 +141,25 @@ describe("pulse-token-ratio.js", () => {
     assert.ok(run.requests.every(({ url }) => !url.includes("dextools")));
   });
 
-  it("in DexTools-only mode, asks DexTools alone, with the key saved", () => {
+  it("in DexTools-only mode, asks DexTools alone, with the key saved, and prints its one ratio with no chart", () => {
     const run = runChart([TOKEN_A, TOKEN_B, "--useDexToolsOnly"], {
       answers: DEXTOOLS_ANSWERS,
       keyFile,
       env: { API_KEYS_PASSWORD: PASSWORD, STAND_IN_WEB_KEY: DEXTOOLS_KEY },
     });
     assert.equal(run.status, 0, run.stderr);
+    assert.ok(run.requests.length > 0);
+    assert.ok(run.requests.every(({ url }) => url.includes("dextools")));
+    assert.ok(run.requests.every(({ sentKey }) => sentKey));
     assert.match(
       run.stdout,
       /Token A \/ Token B ratio \(current, current only\) - Source: DexTools/,
     );
     assert.match(run.stdout, /Current ratio: 5\.000000000000\n/);
+    assert.match(
+      run.stdout,
+      /\(Single data point - no historical chart available\)\n/,
+    );
     assertKeysNotShown(run);
   });
 

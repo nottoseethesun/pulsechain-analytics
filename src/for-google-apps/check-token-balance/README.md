@@ -3,12 +3,13 @@
 ## Overview
 
 `fetch-amount-of-token-transferred.gs`, a script for Google Sheets,
-Google's spreadsheet app, written in Apps Script, Google's platform for
-scripts that run inside its apps, gives, in a sheet's cell, how much of a
-token one PulseChain transaction sent a wallet:
+written in Apps Script, gives, in a sheet's cell, how much of a token one
+PulseChain transaction sent a wallet:
 `getTokenTransferred(transaction, token, wallet)`. It reads the
 transaction's receipt and adds up the token's transfers to the wallet in
 it. `wrapper.gs` is what a sheet pastes into its own project to call it.
+The tools and terms this README names without introducing them are in
+the repo's [`docs/glossary.md`](../../../docs/glossary.md).
 
 ## Pre-requisites
 
@@ -37,23 +38,23 @@ Library URL:  https://script.google.com/macros/library/d/1HFXEAhRh3-fSqNLzi9i-oM
 
 ## The Node Version
 
-`bin/end-user/fetch-amount-of-token-transferred.js`, in the repo's
-`bin/end-user/`, the folder of the programs only an end user runs, runs
-`fetch-amount-of-token-transferred.gs` itself, unchanged, under Node, the
-program that runs JavaScript outside a browser, so it answers as
-`getTokenTransferred` does in a sheet, from a Node program or the command
-line ([Run](#run)). It needs no wrapper: a Node program imports it
-directly. npm, Node's package manager, installs the repo's packages with
-`npm ci`, and the Node version runs from the repo's top folder, on Node 24
-or later. The PulseChain rpc endpoint, the json-rpc api of the node it
-asks, can go in `config.json` here, beside the script, which git, the
-version-control program, ignores; `config-example.json` shows the shape.
+`bin/end-user/fetch-amount-of-token-transferred.js` runs
+`fetch-amount-of-token-transferred.gs` itself, unchanged, under Node, so
+it answers as `getTokenTransferred` does in a sheet, from a Node program
+or the command line ([Run](#run)). It needs no wrapper: a Node program
+imports it directly. `npm ci` installs the repo's packages, and the Node
+version runs from the repo's top folder, on Node 24 or later. The rpc
+endpoint it asks is the shipped default in `config-example.json` here,
+beside the script, unless the settings laid over it name another: those
+of `config.json` beside it, which git ignores; of a file of your own that
+`--config`, or a Node program's `configFile`, names in its place; or
+those a Node program passes itself, as `config`, in place of any file
+([Configure](../../../README.md#configure)).
 
-It runs the script with the runner of
-[crypto-price-fetchers](https://github.com/nottoseethesun/crypto-price-fetchers),
-the owner's repo of code his projects share, which `npm ci` installs; the
-runner runs an Apps Script file under Node, with Node versions of Apps
-Script's services. The file header says what differs from the sheet.
+It runs the script with crypto-price-fetchers' runner, which `npm ci`
+installs
+([The Amount a Transaction Sent](../../../docs/architecture.md#the-amount-a-transaction-sent)).
+The file header says what differs from the sheet.
 
 ## A Note on Caching
 
@@ -69,8 +70,8 @@ the chain, so a cached answer stays right. The wrapper's
 
 The caching function is in the deployed library only, not in the repo's
 copy of the script. The repo's copy, its Node version and the module at
-the repo's top folder that works out the same amount with ethers, a
-library for talking to Ethereum-style chains, keep no cache.
+the repo's top folder that works out the same amount with ethers keep no
+cache.
 
 ## Run
 

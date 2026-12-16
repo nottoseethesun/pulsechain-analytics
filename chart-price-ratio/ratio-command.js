@@ -10,7 +10,7 @@
  * setting of `dextools` or `moralis` the place of the same one in its
  * group (`laidRatioSettings`). Each file is read with crypto-price-fetchers'
  * shared reader of settings files (`crypto-price-fetchers/lib/settings-file`),
- * which every tool of the owner's projects reads its settings with, and
+ * which every tool of this repo reads its settings with, and
  * checked against
  * `RATIO_SETTINGS_SCHEMA`, their JSON Schema, built from
  * crypto-price-fetchers' kinds of value

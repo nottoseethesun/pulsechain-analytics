@@ -1,27 +1,23 @@
 # pulsechain-analytics — Project Commands
 
-Every command of pulsechain-analytics, the owner's tools for questions about
-PulseChain, with what each does and what to type. Most run through npm, the
-package manager of Node, the program that runs JavaScript outside a
-browser, from a `package.json`: those its top `package.json` defines, which
-run from the repo's top folder, and the ratio chart's, in
-`chart-price-ratio/`. The rest, programs in `bin/end-user/`, the folder
-of the programs only an end user runs, and the script in `bin/` that
-keeps the password for a terminal, run with `node`, or `source`, at a
-terminal, from
-the repo's top folder
-([Commands Run Without npm](#commands-run-without-npm)). Four of the top folder's commands run tools of
-crypto-price-fetchers, the owner's repo of code his projects share, which
-this repo installs from npm's registry: `api-keys`, its key manager, which
-saves and lists the api keys and saves their order of priority; `lint`,
-which runs its `run-actionlint` and `run-zizmor`, the runners of
-actionlint, the checker of GitHub Actions workflow files, and of zizmor,
-their checker for security problems; and `audit:actionlint` and
-`audit:zizmor`, which check those two releases.
+Every command of pulsechain-analytics, with what each does and what to
+type. Most run through npm, from a `package.json`: those its top
+`package.json` defines, which run from the repo's top folder, and the
+ratio chart's, in `chart-price-ratio/`. The rest, programs in
+`bin/end-user/` ([The Tools](architecture.md#the-tools)) and
+`bin/unlock-api-keys.sh`, run with `node`, or `source`, at a
+terminal, from the repo's top folder
+([Commands Run Without npm](#commands-run-without-npm)). Four of the top
+folder's commands run tools of crypto-price-fetchers, which this repo
+installs from npm's registry: `api-keys`, its key manager, which saves
+and lists the api keys and saves their order of priority; `lint`, which
+runs its `run-actionlint` and `run-zizmor`, the runners of actionlint and
+zizmor; and `audit:actionlint` and `audit:zizmor`, which check those two
+releases. The tools and terms this doc names without introducing them
+are in [`docs/glossary.md`](glossary.md).
 
-Each command runs on both major versions of Node the repo supports: the
-newest LTS (long-term support) version, today 26, and the version two
-majors before it, today 24.
+Each command runs on both major versions of Node the repo supports
+([Quick Start](engineering.md#quick-start)).
 
 Companion to [`docs/engineering.md`](engineering.md), which covers how the
 gates work. This file covers how to drive them.
@@ -46,8 +42,7 @@ gates work. This file covers how to drive them.
 
 Run with `npm run <name>`; `test` also works without `run`. Flags go after
 a `--` separator, which tells npm the rest belongs to the script, as in
-the first of these two commands, which replaces the saved key of DexTools,
-a service that prices tokens from the pools of decentralized exchanges
+the first of these two commands, which replaces the saved key of DexTools
 ([Api Keys](#api-keys)). npm puts them after the script's own words, and
 Node's test runner reads its flags only before the file pattern, so the
 second, which runs the tests whose names hold `ratio` ([Test](#test)),
@@ -67,17 +62,16 @@ codes: `npm run summ-sweep -- --help`.
 ## Api Keys
 
 The api keys the programs send, the ratio chart's, are kept encrypted in
-`api-keys.json` by crypto-price-fetchers' key store: DexTools', for the
-chart's fallback to current prices, and Moralis's, for its candles, from
-Moralis, a service that prices tokens from the pools of decentralized
-exchanges. One command runs the store's key manager.
+`api-keys.json` by crypto-price-fetchers' key store
+([Api Keys](architecture.md#api-keys)). One command runs the store's key
+manager.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `api-keys` | `set <service>`, `rank`, `check-password`, `--help` | The key manager, crypto-price-fetchers'. Lists each key the project's `apiKeys` names, in the top `config-example.json` or your `config.json` beside it, numbered in the services' order of priority, saved or not, never showing a key's characters, and asks for each one not saved: the key, then the password. Each key is saved, encrypted, once its service takes it. Then, while no order of priority is saved for the services, it asks for one, typed as their numbers, highest priority first, at a question that shows what is typed: Enter alone keeps the order shown, which is the list's, DexTools then Moralis, and an input that ends first saves none, and ends with exit code 1. `set <service>` replaces one key, then asks for an order the same way. `rank` shows the order and saves a new one. `check-password` says, by its exit code, whether the password in `API_KEYS_PASSWORD` opens every key saved; `bin/unlock-api-keys.sh`, the script that keeps the password for a terminal, runs it. | `npm run api-keys` · `npm run api-keys -- set moralis` · `npm run api-keys -- rank` |
+| `api-keys` | `set <service>`, `rank`, `check-password`, `--help` | The key manager, crypto-price-fetchers'. Lists each key the project's `apiKeys` names, in the top `config-example.json` or your `config.json` beside it, numbered in the services' order of priority, saved or not, never showing a key's characters, and asks for each one not saved: the key, then the password. Each key is saved, encrypted, once its service takes it. Then, while no order of priority is saved for the services, it asks for one, typed as their numbers, highest priority first, at a question that shows what is typed: Enter alone keeps the order shown, which is the list's, DexTools then Moralis, and an input that ends first saves none, and ends with exit code 1. `set <service>` replaces one key, then asks for an order the same way. `rank` shows the order and saves a new one. `check-password` says, by its exit code, whether the password in `API_KEYS_PASSWORD` opens every key saved; `bin/unlock-api-keys.sh` runs it. | `npm run api-keys` · `npm run api-keys -- set moralis` · `npm run api-keys -- rank` |
 
-`source ./bin/unlock-api-keys.sh`, a script in the repo's `bin/`, keeps the
-password for a terminal ([Commands Run Without npm](#commands-run-without-npm)).
+`source ./bin/unlock-api-keys.sh` keeps the password for a terminal
+([Commands Run Without npm](#commands-run-without-npm)).
 
 ---
 
@@ -106,36 +100,35 @@ and `format` and `lint:fix` make the fixes the tools can make.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `format` | — | The write pass of Prettier, the package that formats code, over every JavaScript, Sheets script, JSON and YAML file. | `npm run format` |
+| `format` | — | The write pass of Prettier over every JavaScript, Sheets script, JSON and YAML file. | `npm run format` |
 | `knip:files` | — | The dead-code check: fails on any file nothing reaches. `lint` runs it. | `npm run knip:files` |
-| `lint` | — | The linters: ESLint, which checks JavaScript against rules; markdownlint, which checks the form of Markdown files; Prettier in check mode; actionlint, which checks the GitHub Actions workflow files, run from its official release by crypto-price-fetchers' bin `run-actionlint`, which checks the release's SHA-256; zizmor, which checks the workflows for security problems and fails on a finding of high severity, run from its official release by crypto-price-fetchers' bin `run-zizmor`, which checks the release's SHA-256; and knip's check for files nothing uses. husky, the package that runs scripts at the hooks of git, the version-control program, runs it before each commit. | `npm run lint` |
+| `lint` | — | The linters ([Lint](engineering.md#lint)): ESLint; markdownlint; Prettier in check mode; actionlint, run from its official release by crypto-price-fetchers' bin `run-actionlint`, which checks the release's SHA-256; zizmor, which fails on a finding of high severity, run from its official release by crypto-price-fetchers' bin `run-zizmor`, which checks the release's SHA-256; and knip's check for files nothing uses. husky runs it before each commit. | `npm run lint` |
 | `lint:fix` | — | ESLint and markdownlint with their fixes, then `format`. | `npm run lint:fix` |
 
 ---
 
 ## Test
 
-These commands run the gates: the tests and the audits. `check` runs all of
-them but `test:lxd`, after the lint, and must pass before a commit and a
-push.
+These commands run the gates: the tests and the audits. `check`, the
+full gate, must pass before a commit and a push; its row says what it
+runs, and `test:lxd` runs only when asked.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `audit:actionlint` | `--help` | Runs `run-actionlint --check`, a bin of crypto-price-fetchers: downloads every archive of the release of actionlint, the checker of GitHub Actions workflow files, that `lint` runs, and fails when one cannot be downloaded or its SHA-256 differs from the one crypto-price-fetchers pins; npm audit does not cover actionlint, which is no npm package. `audit:deps` runs it. | `npm run audit:actionlint` |
-| `audit:deps` | — | `npm audit`, npm's check of the installed packages against known vulnerabilities, at the `high` threshold over the packages that ship (`--omit=dev`): the repo's, the ratio chart's and the balance checker's; then `audit:actionlint` and `audit:zizmor`. | `npm run audit:deps` |
-| `audit:secrets` | — | secretlint, which looks for keys and credentials in files, across the repo. | `npm run audit:secrets` |
+| `audit:actionlint` | `--help` | Runs `run-actionlint --check`, a bin of crypto-price-fetchers: downloads every archive of the release of actionlint that `lint` runs, and fails when one cannot be downloaded or its SHA-256, or its program's, differs from the one crypto-price-fetchers pins; npm audit does not cover actionlint, which is no npm package. `audit:deps` runs it. | `npm run audit:actionlint` |
+| `audit:deps` | — | `npm audit`, at the `high` threshold over the packages that ship (`--omit=dev`): the repo's, the ratio chart's and the balance checker's; then `audit:actionlint` and `audit:zizmor`. | `npm run audit:deps` |
+| `audit:secrets` | — | secretlint, across the repo. | `npm run audit:secrets` |
 | `audit:security` | — | The security lint, `eslint-security.config.js`: the rules of eslint-plugin-security, against code open to attack, of eslint-plugin-no-secrets, against strings that look like keys, and crypto-price-fetchers' `no-secret-logging`, against printing a name that may hold a secret. | `npm run audit:security` |
-| `audit:zizmor` | `--help` | Runs `run-zizmor --check`, a bin of crypto-price-fetchers: downloads every archive of the release of zizmor, the checker of GitHub Actions workflows for security problems, that `lint` runs, and fails when one cannot be downloaded or its SHA-256, or its program's, differs from the one crypto-price-fetchers pins; npm audit does not cover zizmor, which is no npm package. `audit:deps` runs it. | `npm run audit:zizmor` |
+| `audit:zizmor` | `--help` | Runs `run-zizmor --check`, a bin of crypto-price-fetchers: downloads every archive of the release of zizmor that `lint` runs, and fails when one cannot be downloaded or its SHA-256, or its program's, differs from the one crypto-price-fetchers pins; npm audit does not cover zizmor, which is no npm package. `audit:deps` runs it. | `npm run audit:zizmor` |
 | `check` | — | The full gate: `lint`, `test:coverage`, `audit:deps` (with `audit:actionlint` and `audit:zizmor`), `audit:security` and `audit:secrets`, in that order, stopping at the first that fails. | `npm run check` |
 | `format:check` | — | Prettier in check mode; fails rather than rewriting. | `npm run format:check` |
-| `test` | — | The tests, on Node's test runner. The tests whose names hold some words run as `node --test --test-timeout=60000 --test-name-pattern="api keys" "test/*.test.js"`, since Node reads that flag only before the file pattern. | `npm test` |
+| `test` | — | The tests, on Node's test runner. [Passing Flags](#passing-flags) shows how to run the tests whose names hold some words. | `npm test` |
 | `test:coverage` | — | The same tests with coverage, failing below 80% of lines covered. | `npm run test:coverage` |
 | `test:lxd` | — | The system test of the package on npm, `test/system/lxd-package.test.js`, which no other command runs: in fresh Ubuntu containers of LXD, the gate in a copy of the repo, the package npm packs installed in a new project, and the version npm's registry gives installed by `npm install pulsechain-analytics`. It asks services outside the computer and takes many minutes, so it runs only when asked; where LXD cannot run a container, it says why and is skipped ([The System Test of the Package](publish-to-npm.md#the-system-test-of-the-package)). | `npm run test:lxd` |
 
 `test` and `test:coverage`, and so `check`, pass `--test-timeout=60000`
-to Node's test runner: a test or hook still running after a minute
-fails, by name, and the rest of its file runs
-([Tests](engineering.md#tests)).
+to Node's test runner ([Tests](engineering.md#tests) says what it
+ends).
 
 ---
 
@@ -145,7 +138,7 @@ npm runs this command itself, before another one.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `prelint` | — | Runs before `lint`; installs the husky hooks, so the pre-commit hook is in place once `lint` or `check` has run. It is here rather than in `prepare`, which npm runs each time it packs the repo ([Its Fields](publish-to-npm.md#its-fields)). | automatic |
+| `prelint` | — | Runs before `lint`; installs the husky hooks, so the pre-commit hook is in place once `lint` or `check` has run. It is here rather than in `prepare` ([Its Fields](publish-to-npm.md#its-fields) says why). | automatic |
 
 ---
 
@@ -157,7 +150,7 @@ tool runs through its start file in `bin/end-user/`.
 
 | Folder | Command | Description | Example |
 | ------ | ------- | ----------- | ------- |
-| `chart-price-ratio/` | `start`, `ratio` | Run the ratio chart, through `bin/end-user/pulse-token-ratio.js`. With a Moralis key saved, a run asks which source to read, Moralis or GeckoTerminal, unless `--source` names one. `npm start -- --help` lists its options, each with its default from the shipped defaults in `config-example.json`, with `config.json` laid over them, examples of its common uses, and its exit codes. `--csv` writes the ratios to `output/csv/token_ratio.csv` in `chart-price-ratio/`, where git keeps nothing but the folder, unless `--csv-filename` names another file. | `npm start -- <tokenA> <tokenB> daily` · `npm start -- <tokenA> <tokenB> --source moralis` |
+| `chart-price-ratio/` | `start`, `ratio` | Run the ratio chart, through `bin/end-user/pulse-token-ratio.js`. With a Moralis key saved, a run asks which source to read, Moralis or GeckoTerminal, unless `--source` names one. `npm start -- --help` lists its options, each with its default from the shipped defaults in `config-example.json`, with `config.json` laid over them, examples of its common uses, and its exit codes. `--csv` writes the ratios to `output/csv/token_ratio.csv` in `chart-price-ratio/`, where git keeps nothing but the folder, unless `--csv-filename`, or `csvFilename` in `config.json`, names another file. | `npm start -- <tokenA> <tokenB> daily` · `npm start -- <tokenA> <tokenB> --source moralis` |
 
 The balance checker has no npm command: it runs with `node`
 ([Commands Run Without npm](#commands-run-without-npm)).
@@ -166,31 +159,31 @@ The balance checker has no npm command: it runs with `node`
 
 ## Commands Run Without npm
 
-These command lines run with `node`, or, for the password script,
+These command lines run with `node`, or, for `bin/unlock-api-keys.sh`,
 `source`, at a terminal, from the repo's top folder: three of the
-programs in `bin/end-user/`, and the password script in `bin/`. The
-other two programs in `bin/end-user/`, the Summ sweep and the key
-manager, run through the npm targets above, `summ-sweep` and `api-keys`.
+programs in `bin/end-user/`, and `bin/unlock-api-keys.sh`. The
+other four programs in `bin/end-user/`, the Summ sweep, the page tool,
+the link tool and the key manager, run through the npm targets above,
+`summ-sweep`, `summ-pages`, `summ-link` and `api-keys`.
 Each Node command line answers `--help` with its options, examples of its
 common uses and its exit codes; [the README's Run](../README.md#run)
 shows each at work.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `node bin/end-user/fetch-amount-of-token-transferred.js` | `<transaction> <token> <wallet>`, `--config <file>`, `--verbose`, `--help` | The Node version of the Sheets script in `src/for-google-apps/check-token-balance/`: how much of a token one PulseChain transaction sent a wallet, read from the rpc endpoint the `config.json` beside the script names. From another folder, give the file's path. | `node bin/end-user/fetch-amount-of-token-transferred.js <transaction-hash> 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 <wallet>` |
+| `node bin/end-user/fetch-amount-of-token-transferred.js` | `<transaction> <token> <wallet>`, `--config <file>`, `--verbose`, `--help` | The Node version of the Sheets script in `src/for-google-apps/check-token-balance/`: how much of a token one PulseChain transaction sent a wallet, read from the rpc endpoint that the file `--config` names, or else the `config.json` beside the script, lays over the shipped default in `config-example.json` beside it ([Configure](../README.md#configure)). From another folder, give the file's path. | `node bin/end-user/fetch-amount-of-token-transferred.js <transaction-hash> 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 <wallet>` |
 | `node bin/end-user/check-token-balance.js` | `--address <address>`, `--block <block>` or `--date <date>`, `--tokens <tokens>`, `--rpc <url>`, `--help` | The balance checker, whose program is in `check-token-balance/`: a wallet's balance of each token named, PLS as `Pulse_Native_Gas_Token`, at a block or at the start of a day in UTC. | `node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --tokens Pulse_Native_Gas_Token` |
 | `node bin/end-user/pulse-token-ratio.js` | `<tokenA> <tokenB> [interval]` and the options of `start` above | The ratio chart, whose program is in `chart-price-ratio/`, as `npm start` runs it there. | `node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> --source geckoterminal` |
-| `source ./bin/unlock-api-keys.sh` | `--help` | Asks for the key store's password, showing nothing typed, checks that it opens every key saved, and keeps it in `API_KEYS_PASSWORD` for the terminal, so the programs open their keys without asking. Runs in bash or zsh, and returns 0 when it keeps the password, 1 when it keeps none. `--help`, or `-h`, prints its help, asks nothing and returns 0. | `source ./bin/unlock-api-keys.sh` |
+| `source ./bin/unlock-api-keys.sh` | `--help` | Keeps the key store's password for the terminal, in `API_KEYS_PASSWORD` ([The Unlock Script](engineering.md#the-unlock-script)). Returns 0 when it keeps the password, 1 when it keeps none. `--help`, or `-h`, prints its help, asks nothing and returns 0. | `source ./bin/unlock-api-keys.sh` |
 
 ---
 
 ## See Also
 
-- [`docs/engineering.md`](engineering.md) — the gates, the tests and CI,
-  the checks GitHub Actions runs on each pull request and each push to `main`.
+- [`docs/engineering.md`](engineering.md) — the gates, the tests and CI.
 - [`docs/architecture.md`](architecture.md) — how the tools work.
 - [`docs/publish-to-npm.md`](publish-to-npm.md) — the package on npm, the
   steps of a release, and the system test `test:lxd` runs.
-- [LP Ranger's `docs/claude/CLAUDE-CI.md`](https://github.com/nottoseethesun/lp-ranger/blob/main/docs/claude/CLAUDE-CI.md)
-  — the merge protocol of LP Ranger, the owner's bot that manages his 9mm V3
-  liquidity positions, which these gates feed.
+- [The Eight Steps to `main`](engineering.md#the-eight-steps-to-main) —
+  how a change reaches `main`: LP Ranger's merge protocol, copied with the
+  changes that section names.
