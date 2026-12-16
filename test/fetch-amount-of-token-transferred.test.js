@@ -12,9 +12,15 @@
  * One test runs the module in a child process instead, whose ethers fetch
  * refuses every request, and holds the program to ending once the call
  * has thrown.
+ *
+ * Each call reads the repo's top settings, for the chain's id, so the
+ * tests name a settings file of their own in `PROJECT_CONFIG_FILE_PATH`:
+ * one that is not there, so that a call, the child's among them, reads
+ * only the shipped `config-example.json`, never the owner's
+ * `config.json`, or one a test writes.
  */
 
-import { describe, it, after } from "node:test";
+import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -37,8 +43,65 @@ import {
 /** The repo's top folder, whose settings name PulseChain's rpc endpoint. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
-/** The endpoint the tests name, which the stand-in chain answers for, so a call reads no settings file of the owner's. */
+/** The endpoint the tests name, which the stand-in chain answers for. */
 const ENDPOINT = "https://rpc.stand-in.test";
+
+/** The folder of the settings file the tests name, which is never written. */
+let noSettingsFolder;
+
+/** What `PROJECT_CONFIG_FILE_PATH` named before the tests, put back after them. */
+let namedBefore;
+
+/**
+ * Names the file `PROJECT_CONFIG_FILE_PATH` names, or names none when
+ * given none.
+ *
+ * @param {string|undefined} file - The settings file
+ */
+function nameSettingsFile(file) {
+  if (file === undefined) delete process.env.PROJECT_CONFIG_FILE_PATH;
+  else process.env.PROJECT_CONFIG_FILE_PATH = file;
+}
+
+/*-
+ *  TEST-ONLY change to the process's environment, for this file's tests:
+ *  the module reads the top settings when it is called, from the file
+ *  PROJECT_CONFIG_FILE_PATH names, here one that is not there, and the
+ *  variable is put back after.
+ */
+before(() => {
+  noSettingsFolder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-no-settings-"));
+  namedBefore = process.env.PROJECT_CONFIG_FILE_PATH;
+  nameSettingsFile(path.join(noSettingsFolder, "config.json"));
+});
+
+after(() => {
+  nameSettingsFile(namedBefore);
+  fs.rmSync(noSettingsFolder, { recursive: true, force: true });
+});
+
+/**
+ * Makes a call with the top settings read from a file the test writes,
+ * holding the settings given, then names the file the tests name again
+ * and removes the one it wrote.
+ *
+ * @param {object} settings - What the file holds
+ * @param {function(): Promise<*>} call - The call
+ * @returns {Promise<*>} What the call gave
+ */
+async function withSettings(settings, call) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-settings-"));
+  const file = path.join(folder, "config.json");
+  fs.writeFileSync(file, JSON.stringify(settings));
+  const named = process.env.PROJECT_CONFIG_FILE_PATH;
+  nameSettingsFile(file);
+  try {
+    return await call();
+  } finally {
+    nameSettingsFile(named);
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
 
 describe("getTokenTransferred, the Node script", () => {
   after(useEthersOwnHttp);
@@ -78,37 +141,31 @@ describe("getTokenTransferred, the Node script", () => {
       "https://rpc.given.example",
     );
     assert.deepEqual([...new Set(urls)], ["https://rpc.given.example"]);
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "pa-endpoint-"));
-    const settings = path.join(folder, "config.json");
     const shipped = JSON.parse(
       fs.readFileSync(path.join(REPO_TOP, "config-example.json"), "utf8"),
     );
-    fs.writeFileSync(
-      settings,
-      JSON.stringify({
+    urls.length = 0;
+    await withSettings(
+      {
         ...shipped,
         pulsechain: {
           ...shipped.pulsechain,
           rpcEndpoint: "https://rpc.moved.example",
         },
-      }),
+      },
+      () => getTokenTransferred(TRANSACTION, TOKEN, WALLET),
     );
-    urls.length = 0;
-    /*-
-     *  TEST-ONLY change to the process's environment, for this call alone:
-     *  the module reads the top settings when it is called, from the file
-     *  PROJECT_CONFIG_FILE_PATH names, and the variable is put back after.
-     */
-    const named = process.env.PROJECT_CONFIG_FILE_PATH;
-    process.env.PROJECT_CONFIG_FILE_PATH = settings;
-    try {
-      await getTokenTransferred(TRANSACTION, TOKEN, WALLET);
-    } finally {
-      if (named === undefined) delete process.env.PROJECT_CONFIG_FILE_PATH;
-      else process.env.PROJECT_CONFIG_FILE_PATH = named;
-      fs.rmSync(folder, { recursive: true, force: true });
-    }
     assert.deepEqual([...new Set(urls)], ["https://rpc.moved.example"]);
+  });
+
+  it("reads the chain's id from the top settings on each call, an endpoint given or not, so a chain id they refuse stops even a call given an endpoint", async () => {
+    useStandInChain(standInChain(250n));
+    await assert.rejects(
+      withSettings({ pulsechain: { chainId: 0 } }, () =>
+        getTokenTransferred(TRANSACTION, TOKEN, WALLET, ENDPOINT),
+      ),
+      /chainId/,
+    );
   });
 
   it("takes the addresses in any case", async () => {
