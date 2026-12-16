@@ -11,10 +11,16 @@
  * receipt (`summ-sweep/liquidity-events.js`), split into principal and
  * fees (`summ-sweep/positions.js`), and reconciled with Summ
  * (`summ-sweep/splits.js`). The legs and parts Summ lacks become
- * rows or questions (`summ-sweep/gaps.js`). What it gives back is what a
- * sweep acts on: the splits to fix in Summ, the rows for the csv (the
- * fixes' income rows and the gaps' rows), the questions for the owner,
- * Summ's legs no leg matched, and every problem it found. A withdrawal
+ * rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
+ * missing price are listed (`summ-sweep/missing-prices.js`), and the
+ * rows whose matched legs are of a token Summ prints alike with another
+ * are checked for which of them Summ holds (`summ-sweep/token-check.js`).
+ * What it gives back is what a sweep acts on: the splits to fix in Summ,
+ * the rows for the csv (the fixes' income rows and the gaps' rows), the
+ * questions for the owner, Summ's legs no leg matched, the rows with a
+ * missing price, the rows with a leg Summ holds as the wrong token and
+ * those whose legs only `inspect_transaction` can tell apart, and every
+ * problem it found. A withdrawal
  * the position manager paid as PLS is one of the problems, since the
  * sweep matches token legs only; so is a position's first collect in the
  * range when the position was owed coins as the range began
@@ -52,11 +58,13 @@ import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
 import { liquidityRecords } from "./liquidity-events.js";
 import { attachManualRows, matchLegs, summLegsOf } from "./match.js";
+import { missingPrices } from "./missing-prices.js";
 import { csvSymbolOf, ownerLists } from "./owner-lists.js";
 import { owedWhenRangeBegan } from "./owed.js";
 import { collectedNftIds, splitCollects } from "./positions.js";
 import { PLS_DECIMALS } from "./rows.js";
 import { sortSplits } from "./splits.js";
+import { checkTokens } from "./token-check.js";
 
 /**
  * The problem of a Transfer log from which the sweep reads no leg.
@@ -206,13 +214,17 @@ function receivedIn(history, chain) {
  *   income tokens, and each token's symbols in Summ and in a csv
  * @param {object[]} sweep.summRows - Summ's rows for the wallet, from
  *   `parseSummResults`
+ * @param {Map<string, Set<string>>} [sweep.byToken] - The rows each
+ *   token's pages hold, from `rowsByToken`
+ *   (`summ-sweep/token-check.js`); none when no token's pages were given
  * @param {number} sweep.syncedTo - The time Summ's sync of the wallet has
  *   read its transactions to, in seconds since 1970
  * @returns {Promise<object>} `history`; `records`, the liquidity events
  *   of each transaction the wallet sent to the position manager, by hash;
  *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`; `fixes`,
  *   the splits to fix in Summ; `rows`, for the csv; `questions`, for the
- *   owner; and `problems`
+ *   owner; `missingPrices`, the rows Summ marks with a missing price;
+ *   `tokenFixes` and `tokenUnsettled`, from `checkTokens`; and `problems`
  */
 export async function sweepWallet(paced, sweep) {
   const wallet = getAddress(sweep.wallet);
@@ -273,6 +285,11 @@ export async function sweepWallet(paced, sweep) {
     ...whole.unmatched.filter((leg) => !sorted.splitLegs.has(leg)),
     ...parts.unmatched,
   ];
+  const tokens = checkTokens({
+    pairs: [...whole.matches, ...parts.matches],
+    summSymbols: lists.summSymbols,
+    byToken: sweep.byToken ?? new Map(),
+  });
   const gaps = rowsForGaps({
     wallet,
     history,
@@ -293,10 +310,14 @@ export async function sweepWallet(paced, sweep) {
     fixes: sorted.fixes,
     rows: sortRows([...sorted.rows, ...gaps.rows]),
     questions: gaps.questions,
+    missingPrices: missingPrices(summRows, history.own),
+    tokenFixes: tokens.tokenFixes,
+    tokenUnsettled: tokens.tokenUnsettled,
     problems: [
       ...problems,
       ...sorted.paidAsCoin.map(paidAsCoinProblem),
       ...history.oddLogs.map(oddLogProblem),
+      ...tokens.problems,
     ],
   };
 }
