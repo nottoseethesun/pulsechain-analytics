@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { standInSettings } from "crypto-price-fetchers/lib/stand-in-settings";
 import {
   assertKeysNotShown,
   CLOSES_A,
@@ -36,6 +37,9 @@ import {
   TOKEN_A,
   TOKEN_B,
 } from "./helpers/ratio-chart.js";
+
+/** The repo's top folder. */
+const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
 /** A hundred days' closes for WPLS. */
 const WPLS_CLOSES = Array.from({ length: 100 }, () => 0.00003);
@@ -97,6 +101,51 @@ describe("pulse-token-ratio.js", () => {
       lines[1],
       `2026-01-01,${(2).toFixed(12)},${(1).toFixed(12)},${(2).toFixed(12)}`,
     );
+  });
+
+  it("refuses --csv-filename naming a file in a folder that does not exist as commander parses it, before any service is asked", () => {
+    const run = runChart(
+      [
+        TOKEN_A,
+        TOKEN_B,
+        "daily",
+        "--csv",
+        "--csv-filename",
+        path.join(folder, "no-such-folder", "ratios.csv"),
+      ],
+      { answers: geckoAnswers(CLOSES_A, CLOSES_B) },
+    );
+    assert.equal(run.status, 1);
+    assert.deepEqual(run.requests, []);
+    assert.match(run.stderr, /--csv-filename/);
+    assert.match(run.stderr, /no-such-folder, does not exist/);
+  });
+
+  it("refuses, with --csv, the settings' csvFilename in a folder that does not exist, before any service is asked, and takes it without --csv", () => {
+    const settings = standInSettings({
+      [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: JSON.stringify(
+        {
+          csvFilename: path.join(folder, "no-such-folder", "ratios.csv"),
+        },
+      ),
+      [path.join(REPO_TOP, "config.json")]: "{}",
+    });
+    const answers = geckoAnswers(CLOSES_A, CLOSES_B);
+
+    const refused = runChart([TOKEN_A, TOKEN_B, "daily", "--csv"], {
+      answers,
+      env: settings,
+    });
+    assert.equal(refused.status, 1);
+    assert.deepEqual(refused.requests, []);
+    assert.match(refused.stderr, /the settings' csvFilename/);
+    assert.match(refused.stderr, /no-such-folder, does not exist/);
+
+    const charted = runChart([TOKEN_A, TOKEN_B, "daily"], {
+      answers,
+      env: settings,
+    });
+    assert.equal(charted.status, 0, charted.stderr);
   });
 
   it("falls back to DexTools' current prices, with the key saved in the key store, when GeckoTerminal refuses the pools' hourly candles", () => {

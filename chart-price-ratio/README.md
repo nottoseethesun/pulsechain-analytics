@@ -94,6 +94,10 @@ days of daily candles a run reads from Moralis. `csvFilename` is a path
 read from this folder, so a run writes the CSV in `output/csv/` here
 wherever it runs; git keeps nothing in that folder but the folder. A
 path `--csv-filename` takes is read from the folder the chart runs in.
+A run with `--csv` whose path names a folder, or a file in a folder that
+does not exist or takes no new file, stops before it asks any service,
+with exit code 1. A path typed with `--csv-filename` is checked the same
+way, also in a run without `--csv`.
 
 The file is checked against its JSON Schema, `RATIO_SETTINGS_SCHEMA` in
 `ratio-command.js`, before any setting is taken: a key the schema does not

@@ -216,7 +216,12 @@ path read from the chart's folder, so the file lands in the chart's own
 `output/csv/` wherever the chart runs
 ([Files on Disk](engineering.md#files-on-disk)). A path `--csv-filename`
 takes is read from the folder the chart runs in, as any path a command
-line takes.
+line takes. Either path is checked before the run asks anything, with
+crypto-price-fetchers' `fileToWriteArgument`
+([crypto-price-fetchers](#crypto-price-fetchers) says what it refuses):
+a typed one as commander parses it, and the setting's, when `--csv` is
+given, in a hook before the action, since commander takes a default
+without parsing it. A path it refuses stops the run with exit code 1.
 
 `api-keys.js` opens each key from the repo's key store when
 [7. When the Run Stops With No Ratio](price-determination-rules.md#7-when-the-run-stops-with-no-ratio)
@@ -961,9 +966,9 @@ the checks of a settings file against its JSON Schema and the option
 parsers made from the same kinds of value (`…/lib/settings-file`,
 `…/lib/settings-schema`), `checkConflicts`, which refuses a typed option
 that conflicts with one a settings file sets (`…/lib/option-conflicts`),
-`fileToWriteArgument`, with which the Summ sweep checks each file it
-writes: a name that is not empty and names no folder, in a folder that
-exists and takes a new file, which it tells by making a file there and removing it, since
+`fileToWriteArgument`, with which the Summ sweep and the ratio chart
+check each file they write: a name that is not empty and names no
+folder, in a folder that exists and takes a new file, which it tells by making a file there and removing it, since
 only a write tells whether a folder takes one (`…/lib/file-to-write`), `fileToReadArgument`, with which the Summ sweep and the page tool check
 each saved page of Summ's results they read (`…/lib/file-to-read`), the
 checks the tests make of each command line's help and of the repo's
