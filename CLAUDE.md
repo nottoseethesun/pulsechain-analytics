@@ -263,8 +263,10 @@ Actions on each pull request and each push to `main`),
 `docs/project-commands.md` lists every command, those npm runs and those
 run with `node` or `source`, as LP Ranger's `docs/` does,
 `docs/publish-to-npm.md` says what the package on npm holds and how a
-version reaches npm, and `docs/run-programmatically.md` shows the
-package's use from a program. A change keeps them true.
+version reaches npm, `docs/run-programmatically.md` shows the
+package's use from a program, and `docs/glossary.md` is a glossary of
+the outside programs, packages and services the docs name, and of their
+terms. A change keeps them true.
 
 Every doc passes the owner's documentation audit: it tells no story of an
 old bug, leads every topic and sub-topic with the context it needs,

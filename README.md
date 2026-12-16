@@ -45,6 +45,10 @@ answers, through `UrlFetchApp`, Apps Script's service for web requests.
 The module has no command; other Node code imports it, and running it
 does nothing.
 
+[`docs/glossary.md`](docs/glossary.md) is a glossary of the programs,
+packages, services and terms the docs use, from Node and npm to
+PulseChain's receipts, logs and traces, each said in a few words.
+
 ### The Scripts
 
 The programs you run at a terminal are in `bin/end-user/`; the Sheets
@@ -881,7 +885,7 @@ says how a Node program uses it.
 
 ### Architecture and Engineering References
 
-The `docs/` folder holds six references:
+The `docs/` folder holds seven references:
 
 - [`docs/architecture.md`](docs/architecture.md): how the tools work.
 - [`docs/price-determination-rules.md`](docs/price-determination-rules.md):
@@ -896,6 +900,8 @@ The `docs/` folder holds six references:
 - [`docs/publish-to-npm.md`](docs/publish-to-npm.md): what the package
   on npm holds, how a version of it reaches npm, and the optional system
   test of the package, which runs only when asked.
+- [`docs/glossary.md`](docs/glossary.md): a glossary of the programs,
+  packages, services and terms the docs use, each in a few words.
 
 `docs/roadmap/nice-to-haves/` holds a page for each nice-to-have of the
 [Road Map](#road-map).
