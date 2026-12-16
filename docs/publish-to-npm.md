@@ -88,13 +88,14 @@ folder:
 ```
 
 The modules a program imports ship with the files they read as they run.
-`fetch-amount-of-token-transferred.js` reads its rpc endpoint, when a
-program names none, from the top `config-example.json`, through
-`readChainSettings`, in `summ-sweep/settings.js`
-([Settings Files](architecture.md#settings-files)). An installed package
-has no `config.json` beside those files, so the shipped endpoint,
-rpc.pulsechain.com, holds there, unless the environment variable
-`PROJECT_CONFIG_FILE_PATH` names a settings file to lay over it. npm adds
+`fetch-amount-of-token-transferred.js` reads the chain's id on each call,
+and its rpc endpoint when a program names none, from the top
+`config-example.json`, through `readChainSettings`, in
+`summ-sweep/settings.js` ([Settings Files](architecture.md#settings-files)).
+An installed package has no `config.json` beside those files, so the
+shipped chain id, 369, and endpoint, rpc.pulsechain.com, hold there,
+unless the environment variable `PROJECT_CONFIG_FILE_PATH` names a
+settings file to lay over them. npm adds
 `package.json`, the README and the licence to every package, whatever
 `files` says, and never ships `.git`, `node_modules` or
 `package-lock.json`.

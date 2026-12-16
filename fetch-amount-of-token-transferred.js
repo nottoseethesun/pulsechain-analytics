@@ -9,7 +9,8 @@
  * since no past balance is read.
  *
  * @requires Node 24 or later, as the repo's package.json says
- * @requires ethers.js (install via: npm install ethers)
+ * @requires ethers.js, which the repo's package.json lists among its dependencies, so `npm ci` installs it, as an
+ *   install of the package from npm does
  * @requires crypto-price-fetchers, the owner's repo of code his projects share, which `npm ci` installs: its Summ csv
  *   utility's `decimalFromRaw` writes the amount for any decimals from 0 to 255, as a token's uint8 holds them
  *
@@ -19,11 +20,12 @@
  *    `getTokenTransferred(txId, tokenAddress, walletAddress)` in an async context, awaiting the result.
  * 3. The tests in `test/` check it against a stand-in chain: `npm test`.
  *
- * Note: This module asks the rpc endpoint a caller names as the fourth argument, or else the one the repo's top
- *       settings name under `pulsechain.rpcEndpoint` (`readChainSettings`, `summ-sweep/settings.js`), read when it is
- *       called, so no endpoint is written in the code; to ask another provider, as for rate limits or privacy, set
- *       it there. Each call makes its own provider, set to PulseChain's chain id, 369, so it never asks the endpoint
- *       which network it is, and closes it when the call ends, whether the read worked or not.
+ * Note: Each call reads the repo's top settings (`readChainSettings`, `summ-sweep/settings.js`), so neither the chain's
+ *       id nor an endpoint is written in the code. It asks the rpc endpoint a caller names as the fourth argument, or
+ *       else the one the settings name under `pulsechain.rpcEndpoint`; to ask another provider, as for rate limits or
+ *       privacy, set it there. Each call makes its own provider, set to the chain id the settings name under
+ *       `pulsechain.chainId`, so it never asks the endpoint which network it is, and closes it when the call ends,
+ *       whether the read worked or not.
  *
  * Limitations:
  * - Counts a Transfer event only when the token's own contract emitted it, with the sender and receiver indexed and the
@@ -41,18 +43,16 @@ import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
 import { decimalFromRaw } from "crypto-price-fetchers/summ-csv";
 import { readChainSettings } from "./summ-sweep/settings.js";
-
-/** The repo's top folder, whose settings name PulseChain's rpc endpoint. */
-const REPO_TOP = fileURLToPath(new URL(".", import.meta.url));
+import { TRANSFER_TOPIC } from "./wallet-history/transfers.js";
 
 /**
- * PulseChain's network, which the provider takes as it is made rather
- * than asking the endpoint for it.
+ * The repo's top folder, whose settings name the chain's id and rpc endpoint.
+ *
+ * @returns {string} The folder's path
  */
-const PULSECHAIN = ethers.Network.from(369);
-
-/** The topic an ERC-20 Transfer event leads with: keccak256 of its signature. */
-const TRANSFER_TOPIC = ethers.id("Transfer(address,address,uint256)");
+function repoTop() {
+  return fileURLToPath(new URL(".", import.meta.url));
+}
 
 /** The decimal places of the amount returned. */
 const DECIMAL_PLACES_RETURNED = 7;
@@ -144,7 +144,7 @@ function cutOffDecimals(wholeTokens) {
  * @param {string} walletAddress - The wallet address to check transfers to (e.g., '0x61C8D2DeE20F8e303B999D485cFa577054196B40').
  * @param {string} [rpcEndpoint] - The rpc endpoint to ask; when absent, the one the repo's top settings name (`readChainSettings`)
  * @returns {Promise<number>} The amount, cut off at 7 decimal places, or 0 if the transaction transferred none of the token to the wallet.
- * @throws {Error} When a read fails or the transaction is not found, or, with no endpoint given, when the top settings are refused.
+ * @throws {Error} When a read fails or the transaction is not found, or when the top settings are refused.
  */
 export async function getTokenTransferred(
   txId,
@@ -157,10 +157,15 @@ export async function getTokenTransferred(
   // As the Sheets copy takes it: without the spaces around it, which a
   // node refuses
   const transaction = String(txId).trim().toLowerCase();
-  const endpoint = rpcEndpoint ?? readChainSettings(REPO_TOP).rpcEndpoint;
-  const provider = new ethers.JsonRpcProvider(endpoint, PULSECHAIN, {
-    staticNetwork: PULSECHAIN,
-  });
+  const chain = readChainSettings(repoTop());
+  // The provider takes the chain's network as it is made, rather than
+  // asking the endpoint for it
+  const network = ethers.Network.from(chain.chainId);
+  const provider = new ethers.JsonRpcProvider(
+    rpcEndpoint ?? chain.rpcEndpoint,
+    network,
+    { staticNetwork: network },
+  );
   // The provider is closed whatever happens, so it leaves no timer
   // running that would keep the program from ending
   try {

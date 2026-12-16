@@ -214,7 +214,8 @@ schemas:
 - The top `config-example.json`'s `pulsechain`, with the owner's top
   `config.json` laid over it fact by fact, and `summ-sweep/config.json`:
   `summ-sweep/settings.js`, whose `readChainSettings` also gives
-  `fetch-amount-of-token-transferred.js` its rpc endpoint, so none is
+  `fetch-amount-of-token-transferred.js`, on each call, the chain's id
+  and, when the caller names none, its rpc endpoint, so neither is
   written in its code.
 - `summ-link/config.json`, read beside the link tool's files:
   `LINK_SETTINGS_SCHEMA` in `summ-link/settings.js`, the address of
