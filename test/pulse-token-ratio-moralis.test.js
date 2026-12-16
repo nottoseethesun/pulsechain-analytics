@@ -45,16 +45,19 @@ import {
   WPLS,
 } from "./helpers/ratio-chart.js";
 
+let saving;
 let keys;
 
 before(async () => {
-  keys = await saveStandInKeys();
+  saving = saveStandInKeys();
+  keys = await saving;
 });
 
-// A test-name pattern that selects none of this file's tests skips the
-// before, so no keys were saved
-after(() => {
-  if (keys !== undefined) keys.remove();
+// Under a test-name pattern that selects none of this file's tests, Node's
+// test runner runs the after without waiting for the before, so the after
+// waits for the keys the before is saving, and removes them.
+after(async () => {
+  if (saving !== undefined) (await saving).remove();
 });
 
 describe("pulse-token-ratio.js, reading Moralis's candles", () => {
