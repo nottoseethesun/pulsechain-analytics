@@ -999,9 +999,11 @@ region and city as the IANA time zone database names it, such as
 since it names several clocks (US Central, China and Cuba Standard
 Time), as are the database's names of no city, such as `CET` and
 `EST5EDT`, and its fixed offsets, such as `Etc/GMT+6`. Each run says the
-zone it reads its days in, and when they start in UTC. To read the days
-in a zone other than your computer's on every run, set `timeZone` in
-your top `config.json`, in the folder of your own files:
+zone it reads its days in, and when they start in UTC, and each tool's
+`--help` names, beside `--time-zone`, the zone a run takes when the
+option is not given. To read the days in a zone other than your
+computer's on every run, set `timeZone` in your top `config.json`, in
+the folder of your own files:
 
 ```json
 {

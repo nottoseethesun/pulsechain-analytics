@@ -261,6 +261,44 @@ describe("the Summ sweep's command line, on the time zone of its days", () => {
     );
   });
 
+  it("names, beside --time-zone in --help, the zone the days are read in when it is not typed: the top config.json's timeZone, as crypto-price-fetchers' list spells it, else the zone the platform is set to, else none, and unknown when the top settings are refused", async () => {
+    const helpOf = async (top) => {
+      const run = await runOn(top, ["--help"]);
+      assert.equal(run.code, 0, run.err);
+      return run.out.replace(/\s+/g, " ");
+    };
+    const assertNames = (help, words) =>
+      assert.ok(help.includes(`(default: ${words}) --summ-synced-to`), help);
+    const set = repo();
+    fs.writeFileSync(
+      path.join(set, "config.json"),
+      JSON.stringify({ timeZone: "asia/tokyo" }),
+    );
+    assertNames(
+      await helpOf(set),
+      "Asia/Tokyo, the timeZone of your config.json",
+    );
+    const platform = repo();
+    shipZone(platform, null);
+    assertNames(
+      await withPlatformZone("Asia/Tokyo", () => helpOf(platform)),
+      "Asia/Tokyo, the zone this computer is set to",
+    );
+    assertNames(
+      await withPlatformZone("EST5EDT", () => helpOf(platform)),
+      "none, since this computer is set to no time zone named in full",
+    );
+    const refused = repo();
+    fs.writeFileSync(
+      path.join(refused, "config.json"),
+      JSON.stringify({ timeZone: "CDT" }),
+    );
+    assertNames(
+      await helpOf(refused),
+      "unknown, since the settings that name it cannot be read",
+    );
+  });
+
   it("ends a range at the start of the day after its last, read in its time zone, so a last day of 25 hours, as America/Chicago's 2026-11-01, when its clocks go back, runs to 05:59:59 UTC on the day after", async () => {
     const top = repo();
     const run = await runOn(

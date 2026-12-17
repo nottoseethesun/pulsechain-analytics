@@ -971,7 +971,7 @@ names it by its full path, as above.
 | --- | --- | --- |
 | `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
 | `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
-| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone` (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone`, and for its help (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
 | `summ-link/config.json`, laid over the shipped defaults, `summ-link/config-example.json` | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests: it names every field the script reads each time it is called, and none it reads as it loads | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
@@ -1058,9 +1058,16 @@ after its last (`nextDayStartSeconds`), read in the zone, since a day of
 a zone with summer time lasts 23 or 25 hours when its clocks change:
 America/Chicago's 2026-11-01 runs from 05:00:00 UTC to 05:59:59 UTC on
 the day after. Each run says its zone and the span of its days in UTC.
-The balance checker reads the top settings only for a run with `--date`
-and no `--time-zone`, so a run at a block, which reads no day, never
-stops on them. `--summ-synced-to` is a day in UTC, the time zone Summ is
+Each help names, beside `--time-zone`, the zone a run takes when the
+option is not typed, as x1-validator-analytics' help names its own:
+`timeZoneHelp` (`lib/days-time-zone.js`) adds it to the option's
+description through commander's `configureHelp`, and commander asks an
+option's description only when it shows the help, so the top settings
+are read for it only then. Settings that cannot be read leave the zone
+unknown, and a run that reads them names their problems. The balance
+checker reads the top settings only for a run with `--date` and no
+`--time-zone`, and for its help, so a run at a block, which reads no
+day, never stops on them. `--summ-synced-to` is a day in UTC, the time zone Summ is
 set to ([Summ's Time Zone](../README.md#summs-time-zone)).
 
 ### Files Left in a Clone

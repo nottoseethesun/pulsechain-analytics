@@ -96,8 +96,12 @@ import {
   dayStartSeconds,
   nextDayStartSeconds,
 } from "crypto-price-fetchers/lib/calendar-day";
-import { daysTimeZone, timeZoneOptionParser } from "../lib/days-time-zone.js";
-import { readSweepSettings } from "./settings.js";
+import {
+  daysTimeZone,
+  timeZoneHelp,
+  timeZoneOptionParser,
+} from "../lib/days-time-zone.js";
+import { readSweepSettings, readTopSettings } from "./settings.js";
 import { timeText } from "./times.js";
 
 /** The end of the help: the two files, the settings and the exit codes. */
@@ -437,9 +441,10 @@ function chainProvider(chain) {
  *
  * @param {object} stdout - Where the help goes
  * @param {object} stderr - Where a mistake in the arguments goes
+ * @param {function(): ?string} readZoneSetting - Reads the top settings' `timeZone`, for the zone the help names beside `--time-zone` (`timeZoneHelp`), only when it shows the help
  * @returns {Command} The command
  */
-function sweepCommand(stdout, stderr) {
+function sweepCommand(stdout, stderr, readZoneSetting) {
   return new Command()
     .name("summ-sweep")
     .description(
@@ -494,6 +499,7 @@ function sweepCommand(stdout, stderr) {
       "--replace",
       "write over files already there, and remove the csv at --out when there are no rows",
     )
+    .configureHelp(timeZoneHelp(readZoneSetting))
     .addHelpText("after", HELP_AFTER)
     .exitOverride()
     .configureOutput({
@@ -516,7 +522,11 @@ function sweepCommand(stdout, stderr) {
 export async function runSummSweep(argv, deps = {}) {
   const stdout = deps.stdout ?? process.stdout;
   const stderr = deps.stderr ?? process.stderr;
-  const program = sweepCommand(stdout, stderr);
+  const program = sweepCommand(
+    stdout,
+    stderr,
+    () => readTopSettings(deps.settingsFolders).timeZone,
+  );
   try {
     program.parse(argv);
     const options = program.opts();

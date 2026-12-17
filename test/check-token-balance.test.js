@@ -424,6 +424,41 @@ describe("check-token-balance/index.js, given a wrong block or date", () => {
       `${ownFile("config.json")} → timeZone must be a time zone named in full, such as America/Chicago, or UTC, or null for the platform's own; it is "CDT"`,
     );
   });
+
+  it("names, beside --time-zone in --help, the zone --date is read in when it is not typed: the top config.json's timeZone, as crypto-price-fetchers' list spells it, else the zone the platform is set to, else none, and unknown when the top settings are refused", async () => {
+    const helpWith = async (env) => {
+      const run = await runChecker(["--help"], env);
+      assert.equal(run.status, 0, run.stderr);
+      return run.stdout.replace(/\s+/g, " ");
+    };
+    const topConfig = (settings) =>
+      standInSettings({
+        [ownFile("check-token-balance/config.json")]: "{}",
+        [ownFile("config.json")]: JSON.stringify(settings),
+      });
+    const cases = [
+      [
+        topConfig({ timeZone: "asia/tokyo" }),
+        "Asia/Tokyo, the timeZone of your config.json",
+      ],
+      [
+        { TZ: "America/Chicago" },
+        "America/Chicago, the zone this computer is set to",
+      ],
+      [
+        { TZ: "EST5EDT" },
+        "none, since this computer is set to no time zone named in full",
+      ],
+      [
+        topConfig({ timeZone: "CDT" }),
+        "unknown, since the settings that name it cannot be read",
+      ],
+    ];
+    for (const [env, words] of cases) {
+      const help = await helpWith(env);
+      assert.ok(help.includes(`(default: ${words}) -t, --tokens`), help);
+    }
+  });
 });
 
 describe("check-token-balance/index.js, against a stand-in endpoint", () => {

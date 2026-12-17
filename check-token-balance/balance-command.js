@@ -29,6 +29,10 @@
  * `--time-zone`, which only a date is read in, and a hook before the
  * action checks that `--block` or `--date` is given, so a run without
  * either is named before any hook added after the command is built.
+ *
+ * The help names, beside `--time-zone`, the zone `--date` is read in when
+ * the option is not typed, from the top settings, read only when the help
+ * is shown (`timeZoneHelp`, in `lib/days-time-zone.js`).
  */
 
 import { Command, InvalidArgumentError, Option } from "commander";
@@ -38,7 +42,7 @@ import {
 } from "crypto-price-fetchers/lib/address-styles";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { KINDS, kindParser } from "crypto-price-fetchers/lib/settings-schema";
-import { timeZoneOptionParser } from "../lib/days-time-zone.js";
+import { timeZoneHelp, timeZoneOptionParser } from "../lib/days-time-zone.js";
 
 /** The name the command line takes for PLS, which has no contract. */
 export const NATIVE_TOKEN = "Pulse_Native_Gas_Token";
@@ -178,9 +182,10 @@ export const rpcUrl = kindParser(KINDS.url);
  * Builds the command line.
  *
  * @param {string} defaultRpc - The rpc endpoint taken when --rpc is not given
+ * @param {function(): ?string} readZoneSetting - Reads the top settings' `timeZone`, for the zone the help names beside `--time-zone` (`timeZoneHelp`), only when it shows the help
  * @returns {import('commander').Command} The command, without its action
  */
-export function buildBalanceCommand(defaultRpc) {
+export function buildBalanceCommand(defaultRpc, readZoneSetting) {
   return new Command("check-token-balance")
     .description(
       "Prints a PulseChain wallet's balances of tokens, PLS among them, at a block or at the start of a day in a time zone.",
@@ -229,5 +234,6 @@ export function buildBalanceCommand(defaultRpc) {
         command.error("error: give --block or --date");
       }
     })
+    .configureHelp(timeZoneHelp(readZoneSetting))
     .addHelpText("after", HELP_AFTER);
 }

@@ -56,16 +56,19 @@ const ERC20_ABI = Object.freeze([
  * name (`settings.js`). When config.json cannot be taken, `--rpc` defaults
  * to the shipped default, and a hook before the action stops the run,
  * with exit code 1 and every problem of config.json listed: `--help` still
- * prints the help, and a mistake in an option is still named first.
+ * prints the help, and a mistake in an option is still named first. The
+ * help reads the top settings' `timeZone`, only when it is shown, for the
+ * zone it names beside `--time-zone`.
  *
  * @param {{defaultRpc: string}} shipped - The shipped defaults (`readShippedSettings`)
  * @returns {import('commander').Command} The command, without its action
  */
 function balanceCommand(shipped) {
+  const readZoneSetting = () => readTopSettings().timeZone;
   try {
-    return buildBalanceCommand(defaultRpcFrom(shipped));
+    return buildBalanceCommand(defaultRpcFrom(shipped), readZoneSetting);
   } catch (error) {
-    return buildBalanceCommand(shipped.defaultRpc).hook(
+    return buildBalanceCommand(shipped.defaultRpc, readZoneSetting).hook(
       "preAction",
       (command) => command.error(`Error: ${error.message}`),
     );
