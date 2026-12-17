@@ -78,7 +78,7 @@ which works out the same amount with ethers and has no command.
 #### check-token-balance.js
 
 The balance checker: a wallet's balance of each token named, at a block
-or at the start of a day in UTC. Its code is in `check-token-balance/`,
+or at the start of a day in your time zone. Its code is in `check-token-balance/`,
 which this start file loads.
 
 #### pulse-token-ratio.js
@@ -158,6 +158,7 @@ priority of their services ([Api Keys](#api-keys)).
     - [Usage of manage-api-keys.js](#usage-of-manage-api-keysjs)
   - [Run Programmatically](#run-programmatically)
 - [Configure](#configure)
+  - [Your Time Zone](#your-time-zone)
   - [Summ's Time Zone](#summs-time-zone)
 - [Lint & Test](#lint--test)
   - [Optional: the Ratio Chart's Questions at a Terminal, by Hand](#optional-the-ratio-charts-questions-at-a-terminal-by-hand)
@@ -578,7 +579,8 @@ node bin/end-user/fetch-amount-of-token-transferred.js --config ~/pulsechain-end
 node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --tokens Pulse_Native_Gas_Token,0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39
 ```
 
-This prints a wallet's PLS and HEX at the start of 1 November 2026, UTC.
+This prints a wallet's PLS and HEX at the start of 1 November 2026, in
+your time zone ([Your Time Zone](#your-time-zone)).
 A token is named by its contract address; PLS has no contract, so it is
 named `Pulse_Native_Gas_Token`. The balance checker reads its settings
 from `check-token-balance/config.json`, in the folder of your own files
@@ -683,7 +685,10 @@ It needs three things:
 - the owner's settings in `summ-sweep/config.json`, in the folder of
   your own files ([Configure](#configure));
 - Summ's rows of the wallet on PulseChain over the days the sweep reads,
-  from 00:00:00 UTC on the first to 23:59:59 UTC on the last, saved to
+  from the start of the first to the end of the last, in your time zone
+  ([Your Time Zone](#your-time-zone)), which Summ's connector takes in
+  UTC, as the sweep's run says: America/Chicago's October 2026 runs from
+  2026-10-01 05:00:00 UTC to 2026-11-01 04:59:59 UTC. They are saved to
   files a page at a time, in a clone in `summ-sweep/input/`, from Summ's
   connector.
   **From the first page you save until the sweep has run, don't sync the
@@ -915,7 +920,7 @@ the path its example has from the repo's top folder.
 
 | File | Read by | Holds |
 | ---- | ------- | ----- |
-| `config.json`, optional | the key store, the Summ sweep and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in the top `config-example.json` |
+| `config.json`, optional | the key store, the Summ sweep, the balance checker and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, `timeZone`, the time zone the Summ sweep and the balance checker read their days in ([Your Time Zone](#your-time-zone)), and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in the top `config-example.json` |
 | `chart-price-ratio/config.json`, optional | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json` |
 | `check-token-balance/config.json`, optional | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
@@ -965,11 +970,37 @@ schemas, and
 [Files Left in a Clone](docs/architecture.md#files-left-in-a-clone) the
 move.
 
+### Your Time Zone
+
+A tax year runs by the clock of the place of your legal residence, so
+the Summ sweep reads its first and last days, `--start-date` and
+`--end-date`, and the balance checker its `--date`, as days in a time
+zone: the one `--time-zone` names, else `timeZone` in your top
+`config.json`, else the zone your computer is set to, which `null`, its
+value in the shipped defaults, stands for. A zone is named in full, as
+the IANA time zone database names it, such as `America/Chicago`, or
+`UTC`: an abbreviation such as `CST` is refused, since it names several
+clocks (US Central, China and Cuba Standard Time). Each run says the
+zone it reads its days in, and when they start in UTC. To read the days
+in a zone other than your computer's on every run, set `timeZone` in
+your top `config.json`, in the folder of your own files:
+
+```json
+{
+  "timeZone": "America/Chicago"
+}
+```
+
+`--summ-synced-to` takes its day in UTC, the time zone Summ must be set
+to ([Summ's Time Zone](#summs-time-zone)).
+
 ### Summ's Time Zone
 
-The Summ tools give and take every time in UTC: the sweep reads Summ's
-rows over whole days in UTC, takes the day of Summ's newest sync as a
-day in UTC, and writes its csv's times in UTC; the page tool sums up
+The Summ tools give and take every time in UTC, but for the sweep's first
+and last days, which it reads in your time zone
+([Your Time Zone](#your-time-zone)): the sweep says the span of those
+days in UTC, takes the day of Summ's newest sync as a day in UTC, and
+writes its csv's times in UTC; the page tool sums up
 the rows' times in UTC; and the link tool prints the times of a link's
 date rules in UTC. So set Summ's time zone to UTC, in Summ's settings,
 before you use the Summ tools with it: the dates and times Summ shows

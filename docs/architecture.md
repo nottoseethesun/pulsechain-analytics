@@ -39,6 +39,8 @@ Two companion references sit alongside this one:
 - [The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)
 - [Links to Summ's Transactions Page](#links-to-summs-transactions-page)
 - [Settings Files](#settings-files)
+  - [The Time Zone of the Days](#the-time-zone-of-the-days)
+  - [Files Left in a Clone](#files-left-in-a-clone)
 - [Api Keys](#api-keys)
 - [crypto-price-fetchers](#crypto-price-fetchers)
 - [Technology Choices](#technology-choices)
@@ -134,14 +136,17 @@ Script file under Node, with Node versions of Apps Script's services. The tests 
 
 `check-token-balance/index.js`, which `bin/end-user/check-token-balance.js` loads,
 reads a wallet's balance of each token named,
-PLS or ERC-20, at a block, or at the start of a UTC date: after the last
+PLS or ERC-20, at a block, or at the start of a day in a time zone
+([The Time Zone of the Days](#the-time-zone-of-the-days)): after the last
 block made before that midnight, whose state is the chain's when the day
 starts, since a block made at midnight or after holds the day's
 transactions. A binary search over the blocks' times finds that block. Its command
 line, declared in `balance-command.js`, checks each option as it is parsed,
-so a block that is no whole number, a date no calendar has, an address that
-is not 0x and 40 hex digits, or an endpoint that is not an http or https
-url stops the run, naming the option, before the chain is asked anything.
+so a block that is no whole number, a date no calendar has, a time zone
+not named in full, an address that is not 0x and 40 hex digits, or an
+endpoint that is not an http or https url stops the run, naming the
+option, before the chain is asked anything, as does `--time-zone` with
+`--block`, since a block reads no day.
 The endpoint's default is `defaultRpc` in the user's
 `check-token-balance/config.json`, in the folder of the user's own files
 ([Settings Files](#settings-files)), else in the shipped defaults,
@@ -345,16 +350,20 @@ steps.
 
 ### What the Sweep Reads
 
-A sweep takes a wallet, its first and last day, in UTC, Summ's rows of
-the wallet over those days, and the day of Summ's newest sync of the
+A sweep takes a wallet, its first and last day, in a time zone
+([The Time Zone of the Days](#the-time-zone-of-the-days)), Summ's rows
+of the wallet over those days, and the day of Summ's newest sync of the
 wallet, in UTC, which `--summ-synced-to` takes
 ([Summ's sync](#what-every-row-of-a-transaction-shares) says what the
 run takes it to mean). The command line checks each as it parses it: the
-wallet must be an address, and each day, the sync's among them, a date
-written as YYYY-MM-DD. crypto-price-fetchers' `dayStartSeconds`
-(`crypto-price-fetchers/lib/calendar-day`) reads each day as its start
-in UTC, and refuses a date the calendar does not have, such as
-2026-02-30, rather than moving it to a nearby day.
+wallet must be an address, each day, the sync's among them, a date
+written as YYYY-MM-DD, and the time zone, `--time-zone`, one named in
+full. crypto-price-fetchers' `dayStartSeconds`
+(`crypto-price-fetchers/lib/calendar-day`) reads each day, and refuses a
+date the calendar does not have, such as 2026-02-30, rather than moving
+it to a nearby day: the sync's day as its start in UTC, and the range's
+first and last days in their time zone, once the run has read its
+settings.
 The command line also checks that each file of the saved pages of Summ's
 results, described below, exists, with crypto-price-fetchers'
 `fileToReadArgument` (`crypto-price-fetchers/lib/file-to-read`), and
@@ -400,8 +409,10 @@ pages is then missing from the set, and its legs would be booked again as
 ones Summ lacks. So the wallet is neither synced in Summ nor its rows
 edited from the first page saved until the sweep has run
 ([summ-sweep.js](../README.md#summ-sweepjs-1)).
-The range of blocks runs from the first block of the first day to the
-last block of the last. A range whose first day begins after the chain's
+The range runs from the start of its first day to the start of the day
+after its last, both in the range's time zone, which the run says, with
+the span in UTC that the saved pages must cover; its blocks run from the
+first block of the first day to the last block of the last. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
 last day ends after that block runs up to it, and the run says so, since
 a run once the day has ended sweeps the rest. A `--summ-synced-to` after
@@ -954,7 +965,7 @@ names it by its full path, as above.
 | --- | --- | --- |
 | `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
 | `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
-| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone` (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
 | `summ-link/config.json`, laid over the shipped defaults, `summ-link/config-example.json` | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests: it names every field the script reads each time it is called, and none it reads as it loads | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
@@ -1006,6 +1017,39 @@ its example holds the endpoint written in the `.gs`.
 `test/repo-checks.test.js` holds the repo to the rules on which of these
 files git keeps, with crypto-price-fetchers' `configExampleProblems`
 ([Tests](engineering.md#tests)).
+
+### The Time Zone of the Days
+
+The Summ sweep reads its first and last days, and the balance checker
+its date, in a time zone, so that a tax year runs by the clock of the
+user's legal residence (the owner's decisions of 2026-12-16 and
+2026-12-17); [Your Time Zone](../README.md#your-time-zone) says how a
+user names it. `daysTimeZone` (`lib/days-time-zone.js`) takes the zone
+`--time-zone` names, else `timeZone` in the top settings, else the zone
+the platform is set to, which its user sets, read when a run asks for
+it. The shipped defaults hold `timeZone` as null, which stands for the
+platform's zone, rather than leave it out, since crypto-price-fetchers'
+key store, which reads the same top settings for `apiKeys`, refuses a
+key in the user's `config.json` that the shipped defaults do not hold.
+A zone is named in full, as the IANA time zone database names it, such
+as America/Chicago, or UTC, by crypto-price-fetchers' rules
+(`crypto-price-fetchers/lib/time-zone`): `timeZoneArgument` checks
+`--time-zone` as commander parses it, and the schema's format
+`time-zone` checks `timeZone`, by one rule. An abbreviation such as CST
+is refused, since it names several clocks, and a platform set to a zone
+named by one, such as EST5EDT, names no zone, so a run that needs the
+platform's zone then stops, asking for `--time-zone` or `timeZone`.
+
+A day's start in a zone is the first second whose date there is the day
+(`dayStartSeconds`), and a range of days ends at the start of the day
+after its last (`nextDayStartSeconds`), read in the zone, since a day of
+a zone with summer time lasts 23 or 25 hours when its clocks change:
+America/Chicago's 2026-11-01 runs from 05:00:00 UTC to 05:59:59 UTC on
+the day after. Each run says its zone and the span of its days in UTC.
+The balance checker reads the top settings only for a run with `--date`
+and no `--time-zone`, so a run at a block, which reads no day, never
+stops on them. `--summ-synced-to` is a day in UTC, the time zone Summ is
+set to ([Summ's Time Zone](../README.md#summs-time-zone)).
 
 ### Files Left in a Clone
 
@@ -1102,7 +1146,9 @@ against a default made with `||`
 from its official release ([Lint](engineering.md#lint)), the helpers the
 command lines check a day and an address with, and end quietly with when
 their output closes (`crypto-price-fetchers/lib/calendar-day`,
-`…/lib/address-styles`, `…/lib/closed-output`),
+`…/lib/address-styles`, `…/lib/closed-output`), the rules of a time
+zone's name, the option's parser and the zone the platform is set to
+(`…/lib/time-zone`),
 the checks of a settings file against its JSON Schema and the option
 parsers made from the same kinds of value (`…/lib/settings-file`,
 `…/lib/settings-schema`), `checkConflicts`, which refuses a typed option

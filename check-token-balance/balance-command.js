@@ -9,9 +9,11 @@
  * is asked anything:
  *
  * - a block is a whole number;
- * - a date is a day of the calendar, written YYYY-MM-DD, which gives the
- *   start of that day in UTC, in seconds since 1970, as
- *   crypto-price-fetchers' `dayStartSeconds` reads it;
+ * - a date is a day of the calendar, written YYYY-MM-DD, as
+ *   crypto-price-fetchers' `dayStartSeconds` reads one, kept as typed: the
+ *   run reads its start in its time zone (`index.js`);
+ * - a time zone is one named in full, such as America/Chicago, or UTC, by
+ *   crypto-price-fetchers' `timeZoneArgument`;
  * - an address is 0x and 40 hex digits, in any letter case; it is held in
  *   EIP-55's form from the moment it is read, as LP Ranger holds
  *   addresses;
@@ -22,9 +24,10 @@
  *   (`crypto-price-fetchers/lib/settings-schema`), the same rule
  *   config.json's `defaultRpc` meets (`settings.js`).
  *
- * `--block` and `--date` exclude each other, and a hook before the action
- * checks that one of them is given, so a run without either is named
- * before any hook added after the command is built.
+ * `--block` and `--date` exclude each other, as do `--block` and
+ * `--time-zone`, which only a date is read in, and a hook before the
+ * action checks that `--block` or `--date` is given, so a run without
+ * either is named before any hook added after the command is built.
  */
 
 import { Command, InvalidArgumentError, Option } from "commander";
@@ -34,6 +37,7 @@ import {
 } from "crypto-price-fetchers/lib/address-styles";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { KINDS, kindParser } from "crypto-price-fetchers/lib/settings-schema";
+import { timeZoneArgument } from "crypto-price-fetchers/lib/time-zone";
 
 /** The name the command line takes for PLS, which has no contract. */
 export const NATIVE_TOKEN = "Pulse_Native_Gas_Token";
@@ -54,10 +58,18 @@ problems. When config-example.json is refused, every run stops on its
 problems, --help among them. A balance at a past block needs an endpoint
 that keeps past state.
 
+--date is a day in the time zone of --time-zone, named in full, such as
+America/Chicago, or UTC. Without --time-zone, it is the timeZone of your
+config.json, at the top of the folder of your own files, over the shipped
+config-example.json, or, when that is null, as it ships, the zone this
+computer is set to. The run says the zone, and when the day starts in UTC.
+
 Examples:
-  A wallet's PLS and HEX at the start of 1 November 2026, UTC, from the
-  repo's top folder:
+  A wallet's PLS and HEX at the start of 1 November 2026, in the time zone
+  of your config.json or of this computer, from the repo's top folder:
     $ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --tokens ${NATIVE_TOKEN},0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39
+  The same at the start of 1 November 2026 in America/Chicago:
+    $ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --time-zone America/Chicago --tokens ${NATIVE_TOKEN},0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39
   The same wallet's PLS at one block, from another rpc endpoint that keeps
   past state:
     $ node bin/end-user/check-token-balance.js --address <wallet> --block 22000000 --tokens ${NATIVE_TOKEN} --rpc https://369.rpc.thirdweb.com
@@ -65,7 +77,8 @@ Examples:
 Exit codes:
   0  each balance was printed
   1  an option was wrong or missing, neither --block nor --date was given,
-     a settings file was refused, or a read from the chain failed`;
+     a settings file was refused, --date's time zone was neither given nor
+     one this computer is set to, or a read from the chain failed`;
 
 /**
  * An address in EIP-55's form, whatever letter case it was typed in, by
@@ -96,20 +109,20 @@ export function blockNumber(value) {
 }
 
 /**
- * Checks a date, as commander parses it.
+ * Checks a date, as commander parses it: a day, whose start the run reads
+ * in its time zone, once it knows the zone.
  *
  * @param {string} value - The date typed
- * @returns {number} The start of that day in UTC, in seconds since 1970
+ * @returns {string} The day, written YYYY-MM-DD
  * @throws {InvalidArgumentError} When it is not a day of the calendar, written YYYY-MM-DD
  */
-export function utcDayStart(value) {
-  const seconds = dayStartSeconds(value);
-  if (seconds === null) {
+export function calendarDate(value) {
+  if (dayStartSeconds(value) === null) {
     throw new InvalidArgumentError(
       "Not a day of the calendar written YYYY-MM-DD, such as 2026-11-01.",
     );
   }
-  return seconds;
+  return value;
 }
 
 /**
@@ -169,7 +182,7 @@ export const rpcUrl = kindParser(KINDS.url);
 export function buildBalanceCommand(defaultRpc) {
   return new Command("check-token-balance")
     .description(
-      "Prints a PulseChain wallet's balances of tokens, PLS among them, at a block or at the start of a day, in UTC.",
+      "Prints a PulseChain wallet's balances of tokens, PLS among them, at a block or at the start of a day in a time zone.",
     )
     .requiredOption(
       "-a, --address <address>",
@@ -187,8 +200,16 @@ export function buildBalanceCommand(defaultRpc) {
     .addOption(
       new Option(
         "-d, --date <date>",
-        "UTC date in YYYY-MM-DD format: the balance when it starts, 00:00:00 UTC, after the last block made before then; this or --block is required, never both",
-      ).argParser(utcDayStart),
+        "Day in YYYY-MM-DD format, in the time zone of --time-zone: the balance when it starts, after the last block made before then; this or --block is required, never both",
+      ).argParser(calendarDate),
+    )
+    .addOption(
+      new Option(
+        "--time-zone <zone>",
+        "Time zone --date is read in, named in full, such as America/Chicago, or UTC: the timeZone of your config.json when not given, or the zone this computer is set to when that is null; never with --block",
+      )
+        .argParser(timeZoneArgument)
+        .conflicts("block"),
     )
     .requiredOption(
       "-t, --tokens <tokens>",

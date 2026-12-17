@@ -23,7 +23,8 @@ import {
 
 /**
  * A repo top in a temp folder, with the chain's facts in its shipped
- * defaults, `config-example.json`, and no `config.json` of the owner's
+ * defaults, `config-example.json`, and its time zone, UTC, so a run reads
+ * its days in UTC on any computer, and no `config.json` of the owner's
  * over them, a template, Summ's page and, unless left out, the owner's
  * settings, `summ-sweep/config.json`.
  *
@@ -37,6 +38,7 @@ export function repo(owner = true) {
     path.join(top, "config-example.json"),
     JSON.stringify({
       apiKeys: [],
+      timeZone: "UTC",
       pulsechain: {
         ...CHAIN,
         chainId: 369,

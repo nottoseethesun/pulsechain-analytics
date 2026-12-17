@@ -1,6 +1,6 @@
 /**
  * Prints a PulseChain wallet's balances of tokens, PLS among them, at a
- * block or at the start of a day in UTC: the balance checker's program,
+ * block or at the start of a day in a time zone: the balance checker's program,
  * which its start file, `bin/end-user/check-token-balance.js`, runs
  * (`runBalanceChecker`).
  * @module check-token-balance
@@ -17,8 +17,11 @@
  * - `balance-command.js` declares the command line and checks each option
  *   as it is parsed, before the chain is asked anything.
  * - With --date, the block is the last one made before the start of that
- *   day in UTC, whose state is the chain's when the day starts: a block
- *   made at midnight or after holds the day's transactions. A binary
+ *   day in the time zone `--time-zone` names, else the top settings'
+ *   `timeZone`, read only then, else the zone the platform is set to
+ *   (`lib/days-time-zone.js`), whose state is the chain's when the day
+ *   starts: a block made at midnight or after holds the day's
+ *   transactions. The run says the zone, and the day's start in UTC. A binary
  *   search over the block numbers finds it, which holds because each
  *   block's time is later than the time of the block before it.
  * - A balance at a past block needs an rpc endpoint that keeps past state. The default endpoint is
@@ -32,6 +35,9 @@
  */
 
 import { ethers } from "ethers";
+import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
+import { daysTimeZone } from "../lib/days-time-zone.js";
+import { readTopSettings } from "../summ-sweep/settings.js";
 import { buildBalanceCommand, NATIVE_TOKEN } from "./balance-command.js";
 import {
   formatBalancePlain,
@@ -155,18 +161,40 @@ async function readBalance(provider, tokenName, address, blockNumber) {
 }
 
 /**
+ * The start of the day `--date` names, in the run's time zone, which it
+ * prints: `--time-zone`'s, else the top settings' `timeZone`, which it
+ * reads only then, else the platform's own (`daysTimeZone`).
+ *
+ * @param {{date: string, timeZone?: string}} options - The options, as the command parsed them
+ * @returns {number} The day's start, in seconds since 1970
+ * @throws {Error} When the top settings are refused, or neither names a zone and the platform is set to none named in full
+ */
+function dayStart(options) {
+  const zone = daysTimeZone(
+    options.timeZone,
+    options.timeZone === undefined ? readTopSettings().timeZone : undefined,
+  );
+  const start = dayStartSeconds(options.date, zone);
+  console.log(
+    `The day ${options.date}, in ${zone}, starts at ${new Date(start * 1000).toISOString()}.`,
+  );
+  return start;
+}
+
+/**
  * Reads the wallet's balances at the block the options name, or at the
  * block nearest the start of their date, and prints them in both forms.
  *
- * @param {{address: string, block?: number, date?: number, tokens: string[], rpc: string}} options - The options, as the command parsed them
+ * @param {{address: string, block?: number, date?: string, timeZone?: string, tokens: string[], rpc: string}} options - The options, as the command parsed them
  * @returns {Promise<void>}
- * @throws {Error} When a read from the chain fails
+ * @throws {Error} When the top settings are refused, no time zone can be had for the date, or a read from the chain fails
  */
 async function printBalances(options) {
+  const start = options.block === undefined ? dayStart(options) : undefined;
   const provider = new ethers.JsonRpcProvider(options.rpc);
   try {
     const blockNumber =
-      options.block ?? (await lastBlockBefore(provider, options.date));
+      options.block ?? (await lastBlockBefore(provider, start));
     console.log(`Querying balances at block: ${blockNumber}`);
     const balances = [];
     for (const token of options.tokens) {

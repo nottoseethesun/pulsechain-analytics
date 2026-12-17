@@ -6,7 +6,11 @@
  * What: the chain's facts are under `pulsechain` in the top settings: the
  * shipped defaults, `config-example.json` at the repo's top, which git
  * keeps and which holds every fact, with the user's `config.json` laid
- * over them, fact by fact. The user's settings for the sweep are in
+ * over them, fact by fact. The top settings' `timeZone` is the time zone
+ * the sweep reads its days in, and the balance checker its date: null in
+ * the shipped defaults, for the platform's own zone, or a zone named in
+ * full, such as America/Chicago (`lib/days-time-zone.js`). The user's
+ * settings for the sweep are in
  * `summ-sweep/config.json` (`config-example.json` beside this file shows
  * the shape). The user's two files are in the folder of the user's own
  * files (`lib/own-folder.js`), at those paths, in a clone and a package
@@ -35,9 +39,11 @@
  * `owner-lists.js` holds each in that case as it reads it.
  *
  * Fit: `command-line.js` calls `readSweepSettings` once the arguments are
- * parsed, and `fetch-amount-of-token-transferred.js`, at the repo's top,
+ * parsed; `fetch-amount-of-token-transferred.js`, at the repo's top,
  * reads the chain's id on each call, and its rpc endpoint when a program
- * names none, with `readChainSettings`.
+ * names none, with `readChainSettings`; and the balance checker
+ * (`check-token-balance/index.js`) reads `timeZone` with
+ * `readTopSettings`.
  */
 
 import fs from "node:fs";
@@ -62,8 +68,9 @@ const OWNER_ADDRESSES = Object.freeze({
 /**
  * The JSON Schema of the top settings, as the sweep reads them: the
  * chain's facts under `pulsechain`, a group whose every fact the shipped
- * defaults must hold, and `apiKeys`, which crypto-price-fetchers' key
- * store reads.
+ * defaults must hold, `apiKeys`, which crypto-price-fetchers' key store
+ * reads, and `timeZone`, the zone the sweep and the balance checker read
+ * their days in, or null for the platform's own.
  */
 export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
   type: "object",
@@ -75,6 +82,12 @@ export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
       items: KINDS.text,
       description:
         "a list of the services whose keys the programs send, each once",
+    },
+    timeZone: {
+      type: ["string", "null"],
+      format: "time-zone",
+      description:
+        "a time zone named in full, such as America/Chicago, or UTC, or null for the platform's own",
     },
     pulsechain: {
       type: "object",
@@ -174,18 +187,18 @@ function packageTop() {
 }
 
 /**
- * Reads the chain's facts: `pulsechain` in the top `config-example.json`,
- * with the user's `config.json`, in the folder of the user's own files,
- * laid over it, fact by fact, or the file the environment variable
+ * Reads the top settings: the top `config-example.json`, with the user's
+ * `config.json`, in the folder of the user's own files, laid over it, the
+ * chain's facts fact by fact, or the file the environment variable
  * `PROJECT_CONFIG_FILE_PATH` names in its place, as a test names one of its
  * own (crypto-price-fetchers' `projectConfigFileFor`, which its key store
  * reads by too).
  *
  * @param {SettingsFolders} [folders] - The folders, and the environment
- * @returns {Object} The chain's facts, such as `rpcEndpoint`, PulseChain's rpc endpoint
- * @throws {Error} When the shipped defaults are missing or leave a fact out, a file cannot be read or is not JSON, or has a problem its schema finds, every problem listed
+ * @returns {{apiKeys: string[], timeZone: ?string, pulsechain: Object}} The settings
+ * @throws {Error} When the shipped defaults are missing or leave a setting or a fact out, a file cannot be read or is not JSON, or has a problem its schema finds, every problem listed
  */
-export function readChainSettings(folders = {}) {
+export function readTopSettings(folders = {}) {
   const env = folders.env ?? process.env;
   const ownFile = projectConfigFileFor(folders.own ?? ownFolder(env), env);
   return readLaidSettings({
@@ -198,19 +211,31 @@ export function readChainSettings(folders = {}) {
     groups: ["pulsechain"],
     shippedName: "config-example.json",
     ownName: ownFile,
-  }).pulsechain;
+  });
 }
 
 /**
- * Reads the chain's facts and the user's settings for the sweep.
+ * Reads the chain's facts: `pulsechain` in the top settings
+ * (`readTopSettings`).
  *
  * @param {SettingsFolders} [folders] - The folders, and the environment
- * @returns {{chain: Object, owner: Object, ownerFile: string}} The chain's facts, from the top settings' `pulsechain` (`readChainSettings`), the user's settings, and the file they were read from
+ * @returns {Object} The chain's facts, such as `rpcEndpoint`, PulseChain's rpc endpoint
+ * @throws {Error} When the shipped defaults are missing or leave a setting or a fact out, a file cannot be read or is not JSON, or has a problem its schema finds, every problem listed
+ */
+export function readChainSettings(folders = {}) {
+  return readTopSettings(folders).pulsechain;
+}
+
+/**
+ * Reads the top settings and the user's settings for the sweep.
+ *
+ * @param {SettingsFolders} [folders] - The folders, and the environment
+ * @returns {{chain: Object, timeZone: ?string, owner: Object, ownerFile: string}} The chain's facts and the time zone, from the top settings' `pulsechain` and `timeZone` (`readTopSettings`), the user's settings, and the file they were read from
  * @throws {Error} When the shipped defaults or `summ-sweep/config.json` are missing, or a file cannot be read, is not JSON, or has a problem its schema finds, every problem listed
  */
 export function readSweepSettings(folders = {}) {
   const own = folders.own ?? ownFolder(folders.env ?? process.env);
-  const chain = readChainSettings({ ...folders, own });
+  const { pulsechain: chain, timeZone } = readTopSettings({ ...folders, own });
   const ownerFile = path.join(own, "summ-sweep", "config.json");
   const example = path.join(
     folders.shippedTop ?? packageTop(),
@@ -223,5 +248,5 @@ export function readSweepSettings(folders = {}) {
     OWNER_SETTINGS_SCHEMA,
     `${ownerFile} is missing: copy ${example} to it and fill it in`,
   );
-  return { chain, owner, ownerFile };
+  return { chain, timeZone, owner, ownerFile };
 }

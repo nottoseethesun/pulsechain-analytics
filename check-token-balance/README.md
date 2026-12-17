@@ -1,7 +1,8 @@
 # Token Balance Checker
 
 Finds how much of each token a PulseChain wallet held, at a block or at the
-start of a UTC date. Each token is named by its contract address. PLS has
+start of a day in your time zone
+([Your Time Zone](../README.md#your-time-zone)). Each token is named by its contract address. PLS has
 no contract, so it is named `Pulse_Native_Gas_Token`. The tools and terms
 this README names without introducing them are in the repo's
 [`docs/glossary.md`](../docs/glossary.md).
@@ -17,7 +18,8 @@ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --
 ```
 
 Run from the repo's top folder, this prints the PLS and the HEX of the
-wallet `<wallet>` stands for at the start of 1 November 2026, UTC. The
+wallet `<wallet>` stands for at the start of 1 November 2026, in your
+time zone. The
 checker runs on Node, with the packages `npm ci` installs in the repo's
 top folder ([Install](../README.md#install)). It runs through its start
 file, `bin/end-user/check-token-balance.js`, and reads its settings

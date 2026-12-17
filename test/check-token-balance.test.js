@@ -186,12 +186,15 @@ async function startStandInEndpoint(firstBlockTime = FIRST_BLOCK_TIME) {
  * from the repo's top folder, with an empty `config.json` of the test's
  * own in place of the user's, through crypto-price-fetchers' preload of
  * stand-in settings (`crypto-price-fetchers/lib/stand-in-settings`), so it
- * runs on its shipped defaults.
+ * runs on its shipped defaults, on a platform set to UTC, the time zone
+ * `--date` is read in when nothing names another, unless a test gives
+ * settings files or an environment of its own.
  *
  * @param {string[]} args - Its arguments
+ * @param {Object<string, string>} [env] - The environment laid over that
  * @returns {Promise<{status: number, stdout: string, stderr: string}>} How it ended, and what it printed
  */
-function runChecker(args) {
+function runChecker(args, env = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       process.execPath,
@@ -203,7 +206,7 @@ function runChecker(args) {
       ],
       {
         cwd: REPO_TOP,
-        env: { ...process.env, ...NO_OWN_SETTINGS },
+        env: { ...process.env, ...NO_OWN_SETTINGS, TZ: "UTC", ...env },
         timeout: 30_000,
       },
     );
@@ -263,7 +266,7 @@ function parse(args) {
 const NEEDED = ["--address", WALLET, "--tokens", NATIVE_TOKEN];
 
 describe("the balance checker's command line", () => {
-  it("parses each option to the value the run takes: addresses in EIP-55's form, a date as the start of its day in UTC", () => {
+  it("parses each option to the value the run takes: addresses in EIP-55's form, a date as the day typed, and a time zone as crypto-price-fetchers' list of time zones spells it", () => {
     const { options } = parse([
       "--address",
       WALLET,
@@ -280,7 +283,17 @@ describe("the balance checker's command line", () => {
     });
     assert.equal(
       parse([...NEEDED, "--date", "2026-11-01"]).options.date,
-      NOVEMBER_FIRST,
+      "2026-11-01",
+    );
+    assert.equal(
+      parse([
+        ...NEEDED,
+        "--date",
+        "2026-11-01",
+        "--time-zone",
+        "america/chicago",
+      ]).options.timeZone,
+      "America/Chicago",
     );
     assert.equal(parse([...NEEDED, "--block", "007"]).options.block, 7);
   });
@@ -295,6 +308,8 @@ describe("the balance checker's command line", () => {
     [["--date", "11/01/2026"], "--date"],
     [["--rpc", "ftp://example.com"], "--rpc"],
     [["--rpc", "not a url"], "--rpc"],
+    [["--date", "2026-11-01", "--time-zone", "CDT"], "--time-zone"],
+    [["--date", "2026-11-01", "--time-zone", "Mars/Base"], "--time-zone"],
   ]) {
     it(`refuses ${args.join(" ")}, naming ${option}`, () => {
       const { error } = parse([...NEEDED, ...args]);
@@ -347,6 +362,14 @@ describe("the balance checker's command line", () => {
     ]);
     assert.ok(error.includes("--block") && error.includes("--date"), error);
   });
+
+  it("refuses --block and --time-zone together, naming both, since only a date is read in a time zone", () => {
+    const { error } = parse([...NEEDED, "--block", "1", "--time-zone", "UTC"]);
+    assert.ok(
+      error.includes("--block") && error.includes("--time-zone"),
+      error,
+    );
+  });
 });
 
 describe("check-token-balance/index.js, given a wrong block or date", () => {
@@ -375,6 +398,31 @@ describe("check-token-balance/index.js, given a wrong block or date", () => {
   it("stops with exit code 1 when neither --block nor --date is given, before it asks the chain anything", async () => {
     const run = await runChecker([...NEEDED, "--rpc", REFUSING_RPC]);
     assertRefusedBeforeTheChain(run, "give --block or --date");
+  });
+
+  it("stops with exit code 1, naming --time-zone and timeZone, when nothing names the date's time zone and the platform is set to none named in full, before it asks the chain anything", async () => {
+    const run = await runChecker(
+      [...NEEDED, "--date", "2026-11-01", "--rpc", REFUSING_RPC],
+      { TZ: "EST5EDT" },
+    );
+    assertRefusedBeforeTheChain(
+      run,
+      "give --time-zone, or name the zone in timeZone in your config.json",
+    );
+  });
+
+  it("stops with exit code 1, naming the file and the setting, when the top config.json's timeZone is no time zone named in full, before it asks the chain anything", async () => {
+    const run = await runChecker(
+      [...NEEDED, "--date", "2026-11-01", "--rpc", REFUSING_RPC],
+      standInSettings({
+        [ownFile("check-token-balance/config.json")]: "{}",
+        [ownFile("config.json")]: JSON.stringify({ timeZone: "CDT" }),
+      }),
+    );
+    assertRefusedBeforeTheChain(
+      run,
+      `${ownFile("config.json")} → timeZone must be a time zone named in full, such as America/Chicago, or UTC, or null for the platform's own; it is "CDT"`,
+    );
   });
 });
 
@@ -433,8 +481,51 @@ describe("check-token-balance/index.js, against a stand-in endpoint", () => {
       endpoint.url,
     ]);
     assert.equal(run.status, 0, run.stderr);
-    assert.match(run.stdout, /^Querying balances at block: 5000\n/);
+    assert.match(
+      run.stdout,
+      /^The day 2026-11-01, in UTC, starts at 2026-11-01T00:00:00\.000Z\.\nQuerying balances at block: 5000\n/,
+    );
     assert.ok(run.stdout.includes(`${NATIVE_TOKEN}: 5,000.0\n`), run.stdout);
+  });
+
+  it("reads the date in --time-zone, else in the top config.json's timeZone, else in the zone the platform is set to, saying the zone and when the day starts in UTC", async () => {
+    const args = [...NEEDED, "--date", "2026-11-01", "--rpc", endpoint.url];
+    const inChicago = (run) => {
+      assert.equal(run.status, 0, run.stderr);
+      assert.match(
+        run.stdout,
+        /^The day 2026-11-01, in America\/Chicago, starts at 2026-11-01T05:00:00\.000Z\.\nQuerying balances at block: 6800\n/,
+      );
+    };
+    inChicago(await runChecker([...args, "--time-zone", "America/Chicago"]));
+    inChicago(
+      await runChecker(
+        args,
+        standInSettings({
+          [ownFile("check-token-balance/config.json")]: "{}",
+          [ownFile("config.json")]: JSON.stringify({
+            timeZone: "America/Chicago",
+          }),
+        }),
+      ),
+    );
+    inChicago(await runChecker(args, { TZ: "America/Chicago" }));
+    const typed = await runChecker([...args, "--time-zone", "UTC"], {
+      TZ: "America/Chicago",
+    });
+    assert.match(typed.stdout, /^The day 2026-11-01, in UTC, /);
+  });
+
+  it("reads no top config.json for a run at a block, which reads no day", async () => {
+    const run = await runChecker(
+      [...NEEDED, "--block", "1234", "--rpc", endpoint.url],
+      standInSettings({
+        [ownFile("check-token-balance/config.json")]: "{}",
+        [ownFile("config.json")]: JSON.stringify({ timeZone: "CDT" }),
+      }),
+    );
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /^Querying balances at block: 1234\n/);
   });
 
   it("reads at the last block made before the start of the date given, even when the day's first block is nearer that start", async () => {
@@ -450,7 +541,7 @@ describe("check-token-balance/index.js, against a stand-in endpoint", () => {
         shifted.url,
       ]);
       assert.equal(run.status, 0, run.stderr);
-      assert.match(run.stdout, /^Querying balances at block: 5000\n/);
+      assert.match(run.stdout, /\nQuerying balances at block: 5000\n/);
     } finally {
       await shifted.close();
     }

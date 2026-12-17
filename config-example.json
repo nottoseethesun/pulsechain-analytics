@@ -1,5 +1,6 @@
 {
   "apiKeys": ["dextools", "moralis"],
+  "timeZone": null,
   "pulsechain": {
     "chainId": 369,
     "rpcEndpoint": "https://rpc.pulsechain.com",

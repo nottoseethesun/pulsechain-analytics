@@ -49,6 +49,28 @@ describe("the api keys", () => {
     );
   });
 
+  it("are listed from a config.json that also names the time zone, timeZone, a key the top config-example.json holds, while a key it does not hold is refused", () => {
+    const folder = fs.mkdtempSync(
+      path.join(os.tmpdir(), "pulsechain-analytics-test-time-zone-"),
+    );
+    try {
+      const file = path.join(folder, "config.json");
+      const read = () =>
+        readNeededKeys(REPO_TOP, SERVICES, { PROJECT_CONFIG_FILE_PATH: file });
+      fs.writeFileSync(file, JSON.stringify({ timeZone: "America/Chicago" }));
+      assert.deepEqual(
+        read().map(({ service }) => service),
+        ["dextools", "moralis"],
+      );
+      fs.writeFileSync(file, JSON.stringify({ timezone: "America/Chicago" }));
+      assert.throws(read, {
+        message: `${file} → timezone is not a setting this tool reads`,
+      });
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
   it("are unlocked by a copy of crypto-price-fetchers' bin/unlock-api-keys.sh", () => {
     const original = fileURLToPath(
       import.meta.resolve("crypto-price-fetchers/api-key-store"),

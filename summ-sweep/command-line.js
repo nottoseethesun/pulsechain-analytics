@@ -15,8 +15,9 @@
  * apart, and the problems found.
  *
  * How: each option is checked as it is parsed: the wallet is an address,
- * put in EIP-55's mixed case; each day is a real day, in UTC, and the
- * day of Summ's newest sync is no day after today; each file of Summ's
+ * put in EIP-55's mixed case; each day is a real day, and the day of
+ * Summ's newest sync, read in UTC, is no day after today; the time zone is
+ * one named in full, such as America/Chicago, or UTC; each file of Summ's
  * pages
  * exists, and each of `--summ-token-results` comes after a token's
  * contract; and each file the sweep writes is no folder, in a folder that
@@ -36,7 +37,14 @@
  * user's two files are in the folder of the user's own files
  * (`lib/own-folder.js`). Both settings files are
  * checked against their JSON Schemas (`summ-sweep/settings.js`) before
- * the sweep takes a setting. The range runs from the first block of its
+ * the sweep takes a setting. `--start-date` and `--end-date` are days in
+ * the time zone `--time-zone` names, else the top settings' `timeZone`,
+ * else the zone the platform is set to (`lib/days-time-zone.js`): the
+ * range runs from the start of its first day in that zone to the start of
+ * the day after its last, read in the zone, since a day of a zone with
+ * summer time lasts 23 or 25 hours when the clock changes, and the run
+ * says the zone and the range's span in UTC, which the saved pages of
+ * Summ's results must cover. The range runs from the first block of its
  * first day to the last block of its last, both found among the blocks up
  * to the chain's newest, read once before either is looked up: a range
  * whose first day begins after that block is refused, and one whose last
@@ -84,12 +92,14 @@ import { ownerLists } from "./owner-lists.js";
 import { reportText } from "./report.js";
 import { sweepWallet } from "./sweep.js";
 import { rowsByToken } from "./token-check.js";
-import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
+import {
+  dayStartSeconds,
+  nextDayStartSeconds,
+} from "crypto-price-fetchers/lib/calendar-day";
+import { timeZoneArgument } from "crypto-price-fetchers/lib/time-zone";
+import { daysTimeZone } from "../lib/days-time-zone.js";
 import { readSweepSettings } from "./settings.js";
-import { dayText, timeText } from "./times.js";
-
-/** One day, in seconds. */
-const DAY = 86400;
+import { timeText } from "./times.js";
 
 /** The end of the help: the two files, the settings and the exit codes. */
 const HELP_AFTER = `
@@ -116,6 +126,15 @@ currency. Each of their rows must be a row of --summ-results, with the same
 Transaction IDs. Without them, the legs of such tokens are checked by symbol
 alone, and the report names that as a problem.
 
+--start-date and --end-date are days in the time zone of --time-zone, named
+in full, such as America/Chicago, or UTC: the zone a tax year runs by,
+that of your legal residence. Without --time-zone, it is the timeZone of
+your config.json, or, when that is null, as it ships, the zone this
+computer is set to. The run says the zone, and the span of the days in
+UTC, the time zone Summ must be set to, which the saved pages of Summ's
+results must cover: America/Chicago's October 2026 runs from 2026-10-01
+05:00:00 UTC to 2026-11-01 04:59:59 UTC.
+
 --summ-synced-to is the day of Summ's newest sync of the wallet, from the
 list of syncs of Summ's connector. A date says no more, so the run takes
 the start of that day, 00:00:00 UTC, as the point the sync is sure to
@@ -124,8 +143,9 @@ Summ's sync to bring. A day after today is refused, as is a range whose
 first day begins after the chain's newest block; a range whose last day
 ends after that block is swept up to it, and the run says so.
 
-The chain's facts come from the shipped config-example.json, with your
-config.json laid over them, and your settings for the sweep from
+The chain's facts and the time zone come from the shipped
+config-example.json, with your config.json laid over them, and your
+settings for the sweep from
 summ-sweep/config.json, whose shape the shipped
 summ-sweep/config-example.json shows. Your two files are at those paths
 in the folder of your own files: pulsechain-analytics/ in the folder
@@ -145,6 +165,9 @@ Examples:
     $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep it with the saved pages of Summ's results filtered for each HEX:
     $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+  Sweep the same October with its days read in America/Chicago, whatever
+  zone this computer is set to:
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Run it again after fixing a leg in Summ and saving Summ's results again,
   writing over the last run's files:
     $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
@@ -169,19 +192,19 @@ function walletArgument(value) {
 }
 
 /**
- * Reads a day's option.
+ * Reads a day's option. A day of the range is read in its time zone once
+ * the run knows the zone, which a settings file may give.
  *
  * @param {string} value - The option's text
- * @returns {number} The seconds since 1970 of the day's start, in UTC
- * @throws {InvalidArgumentError} When it is no real day
+ * @returns {string} The day, written YYYY-MM-DD
+ * @throws {InvalidArgumentError} When it is no real day written so
  */
 function dayArgument(value) {
-  const seconds = dayStartSeconds(value);
-  if (seconds === null)
+  if (dayStartSeconds(value) === null)
     throw new InvalidArgumentError(
       `"${value}" is not a day written as YYYY-MM-DD.`,
     );
-  return seconds;
+  return value;
 }
 
 /**
@@ -194,7 +217,7 @@ function dayArgument(value) {
  *   today
  */
 function syncDayArgument(value) {
-  const seconds = dayArgument(value);
+  const seconds = dayStartSeconds(dayArgument(value));
   if (seconds * 1000 > Date.now())
     throw new InvalidArgumentError(
       `"${value}" is after today: Summ's sync cannot have run on a day still to come.`,
@@ -317,27 +340,31 @@ async function madeAt(paced, number) {
  * Runs the sweep the options describe.
  *
  * @param {object} options - The parsed options
- * @param {object} context - The settings, the output, and what makes the
- *   chain's provider
+ * @param {object} context - The settings, the time zone the range's days
+ *   are read in, the output, and what makes the chain's provider
  * @returns {Promise<void>} Settles once both files are written
  */
 async function sweepWith(options, context) {
-  const { chain, owner, ownerFile, say, makeProvider } = context;
+  const { chain, zone, owner, ownerFile, say, makeProvider } = context;
   const { summRows, byToken } = checkBeforeReading(options, owner, ownerFile);
+  const start = dayStartSeconds(options.startDate, zone);
+  const end = nextDayStartSeconds(options.endDate, zone);
+  say(
+    `The days ${options.startDate} to ${options.endDate}, in ${zone}, run from ${timeText(start)} UTC to ${timeText(end - 1)} UTC.`,
+  );
   const paced = pacedProvider(makeProvider(chain), {
     spacingMs: chain.requestSpacingMs,
   });
   const newest = await paced.ask("getBlockNumber");
-  const fromBlock = await blockAtOrAfter(paced, options.startDate, newest);
+  const fromBlock = await blockAtOrAfter(paced, start, newest);
   if (fromBlock > newest)
     throw new Error(
-      `--start-date's day, ${dayText(options.startDate)}, begins after the chain's newest block, ${await madeAt(paced, newest)}: the chain holds none of the range yet.`,
+      `--start-date's day, ${options.startDate}, begins after the chain's newest block, ${await madeAt(paced, newest)}: the chain holds none of the range yet.`,
     );
-  const toBlock =
-    (await blockAtOrAfter(paced, options.endDate + DAY, newest)) - 1;
+  const toBlock = (await blockAtOrAfter(paced, end, newest)) - 1;
   if (toBlock === newest)
     say(
-      `--end-date's day, ${dayText(options.endDate)}, ends after the chain's newest block, ${await madeAt(paced, newest)}: the sweep stops at that block, and a run once the day has ended sweeps the rest.`,
+      `--end-date's day, ${options.endDate}, ends after the chain's newest block, ${await madeAt(paced, newest)}: the sweep stops at that block, and a run once the day has ended sweeps the rest.`,
     );
   const result = await sweepWallet(paced, {
     wallet: options.wallet,
@@ -420,13 +447,18 @@ function sweepCommand(stdout, stderr) {
     )
     .requiredOption(
       "--start-date <day>",
-      "the first day, as YYYY-MM-DD, in UTC (required)",
+      "the first day, as YYYY-MM-DD, in the time zone of --time-zone (required)",
       dayArgument,
     )
     .requiredOption(
       "--end-date <day>",
-      "the last day, as YYYY-MM-DD, in UTC (required)",
+      "the last day, as YYYY-MM-DD, in the time zone of --time-zone (required)",
       dayArgument,
+    )
+    .option(
+      "--time-zone <zone>",
+      "the time zone --start-date and --end-date are read in, named in full, such as America/Chicago, or UTC: the timeZone of your config.json when not given, or the zone this computer is set to when that is null",
+      timeZoneArgument,
     )
     .requiredOption(
       "--summ-synced-to <day>",
@@ -485,7 +517,7 @@ export async function runSummSweep(argv, deps = {}) {
     const options = program.opts();
     if (options.endDate < options.startDate)
       program.error(
-        `error: option '--end-date <day>' argument '${dayText(options.endDate)}' is invalid. It is before the day of --start-date, ${dayText(options.startDate)}.`,
+        `error: option '--end-date <day>' argument '${options.endDate}' is invalid. It is before the day of --start-date, ${options.startDate}.`,
       );
     if (path.resolve(options.out) === path.resolve(options.report))
       program.error(
@@ -496,9 +528,12 @@ export async function runSummSweep(argv, deps = {}) {
       program.error(
         `error: option '--summ-token-results <contract-and-pages...>' ${tokenPages}`,
       );
-    const { chain, owner, ownerFile } = readSweepSettings(deps.settingsFolders);
+    const { chain, timeZone, owner, ownerFile } = readSweepSettings(
+      deps.settingsFolders,
+    );
     await sweepWith(options, {
       chain,
+      zone: daysTimeZone(options.timeZone, timeZone),
       owner,
       ownerFile,
       say: (line) => stdout.write(`${line}\n`),
