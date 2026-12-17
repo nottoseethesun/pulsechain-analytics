@@ -13,8 +13,9 @@
  * whose shipped settings read the days in UTC, unless a test names
  * another zone. The chain's blocks run from 2023-11-14 22:13:20 UTC, block
  * 0's time, to 2023-11-15 01:00:00 UTC, block 1000's, 10 seconds apart,
- * so 2023-11-15 in UTC holds blocks 640 to 1000, and in Asia/Tokyo, nine
- * hours ahead of UTC, all of them.
+ * so 2023-11-15 in UTC holds blocks 640 to 1000, block 640 made in its
+ * first second, and in Asia/Tokyo, nine hours ahead of UTC, all of them.
+ * One test moves block 639 to the last second of 2023-11-14 in UTC.
  */
 
 import { after, describe, it } from "node:test";
@@ -72,6 +73,26 @@ function growingChain() {
   chain.getBlockNumber = async () => {
     reads += 1;
     return (await newest()) + (reads > 1 ? 1 : 0);
+  };
+  return chain;
+}
+
+/** 2023-11-14 23:59:59 UTC, the last second of that day in UTC, in seconds since 1970. */
+const LAST_SECOND_OF_14 = 1_700_006_399;
+
+/**
+ * The case's chain, with block 639 made at 2023-11-14 23:59:59 UTC, the
+ * last second of that day, beside block 640, made at 2023-11-15
+ * 00:00:00 UTC, the first second of the next, as in the case.
+ *
+ * @returns {Object} The chain's provider
+ */
+function lastSecondChain() {
+  const chain = sweepChain();
+  const blockOf = chain.getBlock.bind(chain);
+  chain.getBlock = async (number, ...rest) => {
+    const block = await blockOf(number, ...rest);
+    return number === 639 ? { ...block, timestamp: LAST_SECOND_OF_14 } : block;
   };
   return chain;
 }
@@ -181,6 +202,31 @@ describe("the Summ sweep's command line, on the time zone of its days", () => {
     assert.match(run.out, /Blocks 0 to 1000: /);
   }
 
+  it("takes in the blocks made in the first and the last second of the range, and leaves out those made a second outside it", async () => {
+    const fourteenth = repo();
+    const ofFourteenth = await runOn(
+      fourteenth,
+      argsFor(fourteenth, {
+        "--start-date": "2023-11-14",
+        "--end-date": "2023-11-14",
+      }),
+      { makeChain: lastSecondChain },
+    );
+    assert.equal(ofFourteenth.code, 0, ofFourteenth.err);
+    assert.match(
+      ofFourteenth.out,
+      /^The days 2023-11-14 to 2023-11-14, in UTC, run from 2023-11-14 00:00:00 UTC to 2023-11-14 23:59:59 UTC\.\n/,
+    );
+    assert.match(ofFourteenth.out, /Blocks 0 to 639: /);
+
+    const fifteenth = repo();
+    const ofFifteenth = await runOn(fifteenth, argsFor(fifteenth, DAYS), {
+      makeChain: lastSecondChain,
+    });
+    assert.equal(ofFifteenth.code, 0, ofFifteenth.err);
+    assert.match(ofFifteenth.out, /Blocks 640 to 1000: /);
+  });
+
   it("reads --start-date and --end-date in --time-zone, else in the top config.json's timeZone, else in the zone the platform is set to, saying the zone and the days' span in UTC", async () => {
     const utc = repo();
     const inUtc = await runOn(utc, argsFor(utc, DAYS));
@@ -212,6 +258,44 @@ describe("the Summ sweep's command line, on the time zone of its days", () => {
       await withPlatformZone("Asia/Tokyo", () =>
         runOn(platform, argsFor(platform, DAYS)),
       ),
+    );
+  });
+
+  it("names, beside --time-zone in --help, the zone the days are read in when it is not typed: the top config.json's timeZone, as crypto-price-fetchers' list spells it, else the zone the platform is set to, else none, and unknown when the top settings are refused", async () => {
+    const helpOf = async (top) => {
+      const run = await runOn(top, ["--help"]);
+      assert.equal(run.code, 0, run.err);
+      return run.out.replace(/\s+/g, " ");
+    };
+    const assertNames = (help, words) =>
+      assert.ok(help.includes(`(default: ${words}) --summ-synced-to`), help);
+    const set = repo();
+    fs.writeFileSync(
+      path.join(set, "config.json"),
+      JSON.stringify({ timeZone: "asia/tokyo" }),
+    );
+    assertNames(
+      await helpOf(set),
+      "Asia/Tokyo, the timeZone of your config.json",
+    );
+    const platform = repo();
+    shipZone(platform, null);
+    assertNames(
+      await withPlatformZone("Asia/Tokyo", () => helpOf(platform)),
+      "Asia/Tokyo, the zone this computer is set to",
+    );
+    assertNames(
+      await withPlatformZone("EST5EDT", () => helpOf(platform)),
+      "none, since this computer is set to no time zone named in full",
+    );
+    const refused = repo();
+    fs.writeFileSync(
+      path.join(refused, "config.json"),
+      JSON.stringify({ timeZone: "CDT" }),
+    );
+    assertNames(
+      await helpOf(refused),
+      "unknown, since the settings that name it cannot be read",
     );
   });
 
@@ -254,7 +338,7 @@ describe("the Summ sweep's command line, on the time zone of its days", () => {
     assert.equal(run.code, 1);
     assert.ok(
       run.err.includes(
-        "error: option '--time-zone <zone>' argument 'CDT' is invalid. It is not a time zone named in full, such as America/Chicago, or UTC.",
+        "error: option '--time-zone <zone>' argument 'CDT' is invalid. Not a time zone named in full, such as America/Chicago, or UTC.",
       ),
       run.err,
     );

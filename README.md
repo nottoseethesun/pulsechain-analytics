@@ -664,7 +664,7 @@ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb3
 ### summ-sweep.js
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
 ```
 
 This sweeps a wallet's October 2026 against two saved pages of Summ's
@@ -677,7 +677,7 @@ npm, the command `pca-summ-sweep`, typed in any folder in place of
 every example below, so the files it names are in that folder:
 
 ```bash
-pca-summ-sweep --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-results-1.json summ-results-2.json --out missing.csv --report report.json
+pca-summ-sweep --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-results-1.json summ-results-2.json --out missing.csv --report report.json
 ```
 
 It needs three things:
@@ -685,12 +685,22 @@ It needs three things:
 - the owner's settings in `summ-sweep/config.json`, in the folder of
   your own files ([Configure](#configure));
 - Summ's rows of the wallet on PulseChain over the days the sweep reads,
-  from the start of the first to the end of the last, in your time zone
-  ([Your Time Zone](#your-time-zone)), which Summ's connector takes in
-  UTC, as the sweep's run says: America/Chicago's October 2026 runs from
-  2026-10-01 05:00:00 UTC to 2026-11-01 04:59:59 UTC. They are saved to
-  files a page at a time, in a clone in `summ-sweep/input/`, from Summ's
-  connector.
+  and no others: from the start of the first to the end of the last, in
+  your time zone ([Your Time Zone](#your-time-zone)), a span given to
+  Summ's connector in its date rules, `after` and `before`, as times in
+  milliseconds since 1970. America/Chicago's October 2026 runs from
+  2026-10-01 05:00:00 UTC to 2026-11-01 04:59:59 UTC. Work the span out
+  before you save the pages, since the sweep says it only once it has
+  read them, and the days Summ shows, set to UTC, are UTC's days, not
+  your zone's. The sweep takes every row of the pages as one of the span:
+  a transaction of the span the pages lack is booked as missing from
+  Summ, which, imported, puts it in Summ a second time, and a row from
+  outside the span is listed in the report among Summ's legs no chain leg
+  matched, and among the rows with a missing price, when Summ marks it
+  so, as one the wallet did not send. The page tool's summary gives the
+  earliest and latest rows' times, in UTC, to check against the span
+  ([summ-pages.js](#summ-pagesjs-1)). The pages are saved to files a page
+  at a time, in a clone in `summ-sweep/input/`, from Summ's connector.
   **From the first page you save until the sweep has run, don't sync the
   wallet in Summ, and don't edit its rows**: don't change one, add one,
   merge some or delete one, by hand or through Summ's connector. Each page
@@ -719,7 +729,13 @@ It needs three things:
   The sweep takes the sync to have read the wallet's transactions up to
   the start of that day, 00:00:00 UTC
   ([What Every Row of a Transaction Shares](docs/architecture.md#what-every-row-of-a-transaction-shares)
-  says why).
+  says why): a transaction after it counts as not yet read, so its rows
+  carry no gas, for Summ's sync to bring, and one Summ lacks that moved
+  no token, such as a failed one, gets no row and no question. A span
+  read in a zone behind UTC ends in the next UTC day: America/Chicago's
+  October 2026 ends at 2026-11-01 04:59:59 UTC, after the start of
+  1 November, so all of October counts as read only with a sync of
+  2 November or later, as the examples give.
 
 Summ prints some tokens alike: PulseChain's HEX and the HEX bridged from
 Ethereum are both `HEX` on its pages. For each token whose symbol in Summ
@@ -741,14 +757,14 @@ The same sweep run again after fixing a leg in Summ and saving Summ's
 results again, writing over the last run's files:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 ```
 
 The same sweep with Summ's rows saved again for each HEX, so the sweep
 checks which HEX each of Summ's rows holds:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 ```
 
 The first 23 days of November, when Summ's newest sync of the wallet
@@ -977,13 +993,17 @@ the Summ sweep reads its first and last days, `--start-date` and
 `--end-date`, and the balance checker its `--date`, as days in a time
 zone: the one `--time-zone` names, else `timeZone` in your top
 `config.json`, else the zone your computer is set to, which `null`, its
-value in the shipped defaults, stands for. A zone is named in full, as
-the IANA time zone database names it, such as `America/Chicago`, or
-`UTC`: an abbreviation such as `CST` is refused, since it names several
-clocks (US Central, China and Cuba Standard Time). Each run says the
-zone it reads its days in, and when they start in UTC. To read the days
-in a zone other than your computer's on every run, set `timeZone` in
-your top `config.json`, in the folder of your own files:
+value in the shipped defaults, stands for. A zone is named in full, by
+region and city as the IANA time zone database names it, such as
+`America/Chicago`, or `UTC`: an abbreviation such as `CST` is refused,
+since it names several clocks (US Central, China and Cuba Standard
+Time), as are the database's names of no city, such as `CET` and
+`EST5EDT`, and its fixed offsets, such as `Etc/GMT+6`. Each run says the
+zone it reads its days in, and when they start in UTC, and each tool's
+`--help` names, beside `--time-zone`, the zone a run takes when the
+option is not given. To read the days in a zone other than your
+computer's on every run, set `timeZone` in your top `config.json`, in
+the folder of your own files:
 
 ```json
 {

@@ -411,8 +411,14 @@ edited from the first page saved until the sweep has run
 ([summ-sweep.js](../README.md#summ-sweepjs-1)).
 The range runs from the start of its first day to the start of the day
 after its last, both in the range's time zone, which the run says, with
-the span in UTC that the saved pages must cover; its blocks run from the
-first block of the first day to the last block of the last. A range whose first day begins after the chain's
+the span in UTC; its blocks run from the first block of the first day to
+the last block of the last. The sweep takes every row of the saved pages
+as one of the range, and checks no row's time against it, so the pages
+must hold the span's rows and no others
+([summ-sweep.js](../README.md#summ-sweepjs-1) says how to save them): a
+row from outside it matches no leg, and is listed among Summ's legs no
+chain leg matched, while a transaction of the span the pages lack is
+booked as one Summ lacks. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
 last day ends after that block runs up to it, and the run says so, since
 a run once the day has ended sweeps the rest. A `--summ-synced-to` after
@@ -965,7 +971,7 @@ names it by its full path, as above.
 | --- | --- | --- |
 | `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
 | `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
-| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone` (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone`, and for its help (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
 | `summ-link/config.json`, laid over the shipped defaults, `summ-link/config-example.json` | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests: it names every field the script reads each time it is called, and none it reads as it loads | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
@@ -1031,14 +1037,20 @@ it. The shipped defaults hold `timeZone` as null, which stands for the
 platform's zone, rather than leave it out, since crypto-price-fetchers'
 key store, which reads the same top settings for `apiKeys`, refuses a
 key in the user's `config.json` that the shipped defaults do not hold.
-A zone is named in full, as the IANA time zone database names it, such
-as America/Chicago, or UTC, by crypto-price-fetchers' rules
-(`crypto-price-fetchers/lib/time-zone`): `timeZoneArgument` checks
-`--time-zone` as commander parses it, and the schema's format
-`time-zone` checks `timeZone`, by one rule. An abbreviation such as CST
-is refused, since it names several clocks, and a platform set to a zone
-named by one, such as EST5EDT, names no zone, so a run that needs the
-platform's zone then stops, asking for `--time-zone` or `timeZone`.
+A zone is named in full, by region and city as the IANA time zone
+database names it, such as America/Chicago, or UTC, by
+crypto-price-fetchers' rules (`crypto-price-fetchers/lib/time-zone`): a
+name Node's copy of the database lists, in any letter case, or a name
+with a slash that Node resolves to one, such as US/Central.
+`--time-zone`'s parser is made from crypto-price-fetchers' kind of value
+`KINDS.timeZone` (`timeZoneOptionParser`, in `lib/days-time-zone.js`),
+which the schema checks `timeZone` with too, null aside, so one rule
+checks the option and the setting. An abbreviation such as CST
+is refused, since it names several clocks, as are the database's names
+of no city, such as CET and EST5EDT, and its fixed offsets, such as
+Etc/GMT+6; a platform set to such a zone names no zone, so a run that
+needs the platform's zone then stops, asking for `--time-zone` or
+`timeZone`.
 
 A day's start in a zone is the first second whose date there is the day
 (`dayStartSeconds`), and a range of days ends at the start of the day
@@ -1046,9 +1058,16 @@ after its last (`nextDayStartSeconds`), read in the zone, since a day of
 a zone with summer time lasts 23 or 25 hours when its clocks change:
 America/Chicago's 2026-11-01 runs from 05:00:00 UTC to 05:59:59 UTC on
 the day after. Each run says its zone and the span of its days in UTC.
-The balance checker reads the top settings only for a run with `--date`
-and no `--time-zone`, so a run at a block, which reads no day, never
-stops on them. `--summ-synced-to` is a day in UTC, the time zone Summ is
+Each help names, beside `--time-zone`, the zone a run takes when the
+option is not typed, as x1-validator-analytics' help names its own:
+`timeZoneHelp` (`lib/days-time-zone.js`) adds it to the option's
+description through commander's `configureHelp`, and commander asks an
+option's description only when it shows the help, so the top settings
+are read for it only then. Settings that cannot be read leave the zone
+unknown, and a run that reads them names their problems. The balance
+checker reads the top settings only for a run with `--date` and no
+`--time-zone`, and for its help, so a run at a block, which reads no
+day, never stops on them. `--summ-synced-to` is a day in UTC, the time zone Summ is
 set to ([Summ's Time Zone](../README.md#summs-time-zone)).
 
 ### Files Left in a Clone
@@ -1147,8 +1166,7 @@ from its official release ([Lint](engineering.md#lint)), the helpers the
 command lines check a day and an address with, and end quietly with when
 their output closes (`crypto-price-fetchers/lib/calendar-day`,
 `…/lib/address-styles`, `…/lib/closed-output`), the rules of a time
-zone's name, the option's parser and the zone the platform is set to
-(`…/lib/time-zone`),
+zone's name and the zone the platform is set to (`…/lib/time-zone`),
 the checks of a settings file against its JSON Schema and the option
 parsers made from the same kinds of value (`…/lib/settings-file`,
 `…/lib/settings-schema`), `checkConflicts`, which refuses a typed option

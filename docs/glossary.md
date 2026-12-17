@@ -341,10 +341,13 @@ party's.
 - **UTC** (Coordinated Universal Time): the world's time standard, which
   keeps no daylight saving; a **UTC day** is a day as UTC counts it.
 - **IANA time zone database** (the tz database): the list of the world's
-  time zones, each named in full by a region and a city, such as
+  time zones, most named in full by a region and a city, such as
   America/Chicago, with the zone's offsets from UTC over the years, its
   daylight saving, or summer time, among them; Node holds a copy. A time
-  zone named in full is one of its names, or UTC
+  zone named in full is one named by region and city as Node's copy
+  lists it, or another name Node resolves to one, such as US/Central, or
+  UTC; its names of no city, such as CET and EST5EDT, and its fixed
+  offsets, such as Etc/GMT+6, are refused
   ([The Time Zone of the Days](architecture.md#the-time-zone-of-the-days)).
 - **Inode**: the number a file system gives each file; with the
   **device** that holds the file, it names the file whatever path leads

@@ -96,9 +96,12 @@ import {
   dayStartSeconds,
   nextDayStartSeconds,
 } from "crypto-price-fetchers/lib/calendar-day";
-import { timeZoneArgument } from "crypto-price-fetchers/lib/time-zone";
-import { daysTimeZone } from "../lib/days-time-zone.js";
-import { readSweepSettings } from "./settings.js";
+import {
+  daysTimeZone,
+  timeZoneHelp,
+  timeZoneOptionParser,
+} from "../lib/days-time-zone.js";
+import { readSweepSettings, readTopSettings } from "./settings.js";
 import { timeText } from "./times.js";
 
 /** The end of the help: the two files, the settings and the exit codes. */
@@ -131,15 +134,21 @@ in full, such as America/Chicago, or UTC: the zone a tax year runs by,
 that of your legal residence. Without --time-zone, it is the timeZone of
 your config.json, or, when that is null, as it ships, the zone this
 computer is set to. The run says the zone, and the span of the days in
-UTC, the time zone Summ must be set to, which the saved pages of Summ's
-results must cover: America/Chicago's October 2026 runs from 2026-10-01
-05:00:00 UTC to 2026-11-01 04:59:59 UTC.
+UTC, the time zone Summ must be set to: America/Chicago's October 2026
+runs from 2026-10-01 05:00:00 UTC to 2026-11-01 04:59:59 UTC. The saved
+pages of Summ's results must hold the rows of that span and no others,
+so work it out before saving them: a transaction of the span they lack
+is written in the csv as one Summ lacks, which, imported, puts it in
+Summ twice, and a row from outside it is reported as matching no leg.
 
 --summ-synced-to is the day of Summ's newest sync of the wallet, from the
 list of syncs of Summ's connector. A date says no more, so the run takes
 the start of that day, 00:00:00 UTC, as the point the sync is sure to
-have read up to: the rows of a transaction after it carry no gas, for
-Summ's sync to bring. A day after today is refused, as is a range whose
+have read up to: the rows of a transaction after it carry no gas, and
+one that moved no token gets no row, for Summ's sync to bring. A range read
+in a zone behind UTC ends in the next UTC day, so America/Chicago's
+October 2026 counts as read in full only with a sync of 2026-11-02 or
+later. A day after today is refused, as is a range whose
 first day begins after the chain's newest block; a range whose last day
 ends after that block is swept up to it, and the run says so.
 
@@ -162,15 +171,15 @@ nothing in those folders but the folders.
 
 Examples:
   Sweep a wallet's October 2026 against two saved pages of Summ's results:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep it with the saved pages of Summ's results filtered for each HEX:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep the same October with its days read in America/Chicago, whatever
   zone this computer is set to:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Run it again after fixing a leg in Summ and saving Summ's results again,
   writing over the last run's files:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 
 Exit codes: 0 when the report was written, and the csv with it when there
 were rows; 1 when they were not.
@@ -432,9 +441,10 @@ function chainProvider(chain) {
  *
  * @param {object} stdout - Where the help goes
  * @param {object} stderr - Where a mistake in the arguments goes
+ * @param {function(): ?string} readZoneSetting - Reads the top settings' `timeZone`, for the zone the help names beside `--time-zone` (`timeZoneHelp`), only when it shows the help
  * @returns {Command} The command
  */
-function sweepCommand(stdout, stderr) {
+function sweepCommand(stdout, stderr, readZoneSetting) {
   return new Command()
     .name("summ-sweep")
     .description(
@@ -458,7 +468,7 @@ function sweepCommand(stdout, stderr) {
     .option(
       "--time-zone <zone>",
       "the time zone --start-date and --end-date are read in, named in full, such as America/Chicago, or UTC: the timeZone of your config.json when not given, or the zone this computer is set to when that is null",
-      timeZoneArgument,
+      timeZoneOptionParser(),
     )
     .requiredOption(
       "--summ-synced-to <day>",
@@ -489,6 +499,7 @@ function sweepCommand(stdout, stderr) {
       "--replace",
       "write over files already there, and remove the csv at --out when there are no rows",
     )
+    .configureHelp(timeZoneHelp(readZoneSetting))
     .addHelpText("after", HELP_AFTER)
     .exitOverride()
     .configureOutput({
@@ -511,7 +522,11 @@ function sweepCommand(stdout, stderr) {
 export async function runSummSweep(argv, deps = {}) {
   const stdout = deps.stdout ?? process.stdout;
   const stderr = deps.stderr ?? process.stderr;
-  const program = sweepCommand(stdout, stderr);
+  const program = sweepCommand(
+    stdout,
+    stderr,
+    () => readTopSettings(deps.settingsFolders).timeZone,
+  );
   try {
     program.parse(argv);
     const options = program.opts();
