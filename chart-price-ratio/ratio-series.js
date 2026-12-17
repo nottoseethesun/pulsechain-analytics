@@ -18,7 +18,7 @@ import {
   currentUsdPrice,
   dexToolsSettings,
 } from "crypto-price-fetchers/dex-prices/dextools";
-import { keySaved, SAVE_KEY_HELP } from "./api-keys.js";
+import { keySaved, saveKeyHelp } from "./api-keys.js";
 import { getClosesGecko, getTokenInfo } from "./gecko-terminal.js";
 import {
   getClosesMoralis,
@@ -233,7 +233,7 @@ async function dexToolsFallback(run) {
     console.error(
       "Cannot fall back to current prices: No DexTools API key is saved.",
     );
-    console.error(SAVE_KEY_HELP);
+    console.error(saveKeyHelp());
     return null;
   }
   console.log(
@@ -305,7 +305,7 @@ async function geckoSeries(run) {
  */
 async function moralisSeries(run) {
   if (!keySaved("moralis")) {
-    throw new Error(`No Moralis API key is saved. ${SAVE_KEY_HELP}`);
+    throw new Error(`No Moralis API key is saved. ${saveKeyHelp()}`);
   }
   const apiKey = await run.moralisKey();
   let pairA, pairB;
@@ -342,7 +342,7 @@ export async function fetchSeries(run) {
     console.error(
       "Cannot use DexTools-only mode: No DexTools API key is saved.",
     );
-    console.error(SAVE_KEY_HELP);
+    console.error(saveKeyHelp());
     return null;
   }
   return { ...(await dexToolsSeries(run)), names: ["Token A", "Token B"] };

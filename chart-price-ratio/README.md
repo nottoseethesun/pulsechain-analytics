@@ -8,7 +8,7 @@ them are in the repo's [`docs/glossary.md`](../docs/glossary.md).
 
 A run reads its prices from the candles of one of two sources, and from
 that one alone, unless DexTools-only mode, `--useDexToolsOnly` or
-`useDexToolsOnly` in `config.json`, has it read none and take each
+`useDexToolsOnly` in your `config.json`, has it read none and take each
 token's current price from DexTools:
 
 - **GeckoTerminal**, which needs no api key. Its free api serves about
@@ -55,7 +55,8 @@ gives the details.
 - **Pairing:** each ratio divides the two tokens' prices of the same time,
   at the times both pools have a candle for, since GeckoTerminal makes no
   candle for a period in which nothing traded.
-- **CSV:** it writes the ratios to a CSV file when asked.
+- **CSV:** it writes the ratios to the CSV file `--csv-filename` names,
+  when `--csv` asks.
 - **DexTools fallback:** it needs a saved DexTools key. Without one, the
   chart says so, and charts from its source of candles alone.
 
@@ -66,11 +67,19 @@ distribution's own `nodejs` package can be older).
 
 ## Installation
 
-git copies the repo from GitHub, and npm installs the tool's packages:
+npm installs the chart as the command `pca-pulse-token-ratio`, with the
+repo's other commands:
+
+```bash
+npm install --global pulsechain-analytics
+```
+
+Or git copies the repo from GitHub, and npm installs its packages, in
+its top folder:
 
 ```bash
 git clone https://github.com/nottoseethesun/pulsechain-analytics.git
-cd pulsechain-analytics/chart-price-ratio
+cd pulsechain-analytics
 npm ci
 ```
 
@@ -85,19 +94,18 @@ in the repo's
 
 `config-example.json`, beside this README, holds the shipped defaults,
 every setting with its default, which the chart reads first. Each setting
-in `config.json`, beside it, takes the place of the same one, and each of
-`dextools` or `moralis` the place of the same one in its group, so
-`config.json` needs only the settings you change.
+in your `chart-price-ratio/config.json`, in the folder of your own files
+([Configure](../README.md#configure)), takes the place of the same one,
+and each of `dextools` or `moralis` the place of the same one in its
+group, so `config.json` needs only the settings you change.
 
 `moralis.chain` is Moralis's id for PulseChain, and `moralis.days` the
-days of daily candles a run reads from Moralis. `csvFilename` is a path
-read from this folder, so a run writes the CSV in `output/csv/` here
-wherever it runs; git keeps nothing in that folder but the folder. A
-path `--csv-filename` takes is read from the folder the chart runs in.
-A run with `--csv` whose path names a folder, or a file in a folder that
-does not exist or takes no new file, stops before it asks any service,
-with exit code 1. A path typed with `--csv-filename` is checked the same
-way, also in a run without `--csv`.
+days of daily candles a run reads from Moralis. No setting names the CSV
+file: `--csv-filename` does, a path read from the folder the chart runs
+in, and `--csv` without it stops the run before it asks any service,
+with exit code 1. A path `--csv-filename` takes that names a folder, or
+a file in a folder that does not exist or takes no new file, stops the
+run the same way, also in a run without `--csv`.
 
 The file is checked against its JSON Schema, `RATIO_SETTINGS_SCHEMA` in
 `ratio-command.js`, before any setting is taken: a key the schema does not
@@ -110,14 +118,16 @@ meets the rule its setting meets here.
 A Moralis API key lets a run read two years of daily candles from Moralis,
 and a DexTools API key enables the current-price fallback when the candles
 cannot be had. A key is no setting and no command-line argument: save it
-encrypted, with a password you choose, in the repo's top folder, whose
-`npm run api-keys` runs crypto-price-fetchers' key manager:
+encrypted, with a password you choose, in the folder of your own files,
+with crypto-price-fetchers' key manager, which the repo's
+`npm run api-keys` runs, from its top folder:
 
 ```bash
-cd ..
-npm ci
 npm run api-keys
 ```
+
+Installed from npm, the command `pca-api-keys`, typed in any folder,
+does the same.
 
 The chart opens each key the first time it asks that service, with the
 password, from the environment variable `API_KEYS_PASSWORD` when it holds
@@ -135,13 +145,21 @@ node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB>
 
 Run from the repo's top folder, this charts the daily ratio of two
 tokens, the default. The chart runs through its start file,
-`bin/end-user/pulse-token-ratio.js`, after `npm ci` here. It reads its settings
-here whichever folder it runs in: `config-example.json`, with any
-`config.json` laid over it. `npm start -- <options>`, here, runs
-the same command line. `node bin/end-user/pulse-token-ratio.js --help` lists every
+`bin/end-user/pulse-token-ratio.js`, after `npm ci` in the repo's top
+folder. It reads its settings whichever folder it runs in:
+`config-example.json`, here, with any `chart-price-ratio/config.json` of
+yours laid over it ([Configuration](#configuration)).
+`npm run ratio -- <options>`, from the repo's top folder, runs the same
+command line. `node bin/end-user/pulse-token-ratio.js --help` lists every
 option, each with its default from those settings, examples of its common
 uses, and the exit codes: 0 when the ratios were printed, 1 when they
-were not.
+were not. Installed from npm, the command `pca-pulse-token-ratio`, typed
+in any folder in place of `node bin/end-user/pulse-token-ratio.js`, does
+the same, and takes the same arguments and flags as every example below:
+
+```bash
+pca-pulse-token-ratio <tokenA> <tokenB>
+```
 
 ### Usage of pulse-token-ratio.js
 
@@ -166,9 +184,16 @@ node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> --interval=weekly
 
 #### Export to CSV
 
-The ratios also written to `output/csv/token_ratio.csv`, in this folder:
+The ratios also written to `output/csv/token_ratio.csv`, in this folder,
+where git keeps nothing but the folder, which `--csv-filename` names
+from the repo's top folder:
 
-`node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> --interval=daily --csv`
+`node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> --interval=daily --csv --csv-filename chart-price-ratio/output/csv/token_ratio.csv`
+
+Installed from npm, the same, writing `token_ratio.csv` in the folder
+the command runs in:
+
+`pca-pulse-token-ratio <tokenA> <tokenB> --interval=daily --csv --csv-filename token_ratio.csv`
 
 #### Choose the source without the question
 

@@ -59,7 +59,11 @@ lists.
   ([npm 12](engineering.md#npm-12) says which npm 12 runs). A package's
   **bin** is a command it gives: npm links it into the
   `node_modules/.bin/` folder of a project that installs the package,
-  where that project's npm targets find it by name. The field
+  where that project's npm targets find it by name, or, at an install
+  with **`--global`**, into a folder on the user's path, so it is typed
+  in any folder. Such an install puts the package in npm's own folder of
+  installed packages, which `npm root --global` prints, and npm empties
+  the package's folder at each update. The field
   **`overrides`** of a `package.json` puts a package of the project's
   choosing in place of one deep in its tree of dependencies. npm reads
   the `overrides` of the project in whose folder it installs, and passes
@@ -317,6 +321,14 @@ party's.
   ([Api Keys](../README.md#api-keys)).
 - **JSON Schema**: a standard description, in JSON, of the keys a JSON
   file may hold and the kind of value each takes.
+- **XDG Base Directory Specification**: freedesktop.org's standard of the
+  folders in a user's home that keep programs' files, which most
+  command-line tools on Linux and macOS follow: settings in the folder the
+  variable `XDG_CONFIG_HOME` names, or in `~/.config` when it names
+  none.
+- **Shebang**: a script's first line, `#!` and the program that runs the
+  script, such as `#!/usr/bin/env node`, by which the system runs the
+  script as a command of its own.
 - **Http status**: the number that opens a service's answer to a web
   request and says how the request went: 200 when it went well, 404 when
   what it asks for is not there, 429 when the service refuses it as one
@@ -328,6 +340,12 @@ party's.
   legs with Summ's ([Legs and the Match](architecture.md#legs-and-the-match)).
 - **UTC** (Coordinated Universal Time): the world's time standard, which
   keeps no daylight saving; a **UTC day** is a day as UTC counts it.
+- **IANA time zone database** (the tz database): the list of the world's
+  time zones, each named in full by a region and a city, such as
+  America/Chicago, with the zone's offsets from UTC over the years, its
+  daylight saving, or summer time, among them; Node holds a copy. A time
+  zone named in full is one of its names, or UTC
+  ([The Time Zone of the Days](architecture.md#the-time-zone-of-the-days)).
 - **Inode**: the number a file system gives each file; with the
   **device** that holds the file, it names the file whatever path leads
   to it, so a new file put at a path has another, while a file

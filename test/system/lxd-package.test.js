@@ -1,14 +1,18 @@
 /**
  * The system test of the package, which runs only when asked, with
  * `npm run test:lxd`, and never in the gate: on a fresh Ubuntu in a
- * container of LXD, the gate passes in a copy of the repo after its three
- * installs; and the package npm packs installs as a dependency of another
- * project, every package from npm's registry and none with an install
- * script waiting on its review, and each module it exports imports there,
- * two of them reading a Transfer event. In a second fresh container, the
- * version npm's registry gives as `latest` installs by
- * `npm install pulsechain-analytics` in a new project, and works there.
- * npm is the major version CI installs.
+ * container of LXD, the gate passes in a copy of the repo after
+ * `npm ci`; the package npm packs installs as the commands of the
+ * computer, each answering `--help` in a folder of the user's own, the
+ * unlock script it installs answering its help, the link tool writing a
+ * link there, and none of them writing in the package's folder; and it
+ * installs as a dependency of another project, every package from npm's
+ * registry and none with an install script waiting on its review, and
+ * each module it exports imports there, two of them reading a Transfer
+ * event. In a second fresh container, the version npm's registry gives as
+ * `latest` installs by `npm install pulsechain-analytics` in a new
+ * project, and works there, each of its commands answering `--help`. npm
+ * is the major version CI installs.
  * @module test/system/lxd-package.test
  *
  * The steps are crypto-price-fetchers' system test's
@@ -73,8 +77,17 @@ const GUEST_REPO = `${HOME}/pulsechain-analytics`;
 /** The folder of the container that the package's archive is packed into. */
 const GUEST_PACKS = `${HOME}/packs`;
 
-/** The project of the container's user that installs the package. */
+/** The project of the container's user that npm installs the package in. */
 const GUEST_PROJECT = `${HOME}/project`;
+
+/** The folder of the container's user that the commands npm installed run in. */
+const GUEST_WORK = `${HOME}/work`;
+
+/** The folder npm installs the package in with `--global`, in the container. */
+const GUEST_INSTALLED = `${HOME}/.npm-global/lib/node_modules/${PACKAGE}`;
+
+/** A filter of Summ's, all rows after 1 January 2026, for the link tool to write the link of. */
+const LINK_FILTER = '{"type":"after","value":1767225600000}';
 
 /** The whole tokens the made-up Transfer event sends. */
 const TOKENS_SENT = 5n;
@@ -157,7 +170,7 @@ function importedOutput() {
 }
 
 /**
- * Checks an install of the package in the container's project: every
+ * Checks the package npm installed in the container's project: every
  * package came from npm's registry, but the package's own archive when
  * it was installed from one; none has an install script waiting on its
  * review; and each module the package exports imports, and works.
@@ -183,6 +196,23 @@ async function checkInstall(user) {
     importingProgram(),
   ];
   assert.equal(await user(imported), importedOutput());
+}
+
+/**
+ * Checks that each command a package's manifest names answers `--help`
+ * with its usage, run in the container by the path a project's
+ * `node_modules/.bin` gives it, or by its name on the user's path.
+ *
+ * @param {function(string[]): Promise<string>} user - Runs a command as the container's user
+ * @param {object} installed - The manifest of the package npm installed
+ * @param {string} [folder] - The folder of the commands' links, or none for the user's path
+ * @returns {Promise<void>}
+ */
+async function checkCommands(user, installed, folder) {
+  for (const command of Object.keys(installed.bin ?? {})) {
+    const named = folder === undefined ? command : `${folder}/${command}`;
+    assert.match(await user([named, "--help"]), /^Usage: /, command);
+  }
 }
 
 /**
@@ -254,17 +284,37 @@ describe(
     after(() => remove(container), { timeout: REMOVE_LIMIT_MS });
 
     it(
-      "passes the gate, npm run check, in a copy of the repo, after the installs of its three packages",
+      "passes the gate, npm run check, in a copy of the repo, after npm ci",
       { timeout: GATE_LIMIT_MS },
       async () => {
         const options = { cwd: GUEST_REPO, limitMs: GATE_LIMIT_MS };
-        for (const install of [
-          ["npm", "ci"],
-          ["npm", "ci", "--prefix", "chart-price-ratio"],
-          ["npm", "ci", "--prefix", "check-token-balance"],
-        ])
-          await asTheUser(container, install, options);
+        await asTheUser(container, ["npm", "ci"], options);
         await asTheUser(container, ["npm", "run", "check"], options);
+      },
+    );
+
+    it(
+      "installs from the archive npm packs as the commands of the computer, each answering --help in a folder of the user's own, the unlock script it installs answering its help, the link tool writing a link there, and none writing in the package's folder",
+      { timeout: INSTALL_LIMIT_MS },
+      async () => {
+        const limitMs = INSTALL_LIMIT_MS;
+        const user = (command, cwd = GUEST_WORK) =>
+          asTheUser(container, command, { cwd, limitMs });
+        await user(["mkdir", "-p", GUEST_WORK], HOME);
+        await user(["npm", "install", "--global", guestArchive()]);
+        const listing = ["find", GUEST_INSTALLED, "-printf", "%P %s %T@\\n"];
+        const before = await user(listing);
+        await checkCommands(user, manifest());
+        const unlock = `source "$(npm root --global)/${PACKAGE}/bin/unlock-api-keys.sh"`;
+        assert.match(
+          await user(["bash", "-c", `${unlock} --help`]),
+          /^Usage: source /,
+        );
+        assert.match(
+          await user(["pca-summ-link", "--encode", LINK_FILTER]),
+          /^https:\/\/\S+\?\S*filter=\S+\n$/,
+        );
+        assert.equal(await user(listing), before);
       },
     );
 
@@ -307,7 +357,7 @@ describe(
     after(() => remove(container), { timeout: REMOVE_LIMIT_MS });
 
     it(
-      "installs the registry's latest version, every package from npm's registry and none with an install script waiting on its review, and each module it exports imports there and works",
+      "installs the registry's latest version, every package from npm's registry and none with an install script waiting on its review, each module it exports importing there and working, and each of its commands answering --help",
       { timeout: INSTALL_LIMIT_MS },
       async () => {
         const options = { cwd: GUEST_PROJECT, limitMs: INSTALL_LIMIT_MS };
@@ -320,9 +370,14 @@ describe(
         const latest = await user(["npm", "view", PACKAGE, "version"]);
         const installed = JSON.parse(
           await user(["cat", `node_modules/${PACKAGE}/package.json`]),
-        ).version;
-        assert.equal(installed, latest.trim());
+        );
+        assert.equal(installed.version, latest.trim());
         await checkInstall(user);
+        await checkCommands(
+          user,
+          installed,
+          `${GUEST_PROJECT}/node_modules/.bin`,
+        );
       },
     );
   },

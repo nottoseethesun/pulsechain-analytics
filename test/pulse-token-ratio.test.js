@@ -20,7 +20,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { standInSettings } from "crypto-price-fetchers/lib/stand-in-settings";
 import {
   assertKeysNotShown,
   CLOSES_A,
@@ -44,6 +43,9 @@ const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
 /** A hundred days' closes for WPLS. */
 const WPLS_CLOSES = Array.from({ length: 100 }, () => 0.00003);
+
+/** Why a test of a read-only file is skipped as root, or false when it runs. */
+const AS_ROOT = process.getuid?.() === 0 && "root can write a read-only file";
 
 let saving;
 let keys;
@@ -77,7 +79,7 @@ describe("pulse-token-ratio.js", () => {
     const current = (CLOSES_A[99] / CLOSES_B[99]).toFixed(12);
     assert.ok(run.stdout.includes(`Current ratio: ${current}\n`), run.stdout);
     assert.match(run.stderr, /No DexTools API key is saved\./);
-    assert.match(run.stderr, /in the repo's top folder: npm run api-keys/);
+    assert.match(run.stderr, /in the project's top folder: npm run api-keys/);
     assert.doesNotMatch(`${run.stdout}${run.stderr}`, /Password/);
     assert.ok(run.requests.every(({ url }) => !url.includes("dextools")));
   });
@@ -125,31 +127,44 @@ describe("pulse-token-ratio.js", () => {
     assert.match(run.stderr, /no-such-folder, does not exist/);
   });
 
-  it("refuses, with --csv, the settings' csvFilename in a folder that does not exist, before any service is asked, and takes it without --csv", () => {
-    const settings = standInSettings({
-      [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: JSON.stringify(
-        {
-          csvFilename: path.join(folder, "no-such-folder", "ratios.csv"),
-        },
-      ),
-      [path.join(REPO_TOP, "config.json")]: "{}",
-    });
-    const answers = geckoAnswers(CLOSES_A, CLOSES_B);
+  it(
+    "refuses --csv-filename naming a file already there that cannot be written over, such as a read-only one, as commander parses it, before any service is asked",
+    { skip: AS_ROOT },
+    () => {
+      const readOnly = fs.mkdtempSync(
+        path.join(os.tmpdir(), "pulsechain-analytics-test-read-only-"),
+      );
+      try {
+        const csv = path.join(readOnly, "ratios.csv");
+        fs.writeFileSync(csv, "", { mode: 0o444 });
+        const run = runChart(
+          [TOKEN_A, TOKEN_B, "daily", "--csv", "--csv-filename", csv],
+          { answers: geckoAnswers(CLOSES_A, CLOSES_B) },
+        );
+        assert.equal(run.status, 1);
+        assert.deepEqual(run.requests, []);
+        assert.ok(
+          run.stderr.includes(
+            `error: option '--csv-filename <file>' argument '${csv}' is invalid. It is a file that cannot be written over (EACCES).`,
+          ),
+          run.stderr,
+        );
+      } finally {
+        fs.rmSync(readOnly, { recursive: true, force: true });
+      }
+    },
+  );
 
-    const refused = runChart([TOKEN_A, TOKEN_B, "daily", "--csv"], {
-      answers,
-      env: settings,
+  it("stops a run with --csv and no --csv-filename, before any service is asked, naming --csv-filename", () => {
+    const run = runChart([TOKEN_A, TOKEN_B, "daily", "--csv"], {
+      answers: geckoAnswers(CLOSES_A, CLOSES_B),
     });
-    assert.equal(refused.status, 1);
-    assert.deepEqual(refused.requests, []);
-    assert.match(refused.stderr, /the settings' csvFilename/);
-    assert.match(refused.stderr, /no-such-folder, does not exist/);
-
-    const charted = runChart([TOKEN_A, TOKEN_B, "daily"], {
-      answers,
-      env: settings,
-    });
-    assert.equal(charted.status, 0, charted.stderr);
+    assert.equal(run.status, 1);
+    assert.deepEqual(run.requests, []);
+    assert.match(
+      run.stderr,
+      /error: option '--csv' needs option '--csv-filename <file>'/,
+    );
   });
 
   it("falls back to DexTools' current prices, with the key saved in the key store, when GeckoTerminal refuses the pools' hourly candles", () => {
@@ -189,7 +204,7 @@ describe("pulse-token-ratio.js", () => {
     assert.equal(run.status, 1, run.stderr);
     assert.match(
       run.stderr,
-      /Cannot fall back to current prices: No DexTools API key is saved\.\nTo save one, in the repo's top folder: npm run api-keys\n/,
+      /Cannot fall back to current prices: No DexTools API key is saved\.\nTo save one, in the project's top folder: npm run api-keys\n/,
     );
     assert.ok(run.requests.every(({ url }) => !url.includes("dextools")));
   });
@@ -223,7 +238,7 @@ describe("pulse-token-ratio.js", () => {
     assert.equal(run.status, 1, run.stderr);
     assert.match(
       run.stderr,
-      /Cannot use DexTools-only mode: No DexTools API key is saved\.\nTo save one, in the repo's top folder: npm run api-keys\n/,
+      /Cannot use DexTools-only mode: No DexTools API key is saved\.\nTo save one, in the project's top folder: npm run api-keys\n/,
     );
     assert.deepEqual(run.requests, []);
   });

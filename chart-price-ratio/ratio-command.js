@@ -5,7 +5,9 @@
  * @module chart-price-ratio/ratio-command
  *
  * The settings are the shipped defaults, `config-example.json` in this
- * folder, which git keeps, with `config.json`, beside it, laid over them:
+ * folder, which git keeps, with the user's `config.json`, at
+ * `chart-price-ratio/config.json` in the folder of the user's own files
+ * (`lib/own-folder.js`), laid over them:
  * a setting in `config.json` takes the place of the same one, and a
  * setting of `dextools` or `moralis` the place of the same one in its
  * group (`laidRatioSettings`). Each file is read with crypto-price-fetchers'
@@ -31,19 +33,16 @@
  * crypto-price-fetchers' `checkConflicts`
  * (`crypto-price-fetchers/lib/option-conflicts`), `--source` beside a
  * `useDexToolsOnly` that config.json sets.
- * A run with `--csv` writes the ratios to `--csv-filename`: by default
- * the settings' `csvFilename`, a path read from this folder, so the file
- * lands in the chart's own `output/csv/` wherever the chart runs, where git
- * keeps nothing but the folder; a path typed on the command line is read
- * from the folder the chart runs in, as any path a command line takes.
- * Either is checked before the run asks anything, with
- * crypto-price-fetchers' `fileToWriteArgument`
- * (`crypto-price-fetchers/lib/file-to-write`): a typed path as commander
- * parses it, and the settings' one, when `--csv` is given, in a hook
- * before the action (`checkSettingsCsvFile`), since commander takes a
- * default as it is, without parsing it. A path that names a folder, or a
- * file in a folder that does not exist or that takes no new file, stops
- * the run with exit code 1.
+ * A run with `--csv` writes the ratios to the file `--csv-filename`
+ * names, which it requires, read from the folder the chart runs in, as any
+ * path a command line takes: the chart writes nothing in its own folders,
+ * which, installed from npm, are npm's, and which an update empties. A
+ * hook before the action stops a run with `--csv` and no `--csv-filename`
+ * (`checkCsvFile`). The path is checked as commander parses it, before the
+ * run asks anything, with crypto-price-fetchers' `fileToWriteArgument`
+ * (`crypto-price-fetchers/lib/file-to-write`): a path that names a folder,
+ * or a file in a folder that does not exist or that takes no new file,
+ * stops the run with exit code 1.
  * `--help` prints the help on stdout, with exit code 0. The message for an
  * option it does not know names the option alone, without what follows its
  * `=`, which may be a secret, such as an api key typed where none is taken.
@@ -55,7 +54,6 @@
  * settings.
  */
 
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Argument, Command, InvalidArgumentError, Option } from "commander";
 import {
@@ -74,20 +72,16 @@ import {
   KINDS,
   kindParser,
 } from "crypto-price-fetchers/lib/settings-schema";
+import { ownFile } from "../lib/own-folder.js";
 import { SOURCES } from "./ratio-source.js";
 
 /**
- * The chart's folder, which holds its settings files and its output/csv/,
- * which git ignores but for its `.gitkeep`, the empty file that keeps the
- * folder in the repo.
+ * The shipped defaults, beside this file, which git keeps: every setting,
+ * with its default.
  */
-const CHART_FOLDER = fileURLToPath(new URL(".", import.meta.url));
-
-/** The shipped defaults, which git keeps: every setting, with its default. */
-const SHIPPED_FILE = path.join(CHART_FOLDER, "config-example.json");
-
-/** The settings laid over the shipped defaults. */
-const OWN_FILE = path.join(CHART_FOLDER, "config.json");
+const SHIPPED_FILE = fileURLToPath(
+  new URL("./config-example.json", import.meta.url),
+);
 
 /** The intervals the chart offers: weekly is built from daily candles. */
 export const INTERVALS = Object.freeze(["hourly", "daily", "weekly"]);
@@ -119,7 +113,6 @@ export const RATIO_SETTINGS_SCHEMA = Object.freeze({
       properties: { chain: KINDS.text, days: KINDS.wholeAbove0 },
       description: "Moralis's chain and days",
     },
-    csvFilename: KINDS.text,
     interval: {
       enum: [...INTERVALS],
       description: `one of ${INTERVALS.join(", ")}`,
@@ -153,17 +146,20 @@ export function readShippedRatioSettings(file = SHIPPED_FILE) {
 
 /**
  * Reads the settings laid over the shipped defaults, checked against the
- * schema; a missing file gives none.
+ * schema; a missing file gives none. A problem names the file by its full
+ * path.
  *
- * @param {string} [file] - config.json in the chart's folder, unless a test names another
+ * @param {string} [file] - `chart-price-ratio/config.json` in the folder of the user's own files (`lib/own-folder.js`), unless a test names another
  * @returns {Object} The settings it sets
  * @throws {Error} When the file cannot be read, is not JSON, or has a problem the schema finds, every problem listed
  */
-export function readOwnRatioSettings(file = OWN_FILE) {
+export function readOwnRatioSettings(
+  file = ownFile("chart-price-ratio/config.json"),
+) {
   return readOwnSettings({
     ownFile: file,
     schema: RATIO_SETTINGS_SCHEMA,
-    ownName: "chart-price-ratio/config.json",
+    ownName: file,
   });
 }
 
@@ -192,16 +188,22 @@ const PARSE = Object.freeze({
 
 /** What the help says after the options. */
 const HELP_AFTER = `
-Each option's default comes from chart-price-ratio/: the shipped defaults
-in config-example.json, with config.json laid over them. When config.json
-is refused, the help shows the shipped defaults, and any other run stops:
-on a mistake in its arguments when it has one, else on the file's
-problems. When config-example.json is refused, every run stops on its
-problems, --help among them.
+Installed from npm, the command is pca-pulse-token-ratio, typed in any
+folder in place of node bin/end-user/pulse-token-ratio.js.
+
+Each option's default comes from the shipped defaults,
+chart-price-ratio/config-example.json, with your
+chart-price-ratio/config.json laid over them, in the folder of your own
+files: pulsechain-analytics/ in the folder XDG_CONFIG_HOME names, or in
+~/.config. When config.json is refused, the help shows the shipped
+defaults, and any other run stops: on a mistake in its arguments when it
+has one, else on the file's problems. When config-example.json is
+refused, every run stops on its problems, --help among them.
 
 The candles come from GeckoTerminal, which takes no key, or from Moralis,
 which reads two years of daily candles unless --moralis-days names another
-span, with the Moralis api key saved, encrypted, in the repo's key store.
+span, with the Moralis api key saved, encrypted, in the key store, in the
+folder of your own files.
 With a Moralis key saved, a run asks at the terminal which of the two to
 read, Enter taking Moralis, unless --source names one; a run with no
 terminal to ask at stops unless --source names one. When the candles
@@ -209,8 +211,8 @@ cannot be had, as when the source cannot list a token's pools or pairs,
 or gives no candles of them, the chart falls back to DexTools' current
 prices, one point, with the DexTools api key saved in the same store.
 With no DexTools key saved, or when DexTools gives no price, the run
-stops with exit code 1. To save a key, in the repo's top folder:
-  npm run api-keys
+stops with exit code 1. To save a key: npm run api-keys, in the repo's
+top folder, or pca-api-keys, installed from npm.
 
 Examples:
   The ratio of HEX's price to wrapped PLS's, day by day, with the
@@ -219,9 +221,9 @@ Examples:
   The same ratio hour by hour, also written to
   chart-price-ratio/output/csv/token_ratio.csv, where git keeps nothing but
   the folder:
-    $ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 hourly --csv
-  The first chart, through npm, from chart-price-ratio/:
-    $ npm start -- 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27
+    $ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 hourly --csv --csv-filename chart-price-ratio/output/csv/token_ratio.csv
+  The first chart, through npm, from the repo's top folder:
+    $ npm run ratio -- 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27
   The daily ratio over the last two years, from Moralis, without the
   question of the source:
     $ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 --source moralis
@@ -274,17 +276,15 @@ export function buildRatioCommand(settings) {
         .choices(INTERVALS)
         .default(settings.interval),
     )
-    .option("--csv", "also write the ratios to a CSV file", false)
-    .addOption(
-      new Option(
-        "--csv-filename <file>",
-        "the CSV file, read from the folder the chart runs in",
-      )
-        .argParser((value) => fileToWriteArgument(PARSE.text(value)))
-        .default(
-          path.resolve(CHART_FOLDER, settings.csvFilename),
-          `the settings' csvFilename, ${settings.csvFilename}, read from chart-price-ratio/`,
-        ),
+    .option(
+      "--csv",
+      "also write the ratios to a CSV file, the one --csv-filename names",
+      false,
+    )
+    .option(
+      "--csv-filename <file>",
+      "the CSV file --csv writes, read from the folder the chart runs in (required with --csv)",
+      (value) => fileToWriteArgument(PARSE.text(value)),
     )
     .addOption(
       new Option(
@@ -349,7 +349,7 @@ export function buildRatioCommand(settings) {
       settings.weeklyResampleDays,
     )
     .hook("preAction", (command) => checkConflicts(command, "config.json"))
-    .hook("preAction", checkSettingsCsvFile)
+    .hook("preAction", checkCsvFile)
     .addHelpText("after", HELP_AFTER)
     .configureOutput({
       outputError: (message, write) =>
@@ -358,24 +358,18 @@ export function buildRatioCommand(settings) {
 }
 
 /**
- * Checks the CSV file a run with `--csv` writes when `--csv-filename` is
- * not typed, the settings' `csvFilename`, as `fileToWriteArgument` checks
- * a typed one: commander takes a default as it is, without parsing it.
- * A file it refuses stops the run, with exit code 1, before the run asks
- * anything.
+ * Stops a run with `--csv` and no `--csv-filename`, with exit code 1,
+ * before the run asks anything: the chart writes its CSV only where the
+ * command line names it.
  *
  * @param {import('commander').Command} command - The command, parsed
  */
-function checkSettingsCsvFile(command) {
+function checkCsvFile(command) {
   const { csv, csvFilename } = command.opts();
-  if (!csv || command.getOptionValueSource("csvFilename") !== "default") return;
-  try {
-    fileToWriteArgument(csvFilename);
-  } catch (err) {
+  if (csv && csvFilename === undefined)
     command.error(
-      `error: the settings' csvFilename, ${csvFilename}, the CSV --csv writes, is refused. ${err.message}`,
+      "error: option '--csv' needs option '--csv-filename <file>', the CSV file to write",
     );
-  }
 }
 
 /**

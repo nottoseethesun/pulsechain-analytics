@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * The Node version of
  * src/for-google-apps/check-token-balance/fetch-amount-of-token-transferred.gs:
@@ -23,16 +24,23 @@
  * - `config-example.json` beside the Sheets script, in
  *   `src/for-google-apps/check-token-balance/`, which git keeps, holds the
  *   shipped default of `config.rpcUrl`, the PulseChain rpc endpoint the
- *   script asks, and `config.json` beside it, which git ignores, may set
- *   it in its place; the runner lays the one over the other. `CONFIG_SCHEMAS`
+ *   script asks, and the user's `config.json`, at
+ *   `src/for-google-apps/check-token-balance/config.json` in the folder of
+ *   the user's own files (`lib/own-folder.js`), or the file `--config`
+ *   names, may set it in its place; the runner lays the one over the
+ *   other. `CONFIG_SCHEMAS`
  *   holds each file to an http or https url there, and to no other field,
  *   by crypto-price-fetchers' kinds of value
  *   (`crypto-price-fetchers/lib/settings-schema`); the runner checks both
  *   before the script opens, and a problem stops the run, every problem
  *   listed.
  * - The command line, `node bin/end-user/fetch-amount-of-token-transferred.js
- *   <transaction> <token> <wallet>`, prints the amount (`--help` gives the
- *   rest).
+ *   <transaction> <token> <wallet>`, or, installed from npm,
+ *   `pca-fetch-amount-of-token-transferred <transaction> <token> <wallet>`,
+ *   prints the amount (`--help` gives the rest). Run as the program, this
+ *   file sets the run to end quietly when the program reading its output
+ *   closes the pipe, and stops while the clone still holds one of the
+ *   user's files (`tools/migration/stop.js`).
  *
  * What differs from the sheet: it runs on this computer, so there is no
  * 30-second limit per call and no daily cap on requests. There is no
@@ -55,6 +63,8 @@ import {
 } from "crypto-price-fetchers/apps-script-runner";
 import { endQuietlyWhenOutputCloses } from "crypto-price-fetchers/lib/closed-output";
 import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
+import { ownFile } from "../../lib/own-folder.js";
+import { stoppedForFilesLeftInClone } from "../../tools/migration/stop.js";
 
 /** The Sheets script this runs. */
 export const SHEETS_SCRIPT = new URL(
@@ -62,10 +72,15 @@ export const SHEETS_SCRIPT = new URL(
   import.meta.url,
 );
 
-/** The config file read when none is named: the one beside the script. */
-export const DEFAULT_CONFIG_FILE = fileURLToPath(
-  new URL("config.json", SHEETS_SCRIPT),
-);
+/**
+ * The config file read when none is named: the user's, in the folder of
+ * the user's own files, at the path the shipped defaults have in the repo.
+ *
+ * @returns {string} Its path
+ */
+function defaultConfigFile() {
+  return ownFile("src/for-google-apps/check-token-balance/config.json");
+}
 
 /** The shipped defaults of the script's config, beside the script, which git keeps. */
 export const SHIPPED_CONFIG_FILE = fileURLToPath(
@@ -97,7 +112,7 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
  *
  * @param {Object} [options] - How to open it (`openScriptFunctions`)
  * @param {Object<string, Object>} [options.config] - Values for the script's config objects, in place of the config file
- * @param {string} [options.configFile] - A config file in place of `config.json` beside the Sheets script
+ * @param {string} [options.configFile] - A config file in place of the user's `config.json`, in the folder of the user's own files
  * @param {function(string, Object): Promise<Response>} [options.fetch] - Does the script's rpc requests, in place of Node's fetch
  * @param {?function({level: string, text: string}): void} [options.onLog] - Takes each line the script logs
  * @returns {Promise<{getTokenTransferred: function(string, string, string): Promise<number>, close: function(): Promise<void>}>} The function, with the Sheets arguments
@@ -106,7 +121,7 @@ export function openTokenTransferFetcher(options = {}) {
   return openScriptFunctions(SHEETS_SCRIPT, ["getTokenTransferred"], {
     ...options,
     shippedConfigFile: SHIPPED_CONFIG_FILE,
-    defaultConfigFile: DEFAULT_CONFIG_FILE,
+    defaultConfigFile: defaultConfigFile(),
     configSchemas: CONFIG_SCHEMAS,
   });
 }
@@ -143,6 +158,10 @@ function address(value) {
 
 /** The examples of the help; the runner adds the exit codes after them. */
 const EXAMPLES_HELP = `
+Installed from npm, the command is pca-fetch-amount-of-token-transferred,
+typed in any folder in place of
+node bin/end-user/fetch-amount-of-token-transferred.js.
+
 Examples:
   How much HEX one transaction sent a wallet:
     $ node bin/end-user/fetch-amount-of-token-transferred.js <transaction-hash> 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 <wallet>
@@ -185,7 +204,7 @@ export function runCommandLine(argv, deps = {}) {
       argv,
       scriptPath: SHEETS_SCRIPT,
       shippedConfigFile: SHIPPED_CONFIG_FILE,
-      defaultConfigFile: DEFAULT_CONFIG_FILE,
+      defaultConfigFile: defaultConfigFile(),
       configSchemas: CONFIG_SCHEMAS,
       describe: describeCommandLine,
     },
@@ -195,5 +214,6 @@ export function runCommandLine(argv, deps = {}) {
 
 if (isEntryPoint(import.meta.url)) {
   endQuietlyWhenOutputCloses();
-  process.exitCode = await runCommandLine(process.argv);
+  if (stoppedForFilesLeftInClone(process.argv)) process.exitCode = 1;
+  else process.exitCode = await runCommandLine(process.argv);
 }

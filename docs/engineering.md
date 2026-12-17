@@ -54,12 +54,12 @@ every test and every npm command runs on both, and CI runs the gate on
 each ([CI and Branch Protection](#ci-and-branch-protection)).
 
 A working copy needs npm 12 ([npm 12](#npm-12) says which versions of
-Node it runs on), and the packages of the repo and of its two
-tools that have packages of their own. The keys the ratio chart sends
+Node it runs on), and the packages its one `package.json` lists. The
+keys the ratio chart sends
 are optional, and the gate and the tests need none
 ([Api Keys](architecture.md#api-keys)); crypto-price-fetchers' key store
-keeps them. Each of the three `npm ci` below installs
-crypto-price-fetchers from npm, at the version its folder's
+keeps them. `npm ci` below installs
+crypto-price-fetchers from npm, at the version
 `package-lock.json` keeps
 ([crypto-price-fetchers](architecture.md#crypto-price-fetchers) says how
 a newer one is taken). `npm run api-keys` runs the key store's manager,
@@ -68,8 +68,6 @@ and `npm run check` runs the gate below. From the repo's top folder:
 ```bash
 npm install --global npm@12   # npm 12, over the npm Node comes with, once
 npm ci
-npm ci --prefix chart-price-ratio
-npm ci --prefix check-token-balance
 npm run api-keys     # optional: save the ratio chart's DexTools and Moralis keys, and their order of priority, once
 npm run check        # the gate
 ```
@@ -79,20 +77,27 @@ npm run check        # the gate
 ## Files on Disk
 
 The programs and their tests read and write these files. Git keeps only
-the ones that hold no key and none of the owner's own settings.
+the ones that hold no key and none of the owner's own settings. The
+owner's settings and keys, the `config.json` files and `api-keys.json`,
+with the file it is written through, are in the folder of the user's own
+files, `pulsechain-analytics/` in `~/.config` or in the folder
+`XDG_CONFIG_HOME` names (`lib/own-folder.js`), at the path the table
+gives; a clone of an earlier version kept them at that path in its own
+folders, where git ignores them
+([Files Left in a Clone](architecture.md#files-left-in-a-clone)).
 
 | File | In git | What it holds |
 | ---- | ------ | ------------- |
-| `config.json` | no | The owner's own settings laid over the shipped ones in `config-example.json` beside it, which git keeps: the services whose keys the programs send, under `apiKeys`, and the chain's facts, under `pulsechain`, each fact laid one by one. No key. |
-| `summ-sweep/config.json` | no | The owner's settings for the Summ sweep: the path of his Summ template, his own wallets with their names, his spam and income tokens, and each token's symbols in Summ and in a csv. `summ-sweep/config-example.json` beside it shows the shape, with made-up addresses. |
+| `config.json` | no | The owner's own settings laid over the shipped ones in the top `config-example.json`, which git keeps: the services whose keys the programs send, under `apiKeys`, the time zone the Summ sweep and the balance checker read their days in, under `timeZone`, which the shipped defaults hold as null, for the platform's own ([The Time Zone of the Days](architecture.md#the-time-zone-of-the-days)), and the chain's facts, under `pulsechain`, each fact laid one by one. No key. `PROJECT_CONFIG_FILE_PATH` names another, as the tests of the module of the amount a transaction sent do. |
+| `summ-sweep/config.json` | no | The owner's settings for the Summ sweep: the path of his Summ template, his own wallets with their names, his spam and income tokens, and each token's symbols in Summ and in a csv. `summ-sweep/config-example.json`, in the repo, shows the shape, with made-up addresses. |
 | `api-keys.json` | no | The keys, each encrypted with the owner's password, and the services' order of priority, in plain text, under `priority`. `api-keys.json.tmp` is the file it is written through. The environment variable `API_KEYS_FILE_PATH` names another in its place, as the tests do. |
-| `chart-price-ratio/config.json` | no | The owner's settings of the ratio chart, laid over its shipped defaults in `config-example.json` beside it, when the file is there ([Configuration](../chart-price-ratio/README.md#configuration)). No key. |
+| `chart-price-ratio/config.json` | no | The owner's settings of the ratio chart, laid over its shipped defaults in `chart-price-ratio/config-example.json`, when the file is there ([Configuration](../chart-price-ratio/README.md#configuration)). No key. |
 | `chart-price-ratio/config-example.json` | yes | The ratio chart's shipped defaults: every setting it reads. |
-| `check-token-balance/config.json` | no | The owner's settings of the balance checker, laid over its shipped defaults in `config-example.json` beside it, when the file is there: the rpc endpoint it reads balances from. |
+| `check-token-balance/config.json` | no | The owner's settings of the balance checker, laid over its shipped defaults in `check-token-balance/config-example.json`, when the file is there: the rpc endpoint it reads balances from. |
 | `check-token-balance/config-example.json` | yes | The balance checker's shipped defaults: its rpc endpoint. |
-| `summ-link/config.json` | no | The owner's address of Summ's transactions page for the link tool, laid over its shipped default in `config-example.json` beside it, when the file is there. |
+| `summ-link/config.json` | no | The owner's address of Summ's transactions page for the link tool, laid over its shipped default in `summ-link/config-example.json`, when the file is there. |
 | `summ-link/config-example.json` | yes | The link tool's shipped defaults: the address of Summ's transactions page. |
-| `src/for-google-apps/check-token-balance/config.json` | no | The owner's rpc endpoint for the Sheets script's Node version, `config.rpcUrl`, laid over its shipped default in `config-example.json` beside it, when the file is there. |
+| `src/for-google-apps/check-token-balance/config.json` | no | The owner's rpc endpoint for the Sheets script's Node version, `config.rpcUrl`, laid over its shipped default in `src/for-google-apps/check-token-balance/config-example.json`, when the file is there. |
 | `src/for-google-apps/check-token-balance/config-example.json` | yes | The Node version's shipped default: its rpc endpoint. |
 | `assets/readme-banner-caption/`, five JSON files | yes | The files of the caption of the README's banner in Quenya, which no program here reads and the tests do ([The Listening Page](#the-listening-page)). |
 | `pages-site/`, two files | yes | The repo's site on GitHub Pages: the page that plays the caption's reading, and the reading ([The Listening Page](#the-listening-page)). |
@@ -114,7 +119,7 @@ scan pass over it:
 
 | Folder | What it holds |
 | ------ | ------------- |
-| `chart-price-ratio/output/csv/` | The ratio chart's CSV, `token_ratio.csv` unless `--csv-filename` or config.json names another. |
+| `chart-price-ratio/output/csv/` | The ratio chart's CSV, `token_ratio.csv`, at the path `--csv-filename` names in the examples. |
 | `summ-sweep/input/` | The saved pages of Summ's results, and the owner's Summ template, in the examples, and the copies of the pages `npm run summ-pages` makes, with, while it copies a set, the set's lock, `.summ-results-<name>.<pid>.lock`, and its run's own folder, `.summ-pages-<pid>-…`. |
 | `summ-sweep/output/csv/`, `summ-sweep/output/json/` | The Summ sweep's csv and report, in the examples. |
 
@@ -134,9 +139,9 @@ asking. It runs in bash or zsh, and with
 `source`, since a script run as a program cannot set anything in the
 terminal that started it; no program runs it. It is a copy of
 crypto-price-fetchers' script, which `test/api-keys.test.js` holds it
-to, so a change to it is made there. It finds the repo's top folder as
-the one above its own, and runs the key manager there, at
-`bin/end-user/manage-api-keys.js`. Its help, which `--help` or `-h`
+to, so a change to it is made there. It finds the repo's top folder, or
+that of the package installed from npm, as the one above its own, and runs the key
+manager there, at `bin/end-user/manage-api-keys.js`. Its help, which `--help` or `-h`
 prints, is written in the script, and a reader of the help that stops
 reading ends it quietly. A sourced script sees its caller's arguments,
 so it ignores any argument but those two. From the repo's top folder:
@@ -153,12 +158,27 @@ From any other folder, by the script's path:
 source /path/to/pulsechain-analytics/bin/unlock-api-keys.sh
 ```
 
+Where the package is installed with `npm install --global`, the script
+is in the package's folder, in the folder of installed packages that
+`npm root --global` prints, and works from any folder:
+
+```bash
+source "$(npm root --global)/pulsechain-analytics/bin/unlock-api-keys.sh"
+```
+
 The password kept, then the ratio chart run from Moralis, which opens
 the Moralis key without asking for the password:
 
 ```bash
 source ./bin/unlock-api-keys.sh
 node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 --source moralis
+```
+
+Installed from npm, the same:
+
+```bash
+source "$(npm root --global)/pulsechain-analytics/bin/unlock-api-keys.sh"
+pca-pulse-token-ratio 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 --source moralis
 ```
 
 Closing the terminal forgets the password, as does
@@ -316,15 +336,14 @@ without imports, with its services as globals. ESLint reads them the same
 way. `wrapper.gs` calls the deployed library by the name Apps Script gives
 it, which no import declares, so a `/* global */` comment declares it.
 
-The lint covers the tools in `chart-price-ratio/` and `check-token-balance/`,
-whose imports resolve once their own packages are installed. husky runs
+husky runs
 `npm run lint` before each commit (`.husky/pre-commit`); this repo's `prelint` script installs the
 hook each time `npm run lint` runs, so it is in place once `npm run lint`
 or `npm run check` has run. It is in `prelint` rather than in `prepare`
 ([Its Fields](publish-to-npm.md#its-fields) says why). `npm run format` or `npm run lint:fix` fixes
 formatting. No rule
 is ever switched off in a file, no file is left out of a lint that checks
-its kind but the three `package-lock.json` files, which npm writes and
+its kind but `package-lock.json`, which npm writes and
 `.prettierignore` keeps from Prettier's check, and a file over 500 lines
 is split, not excused.
 
@@ -335,7 +354,17 @@ is split, not excused.
 The tests are in `test/`, on Node's test runner. They run the tools against
 stand-ins for PulseChain, GeckoTerminal, Moralis and DexTools, so they ask
 nothing outside the computer. They never read the
-owner's key file or password. The one test that asks services outside
+owner's key file or password. `npm test` and `npm run test:coverage`
+load `test/helpers/no-own-files-preload.js` first (`--import`), which
+names, in `XDG_CONFIG_HOME`, a folder of the user's own files that is
+never written, and hides each file of the user's that a clone of an
+earlier version kept, through crypto-price-fetchers' preload
+`CLONE_FILES_HIDDEN_PRELOAD`, which it adds to `NODE_OPTIONS`, and the
+variable `CLONE_FILES_HIDDEN`, which `cloneFilesHidden` makes from
+`CLONE_FILES`, so every program a test
+starts runs as in a clone that holds none, with no settings of the
+user's own
+([Files Left in a Clone](architecture.md#files-left-in-a-clone)). The one test that asks services outside
 the computer, `lxd-package.test.js`, the system test of the package on
 npm, is in `test/system/`, which the pattern `npm test` and
 `npm run test:coverage` run, `test/*.test.js`, leaves out
@@ -348,20 +377,20 @@ says when it runs).
 | `fetch-amount-of-token-transferred-gs.test.js` | The Sheets script, run unchanged under Node, on the same cases; and `wrapper.gs`, against a stand-in of the deployed library, giving its amount and letting its error through. |
 | `fetch-amount-of-token-transferred-node-version.test.js` | The Sheets script's Node version, its command line included; its schema of the script's config object held to the script by crypto-price-fetchers' `configSchemaProblems`, and a `config.json` it refuses. |
 | `format-balance.test.js` | How the balance checker writes a balance, for a token of any decimals from 0 to 255. |
-| `check-token-balance.test.js` | The balance checker: its command line, each option checked as it is parsed, and a mistake refused, naming its option, before the chain is asked anything; and the real program, run against a stand-in PulseChain endpoint served on the computer, with an empty `config.json` of the test's own in place of the owner's: each balance read once at the block given, or at the last block made before the start of the date given, even when the day's first block is nearer that start, then written with commas and plain, and a failed read's exit code. |
-| `check-token-balance-settings.test.js` | The balance checker's settings (`check-token-balance/settings.js`): the committed `config-example.json` read as the shipped defaults, and shipped defaults that leave the endpoint out refused, naming it; a `config.json`'s endpoint taken in place of the shipped one, the shipped endpoint for a file that names none and, with a notice, for no file, a key no setting has and an endpoint that is no url refused, listing every problem; and a copy of the checker's files in a temp folder, whose `config-example.json` names an endpoint of the test's own, run with a `config.json` beside it that is not JSON or names no url, stopping with exit code 1, naming the file or the setting, after naming a mistake in an option first, and reading the `config.json` beside it, not the one of the folder it runs in; its help showing the copy's shipped endpoint when `config.json` is refused or missing; and every run, `--help` among them, stopped when the copy's `config-example.json` leaves the endpoint out. |
-| `ratio-command.test.js` | The ratio chart's command line as it takes its settings, parsed in the test's thread: the committed `config-example.json` read as the shipped defaults, and shipped defaults that leave a setting out, one of a group's among them, refused; `config.json` laid over them, a group's settings one by one, and a missing one read as none; the settings, with a `config.json` it accepts laid over them, taken as the options' defaults by the command `ratioCommandFrom` builds, the CSV's path among them, a `maxCandles` of 0 and several problems at once, nested settings among them, refused, `--source` refused beside a `useDexToolsOnly` the file sets, as beside a typed one, an empty value refused for each option that takes text, and the command `ratioCommandFrom` builds when `config.json` is refused: its help, with the shipped defaults it is handed, a run stopped on the settings' problems, and a mistake in the arguments named first. |
-| `pulse-token-ratio.test.js` | The ratio chart, run as its owner runs it, reading GeckoTerminal's candles, against a stand-in GeckoTerminal, which lists candles newest first and makes none for a day in which nothing traded, as GeckoTerminal does, and a stand-in DexTools, with the DexTools key from a key file of the test's own: its prices, read oldest first, its recent and current ratios, its weekly points, its pairing of the two tokens' prices by time, a token's own prices when it is its pool's quote token, its fallback, its command line, its default interval, its exit codes, a CSV file in a folder that does not exist refused before any service is asked, whether `--csv-filename` or the settings name it, a single point printed with no chart, a series of few points drawn with each point widened, and the most points a weekly chart from GeckoTerminal can have, which a weekly run says; and the two test files of the ratio chart passing when a test-name pattern selects none of their tests, and leaving none of their stand-in keys in the temp folder. |
+| `check-token-balance.test.js` | The balance checker: its command line, each option checked as it is parsed, a date kept as the day typed and a time zone spelled as crypto-price-fetchers' list spells it, and a mistake refused, naming its option, before the chain is asked anything, a time zone that is not named in full and `--time-zone` with `--block` among them; and the real program, run against a stand-in PulseChain endpoint served on the computer, with an empty `config.json` of the test's own in place of the owner's, on a platform set to UTC unless a test sets another zone: each balance read once at the block given, or at the last block made before the start of the date given, even when the day's first block is nearer that start, the date read in `--time-zone`, else in the top `config.json`'s `timeZone`, else in the zone the platform is set to, the run saying the zone and when the day starts in UTC, then written with commas and plain; a run that needs the platform's zone, on a platform set to none named in full, and a `timeZone` that is no zone named in full, each refused, naming what to fix, before the chain is asked anything; a run at a block, which reads no top `config.json`; and a failed read's exit code. |
+| `check-token-balance-settings.test.js` | The balance checker's settings (`check-token-balance/settings.js`): the committed `config-example.json` read as the shipped defaults, and shipped defaults that leave the endpoint out refused, naming it; a `config.json`'s endpoint taken in place of the shipped one, the shipped endpoint for a file that names none and, with a notice, for no file, a key no setting has and an endpoint that is no url refused, listing every problem; and the checker's start file, run with a folder of the user's own files of the test's own and, through crypto-price-fetchers' preload of stand-in settings, a `config-example.json` that names an endpoint of the test's own: a `config.json` there that is not JSON or names no url stopping it with exit code 1, naming the file or the setting, after naming a mistake in an option first, and the `config.json` there read, not the one of the folder it runs in; its help showing the shipped endpoint when `config.json` is refused or missing; and every run, `--help` among them, stopped when `config-example.json` leaves the endpoint out. |
+| `ratio-command.test.js` | The ratio chart's command line as it takes its settings, parsed in the test's thread: `--csv-filename`, which has no default and which `--csv` needs, taken as it is typed, and `csvFilename` in `config.json` refused as no setting; the committed `config-example.json` read as the shipped defaults, and shipped defaults that leave a setting out, one of a group's among them, refused; `config.json` laid over them, a group's settings one by one, and a missing one read as none; the settings, with a `config.json` it accepts laid over them, taken as the options' defaults by the command `ratioCommandFrom` builds, a `maxCandles` of 0 and several problems at once, nested settings among them, refused, `--source` refused beside a `useDexToolsOnly` the file sets, as beside a typed one, an empty value refused for each option that takes text, and the command `ratioCommandFrom` builds when `config.json` is refused: its help, with the shipped defaults it is handed, a run stopped on the settings' problems, and a mistake in the arguments named first. |
+| `pulse-token-ratio.test.js` | The ratio chart, run as its owner runs it, reading GeckoTerminal's candles, against a stand-in GeckoTerminal, which lists candles newest first and makes none for a day in which nothing traded, as GeckoTerminal does, and a stand-in DexTools, with the DexTools key from a key file of the test's own: its prices, read oldest first, its recent and current ratios, its weekly points, its pairing of the two tokens' prices by time, a token's own prices when it is its pool's quote token, its fallback, its command line, its default interval, its exit codes, a CSV file in a folder that does not exist refused before any service is asked, and one already there that cannot be written over, such as a read-only one, skipped when run as root, who can write a read-only file, `--csv` without `--csv-filename` stopped before any service is asked, a single point printed with no chart, a series of few points drawn with each point widened, and the most points a weekly chart from GeckoTerminal can have, which a weekly run says; and the two test files of the ratio chart passing when a test-name pattern selects none of their tests, and leaving none of their stand-in keys in the temp folder. |
 | `ratio-series-and-output.test.js` | The rows' dates, with the hour in an hourly run, and their prices and ratios, a value below a millionth in exponent form rather than as 0 (`ratioRows`, in `chart-price-ratio/ratio-series.js`); and the chart's y-axis (`printRatios`, in `chart-price-ratio/ratio-output.js`): in one column on every row, a series whose ratios are all the same labelled with the ratio, and each row's label its own when the range is under 0.00001. |
 | `refused-settings.test.js` | The ratio chart and the balance checker, run whole with a refused settings file handed to them by crypto-price-fetchers' preload of stand-in settings, and the top `config.json` handed to them empty: with a refused `config.json`, each answers `--help` with its help, its defaults the shipped ones, read from a `config-example.json` handed to it with a value of the test's own, and stops any other run, with exit code 1, on the file's problems, and the balance checker names a missing `--block` or `--date` first; with refused shipped defaults, the ratio chart stops every run, `--help` among them. |
 | `pulse-token-ratio-moralis.test.js` | The ratio chart reading Moralis's candles, against a stand-in Moralis, GeckoTerminal and DexTools, with the Moralis and DexTools keys from key files of the test's own: the deepest active pair that lists each token first, the two years of daily candles it reads unless `--moralis-days` names another span, its hourly and weekly charts, its fallback to DexTools when Moralis's candles price another token or when no pair lists a token first, and its stop in that case when no DexTools key is saved; and the choice of the source (`ratio-source.js`): the question asked when a Moralis key is saved, Enter taking Moralis, an answer asked again, `--source` in its place, the stop with no terminal to ask at, which a run in [DexTools-only mode](price-determination-rules.md#which-source-a-run-reads) does not make, reading DexTools alone though a Moralis key is saved, and `--source` refused with `--useDexToolsOnly` or with no Moralis key saved; and the question answered at a stand-in terminal: Enter taking Moralis, then the password, which the output never shows, each prompt reading in raw mode and leaving it, and 2 taking GeckoTerminal, opening no key. |
-| `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, `run-actionlint` and `run-zizmor`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and each tool's start file in `bin/end-user/` run with only the packages `npm ci` installs in the tool's folder, from a temp folder that holds a copy of it beside a link to that folder. |
-| `known-bugs.test.js` | Each bug known, declared with `knownBug` ([Known Bugs](#known-bugs)): the ratio chart run with `--csv` and a `--csv-filename` naming a read-only file already there, which it should refuse as commander parses the option, before any service is asked; and the Summ sweep run with `--replace` and a `--report` naming a read-only file already there, which it should refuse before the chain is asked, writing neither file; each skipped when run as root, who can write a read-only file. |
-| `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh` ([The Unlock Script](#the-unlock-script)). |
+| `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's and the key manager's, each run through its file in `bin/end-user/`, the migrate program's, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, `run-actionlint` and `run-zizmor`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and the help of each command the package gives, run from the clone, naming the command and the clone's form it is typed in place of. |
+| `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, and with a `config.json` that also names the time zone, `timeZone`, a key the top `config-example.json` holds, while a key it does not hold is refused, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh` ([The Unlock Script](#the-unlock-script)). |
+| `files-left-in-clone.test.js` | The files of the user's that a clone of an earlier version kept ([Files Left in a Clone](architecture.md#files-left-in-a-clone)): each program that reads one stopped with exit code 1 while the clone holds it, naming the file and the migrate program, and answering `--help`; the message naming every file the clone holds; the page tool, which reads none, not stopped; the migrate program, run from a copy of its files in a temp folder, moving each file to the same path in a folder of the user's own files of the test's own, keeping its mode, a second run finding none left, and moving none, naming each, when a file is there already; and each file of the list one git ignores at its place in the clone. |
 | `repo-checks.test.js` | The repo's tracked files, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/repo-checks`): every EVM address in EIP-55's form, every npm target named in `docs/project-commands.md`, every test file and helper named in this doc, every link in a doc pointing at a file, folder or heading the repo keeps, and every path in a code span that starts at the doc's own folder, at a file or folder it keeps, no committed `config.json`, a `config-example.json` beside every one the `.gitignore` names, and no `config-example.json` the ignore rules match; that git ignores the owner's files in the tools' `output/` folders; and the README within the 65,536 characters npm's registry keeps of it, so the package's page on npm shows the whole of it. |
-| `dependencies.test.js` | crypto-price-fetchers installed from npm by the same range of its versions, from 2.2.0, at the top and by the ratio chart and the balance checker, each lockfile installing 2.2.0 or later; every dependency in each `package.json`, and every package each lockfile holds, from npm's registry, none from git or a url; no package with an install script, and no `allowScripts`; the oldest supported major of Node named alike as a minimum in each `package.json`'s `engines`, in each lockfile's root entry and in the `@requires` line of `fetch-amount-of-token-transferred.js`; and the repo's licence, the Apache License, version 2.0, named alike in each `package.json` and lockfile that names one, the README and `LICENSE`. |
-| `npm-package.test.js` | The package on npm ([The Package](publish-to-npm.md#the-package)): its name, the repo's, and its repository on GitHub, no `private`, no `bin` or `main`, and no script npm runs as it installs or packs it, husky's hook installed by `prelint`; its exports, the amount a transaction sent and each module of a wallet's history, each imported by the package's own name as the repo's own module; the files `npm pack --dry-run` lists, exactly those modules, every file of the repo's own they import and `config-example.json`, each a file git keeps; and the code it ships importing no package its `dependencies` do not name. |
-| `run-programmatically.test.js` | The examples of [`run-programmatically.md`](run-programmatically.md), which the README's section Run Programmatically links: the install first, of the package alone, one block of JavaScript for each use, importing only the subpaths the package exports and the names those modules export, and no other package but those the package depends on, which its install brings; and the example of the amount a transaction sent, run as pasted in a temp project whose `node_modules` links the package to the repo, against a stand-in chain served on the computer, with no settings file of the owner's to read. |
+| `dependencies.test.js` | The packages installed from one `package.json` and its lockfile, at the repo's top, and no other `package.json` or lockfile git keeps; crypto-price-fetchers installed from npm by a caret range from 2.6.1, the lockfile installing a version that range takes; every dependency in `package.json`, and every package the lockfile holds, from npm's registry, none from git or a url; no package with an install script, and no `allowScripts`; the oldest supported major of Node named alike as a minimum in `package.json`'s `engines`, in the lockfile's root entry and in the `@requires` line of `fetch-amount-of-token-transferred.js`; and the repo's licence, the Apache License, version 2.0, named alike in `package.json`, the lockfile's root entry, the README and `LICENSE`. |
+| `npm-package.test.js` | The package on npm ([The Package](publish-to-npm.md#the-package)): its name, the repo's, and its repository on GitHub, no `private`, no `main`, and no script npm runs as it installs or packs it, husky's hook installed by `prelint`; its commands, one for each program of `bin/end-user/`, named `pca-` and the start file's name but the key manager, `pca-api-keys`, which `lib/key-manager-command.js` names, each start file opening with the shebang; its exports, the amount a transaction sent and each module of a wallet's history, each imported by the package's own name as the repo's own module; the files `npm pack --dry-run` lists, exactly the start files and those modules, every file of the repo's own they load, the files their code reads, the shipped settings, both Sheets scripts and the unlock script among them, and the docs, each a file git keeps; and the code it ships importing no package its `dependencies` do not name. |
+| `run-programmatically.test.js` | The examples of [`run-programmatically.md`](run-programmatically.md), which the README's section Run Programmatically links: the install from npm first, of the package alone, one block of JavaScript for each use, importing only the subpaths the package exports and the names those modules export, and no other package but those the package depends on, which its install from npm brings; and the example of the amount a transaction sent, run as pasted in a temp project whose `node_modules` links the package to the repo, against a stand-in chain served on the computer, with no settings file of the owner's to read. |
 | `readme-banner-caption.test.js` | The README's banner and the listening page ([The Listening Page](#the-listening-page)), held to the caption's files in `assets/readme-banner-caption/`: the picture a JPEG file the repo keeps in `assets/images/`; its alt text the caption, which is the gloss's English, the words that introduce the Quenya and the gloss's Quenya; the same caption beneath the picture, in two paragraphs in italics, and then the link, in the words of the page's heading, to the repo's site on GitHub Pages; the page in `pages-site/` showing that caption, its Quenya marked as Quenya, and playing the MP3 file the folder keeps, which holds no other file; and the caption's files themselves, each sentence with its literal reading, each word of the sentences in the record of words and no other, and the names' sounds given for words of the sentences alone. |
 | `wallet-history.test.js` | The paced provider, its requests and a function it calls in its turn, the blocks of a range, the logs that name a wallet, the transactions it sent, their receipts and its tokens' facts, a decimals answer above 255 taken for none, a revert or an error of the EVM taken as a token's refusal, and an endpoint's error answer, its limit on a call's time among them, stopping the read, against a stand-in chain. |
 | `wallet-history-coin.test.js` | The PLS a wallet moved: the calls of a trace that pay it, a call under a delegatecall, as a proxy pays, among them, the flows of its own transactions, a transaction with no receipt read stopping them before its trace is asked for, and the payments from elsewhere its balance reveals, a block's trace read transaction by transaction, and a block the endpoint could not trace stopping the search, against a stand-in chain whose balances are worked out apart from the code tested; and the trace lane (`traceLane`), each trace asked for on its own, in turns its spacing apart, through the shared queue, and two traces sent at least its spacing apart when a request of the shared queue goes out just before each. |
@@ -370,7 +399,8 @@ says when it runs).
 | `summ-sweep-positions.test.js` | The split of withdrawals from positions into principal and fees (`splitCollects`): a pool's coins ordered by their addresses as numbers, the collects it refuses to split, one whose coins the wallet received less of than its principal or none of, the principal a Collect event leaves owed carried to the next collect whatever the wallet received, a later collect of a position owed coins when the range began reported while the range's collects have not paid out all it was owed and split once they have, a two-position collect among them, and a transaction that collects twice from one position reported, with what its first Collect paid of what the position was owed kept. |
 | `summ-sweep-splits.test.js` | The liquidity events of each transaction to the position manager, read from its receipt (`liquidityRecords`): the case's records from its chain's receipts, and from a receipt a test writes the position manager's liquidity events alone, in the order of the logs, its NFT's Transfer and Approval, its other events and another contract's passed over, its address in any case; the coins paid as PLS handed back apart, with principal or without, a token coin with no principal left to the match, the fee of a coin with no symbol for the csv left to a question, and the fixes of the coins Summ holds whole: one with no principal unless Summ books it as Income, with no row for the csv, one with no fee unless Summ books it as Remove liquidity, and one with principal and fees whatever Summ calls it (`sortSplits`); and the coins each position was owed when the range began, read at the block before it, an endpoint's error answer stopping the read (`owedWhenRangeBegan`). |
 | `summ-sweep-run.test.js` | The whole sweep, `sweepWallet`, against a stand-in chain: a split Summ holds whole and one it holds in parts, the gaps booked, a question's amount in whole tokens, no block read for its time that the search for the wallet's transactions already read, a withdrawal paid as PLS, a collect's coin of fees alone fixed when Summ holds it as Remove liquidity and left when Summ holds it as Income, a position's first collect in the range reported when the position was owed coins as the range began, its coins asked about rather than booked, a Transfer log of a shape no ERC-20 or NFT Transfer has reported and read as no leg, and a change of balance no payment explains. |
-| `summ-sweep-command.test.js` | The sweep's command line: the csv written through crypto-price-fetchers' Summ csv utility, and the report, with addresses in EIP-55's mixed case; neither file written when one path is taken, and the last run's csv removed by a run with `--replace` and no rows; a mistake in an option refused as it is parsed, before anything is read, a missing folder of `--out` or `--report`, a folder of either that takes no new file, shown with `/proc` where there is one, an `--out` or a `--report` that is a folder, a missing page of `--summ-results`, and an empty `--out`, `--report` or page of `--summ-results` among them, as are an `--out` and a `--report` that name one file and an `--end-date` before `--start-date`; a `templatePath` that names no file refused before the chain is asked, writing neither file; pages that are copies of a set `npm run summ-pages` holds locked refused before the chain is asked, writing neither file; a `--summ-synced-to` up to today taken as the start of its day, in UTC, and one after today refused, asking the chain nothing, and a range that begins after the chain's newest block refused, writing nothing, while a range whose last day ends after that block is swept up to it, saying so, also when the chain makes a block while the sweep looks up its blocks; the top `config.json` laid over the shipped chain's facts fact by fact, shipped defaults that leave a fact out refused, and the chain's facts of the wrong kind, a `requestSpacingMs` Node's timers cannot keep and a `traceSpacingMs` below 0 among them, and one address written twice in different letter cases, as two keys of one object and as two items of one list, refused, every problem listed, before the chain is read; the owner's addresses taken in any letter case, a mixed case whose checksum fails among them, each put in EIP-55's case; the committed top `config-example.json` and `summ-sweep/config-example.json` held to their schemas; and its help, with its exit codes. |
+| `summ-sweep-command.test.js` | The sweep's command line: the csv written through crypto-price-fetchers' Summ csv utility, and the report, with addresses in EIP-55's mixed case; neither file written when one path is taken, and the last run's csv removed by a run with `--replace` and no rows; a mistake in an option refused as it is parsed, before anything is read, a missing folder of `--out` or `--report`, a folder of either that takes no new file, shown with `/proc` where there is one, an `--out` or a `--report` that is a folder, a `--report` already there that cannot be written over, such as a read-only one, with `--replace`, skipped when run as root, who can write a read-only file, a missing page of `--summ-results`, and an empty `--out`, `--report` or page of `--summ-results` among them, as are an `--out` and a `--report` that name one file and an `--end-date` before `--start-date`; a `templatePath` that names no file refused before the chain is asked, writing neither file; pages that are copies of a set `npm run summ-pages` holds locked refused before the chain is asked, writing neither file; the top `config.json` laid over the shipped chain's facts fact by fact, shipped defaults that leave a fact out refused, and the chain's facts of the wrong kind, a `requestSpacingMs` Node's timers cannot keep and a `traceSpacingMs` below 0 among them, and one address written twice in different letter cases, as two keys of one object and as two items of one list, refused, every problem listed, before the chain is read; the owner's addresses taken in any letter case, a mixed case whose checksum fails among them, each put in EIP-55's case; the committed top `config-example.json` and `summ-sweep/config-example.json` held to their schemas; and its help, with its exit codes. |
+| `summ-sweep-command-range.test.js` | The sweep's command line on the days it is given: a `--summ-synced-to` up to today taken as the start of its day, in UTC, and one after today refused, asking the chain nothing; a range that begins after the chain's newest block refused, writing nothing, while a range whose last day ends after that block is swept up to it, saying so, also when the chain makes a block while the sweep looks up its blocks; and the range's days read in `--time-zone`, else in the top `config.json`'s `timeZone`, else in the zone the platform is set to, the run saying the zone and the days' span in UTC, a range ending at the start of the day after its last, read in its zone, so a last day of 25 hours when the clocks go back runs to its end, and a run that needs the platform's zone, on a platform set to none named in full, and a `--time-zone` or a `timeZone` that is no zone named in full, each refused, naming what to fix, before the chain is asked anything. |
 | `summ-sweep-checks.test.js` | The sweep's checks of what Summ's pages print besides amounts: the rows Summ marks with a missing price, each with the amounts of a side valued at 0, or with the fee and the gas of a transaction the wallet sent when every side printed has a value (`missingPrices`); the tokens that share a symbol in the owner's `summSymbols`, the rows each token's pages hold, known by their Transaction IDs in any order, and a token that shares no symbol or a row of a token's pages the main pages lack refused (`rowsByToken`); a row Summ holds as the other token or as neither fixed, one it holds as the chain's token passed, one holding both left for `inspect_transaction`, and a symbol one of whose tokens has no pages checked by symbol alone and named as a problem (`checkTokens`); and, through the command line, the report's lists of both, the problem of legs checked by symbol alone when `--summ-token-results` is left out, a file before a contract, a contract with no pages and a token named twice refused as the option is parsed, and a token's pages with a row the main pages lack refused before the chain is asked, writing neither file. |
 | `summ-sweep-gap-rules.test.js` | The rules that book the legs Summ lacks outside a swap (a position's deposits, with the position's number and the PLS a deposit paid, NFTs the position manager mints or burns, withdrawals and fees; wraps; spam; the owner's wallets, a position's NFT sent to one of them among them; income tokens), and the question for each leg no rule books, a token whose contract's symbol is blank or PLS among them, unless the owner's settings give it a symbol. |
 | `summ-sweep-gaps.test.js` | The rows of swaps, of tokens and of PLS, with only what Summ lacks; how much of a transaction Summ holds; where its gas goes; a transaction later than the start of the day of Summ's newest sync, and one at that very start; and the Fee rows and questions of transactions that moved no token. |
@@ -414,9 +444,19 @@ says when it runs).
 - `known-bug.js`: declares a known-bug test.
 - crypto-price-fetchers' preload of stand-in settings
   (`crypto-price-fetchers/lib/stand-in-settings`): hands a program a test
-  starts the settings files a test gives, the owner's `config.json` files
-  empty among them, since each tool reads the settings files beside its
-  own files, so no test reads the owner's `config.json`.
+  starts the settings files a test gives, each by its full path, in the
+  folder of the user's own files or beside the tool's code, the user's
+  `config.json` files empty among them, or a tool's `config-example.json`
+  with a value of the test's own.
+- `no-own-files-preload.js`: the preload `npm test` and
+  `npm run test:coverage` load first, which names a folder of the user's
+  own files that is never written and hides the files a clone of an
+  earlier version kept, as the start of this section says.
+- `own-files.js`: writes the user's files a test gives in the folder of
+  the user's own files under an `XDG_CONFIG_HOME` of the test's own
+  (`ownFilesIn`), and adds crypto-price-fetchers' preload of stand-in
+  settings to the environment of a program a test starts
+  (`withStandIns`).
 - `stand-in-wallet-chain.js`: a PulseChain endpoint held in memory for
   `wallet-history/`, built from the blocks a test describes: their
   transactions, logs, payments inside them, withdrawals and fee
@@ -443,7 +483,8 @@ says when it runs).
 - `summ-gaps.js`: builds the legs, transactions and Summ rows the tests
   of the gap rules book, and runs `rowsForGaps` on them.
 - `summ-sweep-command-run.js`: runs the Summ sweep's command line as its
-  tests do, on a repo top in a temp folder of its own, with the stand-in
+  tests do, on a repo top in a temp folder of its own, which holds the
+  sweep's settings files, the shipped and the user's, with the stand-in
   chain of `summ-sweep-case.js` and Summ's page written by
   `summ-pages.js`.
 
@@ -500,18 +541,18 @@ through.
 
 ## Security Audits
 
-Five audits look for security problems: in the packages the repo and its
-tools install, through npm audit; in the release of actionlint the lint
+Five audits look for security problems: in the packages the repo
+installs, through npm audit; in the release of actionlint the lint
 runs, and in that of zizmor; in the code, through ESLint with security
 rules; and in the text of the repo's files, through secretlint.
 
 | Command | What it runs | What it catches |
 | ------- | ------------ | --------------- |
-| `npm run audit:deps` | `npm audit --audit-level=high --omit=dev`, for the repo, the ratio chart and the balance checker, then `npm run audit:actionlint` and `npm run audit:zizmor` | Known vulnerabilities, of high severity or worse, in the packages that ship; then what the next two rows say. |
+| `npm run audit:deps` | `npm audit --audit-level=high --omit=dev`, then `npm run audit:actionlint` and `npm run audit:zizmor` | Known vulnerabilities, of high severity or worse, in the packages that ship; then what the next two rows say. |
 | `npm run audit:actionlint` | `run-actionlint --check`: downloads every archive of the actionlint release crypto-price-fetchers pins | An archive that cannot be downloaded, or whose SHA-256, or its program's, differs from the one pinned. npm audit does not cover actionlint, which is no npm package; the lint makes the same check on the one archive it runs. |
 | `npm run audit:zizmor` | `run-zizmor --check`: downloads every archive of the zizmor release crypto-price-fetchers pins | An archive that cannot be downloaded, or whose SHA-256, or its program's, differs from the one pinned. npm audit does not cover zizmor, which is no npm package; the lint makes the same check on the one archive it runs. |
 | `npm run audit:security` | ESLint with `eslint-security.config.js` | Code open to attack (eslint-plugin-security), strings that look like keys (eslint-plugin-no-secrets), and printing a name that may hold a secret (`no-secret-logging`, from crypto-price-fetchers). |
-| `npm run audit:secrets` | secretlint, with `.secretlintrc.json` and `.secretlintignore` | Keys and credentials in any file but those `.secretlintignore` names, the three `package-lock.json` files, which npm writes, among them. |
+| `npm run audit:secrets` | secretlint, with `.secretlintrc.json` and `.secretlintignore` | Keys and credentials in any file but those `.secretlintignore` names, `package-lock.json`, which npm writes, among them. |
 
 The security lint follows LP Ranger's: no warning allowed, with
 `detect-non-literal-fs-filename` and `detect-object-injection` off.
@@ -539,16 +580,15 @@ bug is known. Unused exports are not gated.
 The repo is built with npm 12, whose defaults limit what an install
 fetches and runs, as npm 12.0.0's release notes list. An install fetches
 no dependency from git or from a url (`allow-git` and `allow-remote` are
-`none`), so every dependency of the three folders, crypto-price-fetchers
+`none`), so every dependency, crypto-price-fetchers
 among them, comes from npm's registry, by a range of versions
 (`test/dependencies.test.js` holds them to it). And it runs no
 dependency's install script, its `preinstall`,
-`install` or `postinstall`, unless `allowScripts`, in the `package.json`
-of the folder installed, names the package; `npm install-scripts ls`
+`install` or `postinstall`, unless `allowScripts`, in `package.json`,
+names the package; `npm install-scripts ls`
 lists each installed package whose script `allowScripts` does not name.
-No package the top folder, `chart-price-ratio/` or `check-token-balance/`
-installs has an install script, so none of their `package.json` files
-has `allowScripts`.
+No package the repo installs has an install script, so its
+`package.json` has no `allowScripts`.
 
 npm 12 runs on Node 24 from 24.15, and on Node 26. Node 24 and 26 come
 with npm 11, so a working copy installs npm 12 over it once, as
@@ -570,16 +610,15 @@ request to `main`, and by hand:
 
 | Workflow | Job | Runs |
 | -------- | --- | ---- |
-| `ci.yml` | check-latest-nodejs-lts (Node 26), check-oldest-nodejs-supported (Node 24) | `npm run check`, after installing npm 12, then the repo's packages and the two tools'. |
+| `ci.yml` | check-latest-nodejs-lts (Node 26), check-oldest-nodejs-supported (Node 24) | `npm run check`, after installing npm 12, then the repo's packages. |
 | `security-audit.yml` | Dependency Audit, Security Lint, Secret Scan | Each audit as a job of its own, after installing npm 12, then the repo's packages; Dependency Audit runs `npm run audit:deps`, so the checks of actionlint's and zizmor's archives with it. |
 
 The two checks of `ci.yml` are named for their roles, not their Node
 versions, so moving to newer versions renames no check: it changes the
 two `node-version` values in `ci.yml`, `NODE_VERSION` in
-`security-audit.yml` and `publish.yml`, `engines` in each of the three
-`package.json` files, which names the oldest supported major as a
-minimum, and in each one's `package-lock.json`, which `npm install`
-copies it to, the `@requires` line of
+`security-audit.yml` and `publish.yml`, `engines` in `package.json`,
+which names the oldest supported major as a minimum, and in
+`package-lock.json`, which `npm install` copies it to, the `@requires` line of
 `fetch-amount-of-token-transferred.js`, the Installation and
 Requirements in `chart-price-ratio/pulse-token-ratio.js`'s doc block,
 and the docs. Each of the two checks stops at 20 minutes
@@ -732,23 +771,4 @@ fails once it is gone, so the record cannot go stale. The repo's
 [`CLAUDE.md`](../CLAUDE.md#known-bugs) gives the steps: where a known
 bug's test goes, and how its fix moves it.
 
-Two bugs are known, with one cause: crypto-price-fetchers'
-`fileToWriteArgument`, with which the ratio chart and the Summ sweep
-check each file they write
-([crypto-price-fetchers](architecture.md#crypto-price-fetchers)), checks
-the file's folder, but not whether a file already at the path can be
-written over. Their fix belongs in crypto-price-fetchers, which this repo
-then takes in a newer version.
-
-- **The ratio chart's CSV file.** A run with `--csv` whose CSV file is
-  already there and cannot be written over, such as a read-only one, asks
-  its source and prints the ratios, then stops with the file system's
-  error and exit code 1, which the chart's help gives a run that printed
-  no ratios.
-- **The Summ sweep's report, with `--replace`.** A run with `--replace`
-  whose report is already there and cannot be written over reads the
-  chain, then writes the csv when it has rows, or removes the csv already
-  at `--out` when it has none
-  ([What the Sweep Writes](architecture.md#what-the-sweep-writes)), and
-  then stops with the file system's error and exit code 1: the report of
-  the run before is left beside the new csv, or beside no csv.
+None is known.

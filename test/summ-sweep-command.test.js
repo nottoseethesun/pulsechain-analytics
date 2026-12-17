@@ -1,7 +1,9 @@
 /**
  * Tests for the command line of the Summ sweep
  * (`summ-sweep/command-line.js`): its options, its settings, the two files
- * it writes and its help. `summ-sweep-run.test.js` tests the sweep itself.
+ * it writes and its help. `summ-sweep-run.test.js` tests the sweep itself,
+ * and `summ-sweep-command-range.test.js` the command line on the day of
+ * Summ's newest sync and on a range past the chain's newest block.
  * @module test/summ-sweep-command.test
  *
  * The command line runs on a repo top in a temp folder of its own, with
@@ -17,13 +19,17 @@ import {
   readChainSettings,
   readSweepSettings,
 } from "../summ-sweep/settings.js";
-import { argsFor, repo, runOn } from "./helpers/summ-sweep-command-run.js";
+import {
+  argsFor,
+  foldersOf,
+  repo,
+  runOn,
+} from "./helpers/summ-sweep-command-run.js";
 import {
   POOL,
   TKN,
   WALLET,
   removeTempFolders,
-  sweepChain,
   tempFolder,
   WPLS,
 } from "./helpers/summ-sweep-case.js";
@@ -40,22 +46,8 @@ const REPO_TOP = path.resolve(import.meta.dirname, "..");
  */
 const NO_PROC = !fs.existsSync("/proc") && "this system has no /proc";
 
-/**
- * The case's chain, which makes a block once its newest has been read, as
- * PulseChain makes one every 10 seconds while a sweep looks up its blocks.
- *
- * @returns {Object} The chain's provider
- */
-function growingChain() {
-  const chain = sweepChain();
-  const newest = chain.getBlockNumber.bind(chain);
-  let reads = 0;
-  chain.getBlockNumber = async () => {
-    reads += 1;
-    return (await newest()) + (reads > 1 ? 1 : 0);
-  };
-  return chain;
-}
+/** Why a test of a read-only file is skipped as root, or false when it runs. */
+const AS_ROOT = process.getuid?.() === 0 && "root can write a read-only file";
 
 describe("runSummSweep", () => {
   it("writes the csv through the Summ csv utility, and the report as json", async () => {
@@ -187,9 +179,11 @@ describe("runSummSweep", () => {
     const run = await runOn(top, argsFor(top));
 
     assert.equal(run.code, 1);
-    assert.match(
+    assert.ok(
+      run.err.startsWith(
+        `${path.join(top, "summ-sweep", "config.json")} is missing: copy ${path.join(top, "summ-sweep", "config-example.json")} to it`,
+      ),
       run.err,
-      /summ-sweep\/config\.json is missing: copy summ-sweep\/config-example\.json/,
     );
   });
 
@@ -208,8 +202,8 @@ describe("runSummSweep", () => {
     assert.equal(
       run.err,
       [
-        `config.json → pulsechain.wrappedCoin must be an EVM address: 0x and 40 hex digits, in any letter case; it is "${WPLS.slice(0, -1)}"`,
-        "config.json → pulsechain.batchSize must be a whole number above 0; it is 0",
+        `${path.join(top, "config.json")} → pulsechain.wrappedCoin must be an EVM address: 0x and 40 hex digits, in any letter case; it is "${WPLS.slice(0, -1)}"`,
+        `${path.join(top, "config.json")} → pulsechain.batchSize must be a whole number above 0; it is 0`,
         "",
       ].join("\n"),
     );
@@ -226,7 +220,7 @@ describe("runSummSweep", () => {
         pulsechain: { rpcEndpoint: "https://rpc.own.example" },
       }),
     );
-    assert.deepEqual(readChainSettings(top, {}), {
+    assert.deepEqual(readChainSettings({ ...foldersOf(top), env: {} }), {
       ...shipped.pulsechain,
       rpcEndpoint: "https://rpc.own.example",
     });
@@ -256,7 +250,7 @@ describe("runSummSweep", () => {
     assert.equal(run.code, 1);
     assert.ok(
       run.err.includes(
-        `summ-sweep/config.json → ownWallets names the address ${WPLS} twice, in different letter cases\n`,
+        `${ownerFile} → ownWallets names the address ${WPLS} twice, in different letter cases\n`,
       ),
       run.err,
     );
@@ -277,7 +271,7 @@ describe("runSummSweep", () => {
     owner.incomeTokens = [WPLS.toUpperCase().replace("0X", "0x")];
     fs.writeFileSync(ownerFile, JSON.stringify(owner));
 
-    const { owner: read } = readSweepSettings(top);
+    const { owner: read } = readSweepSettings(foldersOf(top));
 
     assert.deepEqual(read.ownWallets, { [WPLS]: "Mine" });
     assert.deepEqual(read.spamTokens, [WPLS]);
@@ -291,23 +285,19 @@ describe("runSummSweep", () => {
     owner.summSymbols = { [WPLS]: [] };
     fs.writeFileSync(ownerFile, JSON.stringify(owner));
 
-    assert.throws(() => readSweepSettings(top), {
-      message: `summ-sweep/config.json → summSymbols.${WPLS} must be a list of one or more symbols, each once; it is []`,
+    assert.throws(() => readSweepSettings(foldersOf(top)), {
+      message: `${ownerFile} → summSymbols.${WPLS} must be a list of one or more symbols, each once; it is []`,
     });
   });
 
   it("takes the committed top config-example.json and summ-sweep/config-example.json, which hold to their schemas", () => {
-    const top = tempFolder("summ-sweep-committed-");
-    fs.mkdirSync(path.join(top, "summ-sweep"));
-    fs.copyFileSync(
-      path.join(REPO_TOP, "config-example.json"),
-      path.join(top, "config-example.json"),
-    );
+    const own = tempFolder("summ-sweep-committed-");
+    fs.mkdirSync(path.join(own, "summ-sweep"));
     fs.copyFileSync(
       path.join(REPO_TOP, "summ-sweep", "config-example.json"),
-      path.join(top, "summ-sweep", "config.json"),
+      path.join(own, "summ-sweep", "config.json"),
     );
-    const { chain, owner } = readSweepSettings(top);
+    const { chain, owner } = readSweepSettings({ own });
     assert.equal(chain.chainId, 369);
     assert.ok(Object.keys(owner.csvSymbols).length > 0);
   });
@@ -422,6 +412,34 @@ describe("runSummSweep", () => {
     }
   });
 
+  it(
+    "refuses, with --replace, a --report already there that cannot be written over, such as a read-only one, naming it, before it asks the chain anything, writing neither file",
+    { skip: AS_ROOT },
+    async () => {
+      const top = repo();
+      const args = argsFor(top);
+      await runOn(top, args);
+      const csv = path.join(top, "rows.csv");
+      const report = path.join(top, "report.json");
+      fs.rmSync(csv, { force: true });
+      fs.chmodSync(report, 0o444);
+      try {
+        const run = await runOn(top, [...args, "--replace"]);
+        assert.equal(run.code, 1);
+        assert.ok(
+          run.err.includes(
+            `error: option '--report <file>' argument '${report}' is invalid. It is a file that cannot be written over (EACCES).`,
+          ),
+          run.err,
+        );
+        assert.equal(run.chainMade, false);
+        assert.equal(fs.existsSync(csv), false);
+      } finally {
+        fs.chmodSync(report, 0o644);
+      }
+    },
+  );
+
   it("refuses an empty --out, --report or page of --summ-results, naming it, before it asks the chain anything, writing neither file", async () => {
     for (const flags of [
       "--out <file>",
@@ -477,92 +495,5 @@ describe("runSummSweep", () => {
       ),
       run.err,
     );
-  });
-});
-
-describe("the Summ sweep's command line, on a range past the chain's newest block, and on the day of Summ's newest sync", () => {
-  it("refuses a range that begins after the chain's newest block, writing nothing", async () => {
-    const top = repo();
-    const run = await runOn(
-      top,
-      argsFor(top, {
-        "--start-date": "2026-11-01",
-        "--end-date": "2026-11-02",
-      }),
-    );
-    assert.equal(run.code, 1, run.err);
-    assert.match(
-      run.err,
-      /--start-date's day, 2026-11-01, begins after the chain's newest block, 1000, made at /,
-    );
-    assert.equal(fs.existsSync(path.join(top, "report.json")), false);
-    assert.equal(fs.existsSync(path.join(top, "rows.csv")), false);
-  });
-
-  it("refuses a --summ-synced-to after today, asking the chain nothing", async () => {
-    const top = repo();
-    const run = await runOn(
-      top,
-      argsFor(top, { "--summ-synced-to": "2999-01-01" }),
-    );
-    assert.equal(run.code, 1, run.err);
-    assert.match(run.err, /"2999-01-01" is after today/);
-    assert.equal(run.chainMade, false);
-  });
-
-  it("takes a --summ-synced-to up to today as the start of its day, in UTC", async () => {
-    const onTheDay = repo();
-    const run = await runOn(
-      onTheDay,
-      argsFor(onTheDay, { "--summ-synced-to": "2023-11-14" }),
-    );
-    assert.equal(run.code, 0, run.err);
-    const report = JSON.parse(
-      fs.readFileSync(path.join(onTheDay, "report.json"), "utf8"),
-    );
-    assert.equal(report.summSyncedTo, 1_699_920_000);
-    assert.match(
-      fs.readFileSync(path.join(onTheDay, "rows.csv"), "utf8"),
-      / It is later than 2023-11-14 00:00:00 UTC, the start of the day this run was given for Summ's newest sync of the wallet, so its gas is left off, for Summ's sync to bring\./,
-    );
-
-    const today = new Date().toISOString().slice(0, 10);
-    const onToday = repo();
-    const todayRun = await runOn(
-      onToday,
-      argsFor(onToday, { "--summ-synced-to": today }),
-    );
-    assert.equal(todayRun.code, 0, todayRun.err);
-    const todayReport = JSON.parse(
-      fs.readFileSync(path.join(onToday, "report.json"), "utf8"),
-    );
-    assert.equal(
-      todayReport.summSyncedTo,
-      Date.parse(`${today}T00:00:00Z`) / 1000,
-    );
-  });
-
-  it("says so when the range's last day ends after the chain's newest block, sweeping up to it", async () => {
-    const top = repo();
-    const run = await runOn(top, argsFor(top, { "--end-date": "2026-11-30" }));
-    assert.equal(run.code, 0, run.err);
-    assert.match(
-      run.out,
-      /--end-date's day, 2026-11-30, ends after the chain's newest block, 1000, made at .* UTC: the sweep stops at that block/,
-    );
-    assert.match(run.out, /Blocks 0 to 1000: /);
-  });
-
-  it("says the range's last day ends after the chain's newest block, sweeping up to the block it read first", async () => {
-    const top = repo();
-    const run = await runOn(top, argsFor(top, { "--end-date": "2026-11-30" }), {
-      makeChain: growingChain,
-    });
-    assert.equal(run.code, 0, run.err);
-    assert.match(
-      run.out,
-      /--end-date's day, 2026-11-30, ends after the chain's newest block, 1000, made at .* UTC: the sweep stops at that block/,
-    );
-    assert.match(run.out, /Blocks 0 to 1000: /);
   });
 });

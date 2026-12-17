@@ -23,8 +23,9 @@
  *
  * Fit: `test/summ-sweep.test.js`, `test/summ-sweep-splits.test.js`,
  * `test/summ-sweep-positions.test.js`, `test/summ-sweep-run.test.js`,
- * `test/summ-sweep-command.test.js` and `test/summ-sweep-checks.test.js`
- * use it; `test/helpers/summ-gaps.js`
+ * `test/summ-sweep-command.test.js`,
+ * `test/summ-sweep-command-range.test.js` and
+ * `test/summ-sweep-checks.test.js` use it; `test/helpers/summ-gaps.js`
  * takes its wallets, tokens and hashes, and
  * `test/helpers/summ-sweep-command-run.js` its chain, records, rows and
  * temp folders.

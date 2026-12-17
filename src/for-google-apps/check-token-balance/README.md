@@ -43,10 +43,13 @@ Library URL:  https://script.google.com/macros/library/d/1HFXEAhRh3-fSqNLzi9i-oM
 it answers as `getTokenTransferred` does in a sheet, from a Node program
 or the command line ([Run](#run)). It needs no wrapper: a Node program
 imports it directly. `npm ci` installs the repo's packages, and the Node
-version runs from the repo's top folder, on Node 24 or later. The rpc
+version runs from the repo's top folder, on Node 24 or later; installed
+from npm, it is the command `pca-fetch-amount-of-token-transferred`,
+typed in any folder ([Install](../../../README.md#install)). The rpc
 endpoint it asks is the shipped default in `config-example.json` here,
 beside the script, unless the settings laid over it name another: those
-of `config.json` beside it, which git ignores; of a file of your own that
+of your `src/for-google-apps/check-token-balance/config.json`, in the
+folder of your own files; of a file of your own that
 `--config`, or a Node program's `configFile`, names in its place; or
 those a Node program passes itself, as `config`, in place of any file
 ([Configure](../../../README.md#configure)).
@@ -112,7 +115,15 @@ node bin/end-user/fetch-amount-of-token-transferred.js <transaction> <token> <wa
 ```
 
 This prints how much of the token the transaction sent the wallet.
-`--help` lists the options, with examples and the exit codes.
+`--help` lists the options, with examples and the exit codes. Installed
+from npm, the command `pca-fetch-amount-of-token-transferred`, typed in
+any folder in place of
+`node bin/end-user/fetch-amount-of-token-transferred.js`, does the same,
+and takes the same arguments and flags as the example below:
+
+```bash
+pca-fetch-amount-of-token-transferred <transaction> <token> <wallet>
+```
 
 #### Usage of fetch-amount-of-token-transferred.js
 

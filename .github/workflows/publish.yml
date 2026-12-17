@@ -2,14 +2,14 @@
 #
 # Stages a version of pulsechain-analytics on npm, for the owner to
 # approve, when he publishes a release on GitHub: crypto-price-fetchers'
-# workflow, with this repo's three installs.
+# workflow.
 #
 # The release's tag must be the version package.json holds, such as
 # 1.1.0. The job checks out the release's commit, installs npm 12 over the
 # npm its Node bundles, and ends with success, staging nothing, when npm
-# has that version already. Otherwise it installs the repo's packages and
-# those of chart-price-ratio/ and check-token-balance/, which the gate's
-# tests and audits need, runs the gate, `npm run check`, and stages the
+# has that version already. Otherwise it installs the repo's packages,
+# which the gate's tests and audits need, runs the gate, `npm run check`,
+# and stages the
 # package: `npm stage publish` puts the version on npm, where no one can
 # install it until the owner approves it with `npm stage approve`, which
 # asks for his second factor. The job holds no npm token: npm's settings
@@ -91,10 +91,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.on-npm.outputs.present != 'true'
-        run: |
-          npm ci
-          npm ci --prefix chart-price-ratio
-          npm ci --prefix check-token-balance
+        run: npm ci
 
       - name: Run npm run check (lint + tests + coverage + security audits)
         if: steps.on-npm.outputs.present != 'true'

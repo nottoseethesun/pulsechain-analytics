@@ -5,10 +5,10 @@ installed from npm's registry: the install, then one example program for
 each use, the amount a
 transaction sent and a wallet's history. Each example imports from the
 package only what the package's `exports`, in its `package.json`,
-names. The package holds
-no tool: the tools run from a clone of the repo, as the README's
-[Install](../README.md#install) says, and
-[The Package](publish-to-npm.md#the-package) says why.
+names. The package also gives the programs of `bin/end-user/` as
+commands, which `npm install --global pulsechain-analytics` installs
+from npm ([Node](../README.md#node)), and
+[The Package](publish-to-npm.md#the-package) describes.
 
 The README's [Run Programmatically](../README.md#run-programmatically)
 links this doc, and [`docs/architecture.md`](architecture.md) says how
@@ -59,8 +59,10 @@ at 7 decimal places, or 0 when the transaction sent the wallet none of
 the token. For an amount of 2^29, 536,870,912 tokens, or more, turning
 it into a number can round the 7th place. It asks the rpc endpoint
 given as its fourth argument, or else the one in the chain's settings:
-rpc.pulsechain.com as the package ships them, unless a settings file
-that the environment variable `PROJECT_CONFIG_FILE_PATH` names, laid
+rpc.pulsechain.com as the package ships them, unless the user's
+`config.json`, in the folder of the user's own files
+([Configure](../README.md#configure)), or a settings file that the
+environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid
 over them, gives another
 ([What It Ships](publish-to-npm.md#what-it-ships)). It throws, rather
 than give an amount, when a read fails, when the endpoint does not find
@@ -92,8 +94,8 @@ count of transactions, and the logs that move a token to or from it,
 with each token's symbol, all read from the chain alone. Every function
 that reads the chain takes a paced provider, which spaces the requests
 so that a public endpoint serves them all. The example builds the
-provider it paces with ethers, which the install brought with the
-package. The endpoint must keep past
+provider it paces with ethers, which the install from npm brought with
+the package. The endpoint must keep past
 state, as rpc.pulsechain.com does, since the count is read at past
 blocks. The spacing, the widest log search and the wrapped coin, WPLS,
 are those of the package's shipped settings. Saved as `history.mjs`:

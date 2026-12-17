@@ -6,7 +6,7 @@
  *
  * The filters are made up, and the links are written with lz-string, as
  * Summ's app writes them. The settings are files of the tests' own, in
- * temp folders, so no test reads the owner's `summ-link/config.json`.
+ * temp folders, so no test reads the user's `summ-link/config.json`.
  */
 
 import { after, describe, it } from "node:test";
@@ -100,6 +100,19 @@ function settingsFolder({ shipped = SHIPPED, own } = {}) {
 }
 
 /**
+ * The link tool's two settings files in a folder of them.
+ *
+ * @param {string} folder - The folder (`settingsFolder`)
+ * @returns {{shipped: string, own: string}} Its `config-example.json` and its `config.json`
+ */
+function filesOf(folder) {
+  return {
+    shipped: path.join(folder, "config-example.json"),
+    own: path.join(folder, "config.json"),
+  };
+}
+
+/**
  * Runs the command line, with settings files of the test's own.
  *
  * @param {string[]} args - The command line's arguments
@@ -111,7 +124,7 @@ function settingsFolder({ shipped = SHIPPED, own } = {}) {
 function run(args, folder = settingsFolder()) {
   const output = { out: "", err: "" };
   const code = runSummLink(["node", "bin/end-user/summ-link.js", ...args], {
-    settingsFolder: folder,
+    settingsFiles: filesOf(folder),
     stdout: { write: (text) => (output.out += text) },
     stderr: { write: (text) => (output.err += text) },
   });
@@ -252,10 +265,13 @@ describe("readShippedLinkSettings and linkSettingsFrom", () => {
       own: JSON.stringify({ transactionsPage: "https://example.com/tx" }),
     });
 
-    assert.deepEqual(linkSettingsFrom(readShippedLinkSettings(plain), plain), {
-      transactionsPage: PAGE,
-    });
-    assert.deepEqual(linkSettingsFrom(readShippedLinkSettings(own), own), {
+    const read = (folder) =>
+      linkSettingsFrom(
+        readShippedLinkSettings(filesOf(folder).shipped),
+        filesOf(folder).own,
+      );
+    assert.deepEqual(read(plain), { transactionsPage: PAGE });
+    assert.deepEqual(read(own), {
       transactionsPage: "https://example.com/tx",
     });
   });
@@ -265,15 +281,19 @@ describe("readShippedLinkSettings and linkSettingsFrom", () => {
       own: JSON.stringify({ transactionsPage: "summ", colour: "red" }),
     });
 
+    const { shipped, own: ownFile } = filesOf(own);
     assert.throws(
-      () => linkSettingsFrom(readShippedLinkSettings(own), own),
+      () => linkSettingsFrom(readShippedLinkSettings(shipped), ownFile),
       (thrown) =>
-        /summ-link\/config\.json/.test(thrown.message) &&
+        thrown.message.includes(`${ownFile} → `) &&
         /transactionsPage/.test(thrown.message) &&
         /colour/.test(thrown.message),
     );
     assert.throws(
-      () => readShippedLinkSettings(settingsFolder({ shipped: "{}" })),
+      () =>
+        readShippedLinkSettings(
+          filesOf(settingsFolder({ shipped: "{}" })).shipped,
+        ),
       /summ-link\/config-example\.json[\s\S]*transactionsPage/,
     );
   });
@@ -406,7 +426,12 @@ describe("the command line of summ-link", () => {
     assert.equal(help.code, 0);
     assert.match(help.out, /Usage: summ-link/);
     assert.equal(decode.code, 1);
-    assert.match(decode.err, /summ-link\/config\.json[\s\S]*transactionsPage/);
+    assert.ok(
+      decode.err.startsWith(
+        `${filesOf(ownRefused).own} → transactionsPage must be an http or https url`,
+      ),
+      decode.err,
+    );
     assert.equal(decode.out, "");
   });
 

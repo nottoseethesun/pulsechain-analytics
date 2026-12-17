@@ -1,8 +1,8 @@
 /**
  * The balance checker's settings: the shipped defaults,
- * `config-example.json`, with `config.json` laid over them, both beside
- * this file, each checked against its JSON Schema before the checker takes
- * a setting.
+ * `config-example.json`, beside this file, with the user's `config.json`
+ * laid over them, each checked against its JSON Schema before the checker
+ * takes a setting.
  * @module check-token-balance/settings
  *
  * What: the settings name the rpc endpoint `--rpc` defaults to,
@@ -18,9 +18,11 @@
  * `defaultRpc` that is no http or https url stops the run, with every
  * problem listed, before the chain is asked, as do shipped defaults that
  * leave a setting out. No `config.json` gives the shipped defaults, with
- * a notice. Both files are read beside this file, whichever folder
- * the command runs in, so a run from the repo's top folder never reads the
- * top `config.json`, which holds other tools' settings.
+ * a notice. The shipped defaults are read beside this file, and the
+ * user's `config.json` at `check-token-balance/config.json` in the folder
+ * of the user's own files (`lib/own-folder.js`), whichever folder the
+ * command runs in, in a clone and a package installed from npm alike; a
+ * problem names the user's file by its full path.
  *
  * Fit: `index.js` reads the shipped defaults, then the endpoint here,
  * before it builds the command.
@@ -28,6 +30,7 @@
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ownFile } from "../lib/own-folder.js";
 import {
   laySettings,
   readOwnSettings,
@@ -39,9 +42,6 @@ import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
 const SHIPPED_FILE = fileURLToPath(
   new URL("./config-example.json", import.meta.url),
 );
-
-/** The balance checker's `config.json`, beside this file. */
-const SETTINGS_FILE = fileURLToPath(new URL("./config.json", import.meta.url));
 
 /** The JSON Schema of config.json: the default rpc endpoint, and no other key. */
 export const SETTINGS_SCHEMA = Object.freeze({
@@ -71,14 +71,14 @@ export function readShippedSettings(file = SHIPPED_FILE) {
  * once it holds to `SETTINGS_SCHEMA`, else the shipped default.
  *
  * @param {{defaultRpc: string}} shipped - The shipped defaults (`readShippedSettings`)
- * @param {string} [file] - The settings file: `config.json` beside this file, unless a test names another
+ * @param {string} [file] - The settings file: `check-token-balance/config.json` in the folder of the user's own files, unless a test names another
  * @param {function(string): void} [warn] - Prints the notice that there is no settings file: the console's warning, unless a test reads it
  * @returns {string} The endpoint's url
  * @throws {Error} When the file cannot be read, is not JSON, or has a problem the schema finds, every problem listed
  */
 export function defaultRpcFrom(
   shipped,
-  file = SETTINGS_FILE,
+  file = ownFile("check-token-balance/config.json"),
   warn = (notice) => console.warn(notice),
 ) {
   if (!fs.existsSync(file)) {
@@ -87,7 +87,7 @@ export function defaultRpcFrom(
   const settings = readOwnSettings({
     ownFile: file,
     schema: SETTINGS_SCHEMA,
-    ownName: "check-token-balance/config.json",
+    ownName: file,
   });
   return laySettings(shipped, settings).defaultRpc;
 }

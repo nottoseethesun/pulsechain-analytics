@@ -1,8 +1,10 @@
 /**
  * Runs the Summ sweep's command line (`summ-sweep/command-line.js`) as
- * its tests do: on a repo top in a temp folder of its own, with the
- * stand-in chain of `summ-sweep-case.js` and Summ's page written by
- * `summ-pages.js`.
+ * its tests do: on a repo top in a temp folder of its own, which stands in
+ * both for the folder of the shipped defaults and for the folder of the
+ * user's own files, since each of the user's files there has the path its
+ * shipped defaults have in the repo, with the stand-in chain of
+ * `summ-sweep-case.js` and Summ's page written by `summ-pages.js`.
  * @module test/helpers/summ-sweep-command-run
  */
 
@@ -21,9 +23,10 @@ import {
 
 /**
  * A repo top in a temp folder, with the chain's facts in its shipped
- * defaults, `config-example.json`, and no `config.json` of the owner's
+ * defaults, `config-example.json`, and its time zone, UTC, so a run reads
+ * its days in UTC on any computer, and no `config.json` of the owner's
  * over them, a template, Summ's page and, unless left out, the owner's
- * settings.
+ * settings, `summ-sweep/config.json`.
  *
  * @param {boolean} [owner] - Whether to write the owner's settings
  * @returns {string} The repo top
@@ -35,6 +38,7 @@ export function repo(owner = true) {
     path.join(top, "config-example.json"),
     JSON.stringify({
       apiKeys: [],
+      timeZone: "UTC",
       pulsechain: {
         ...CHAIN,
         chainId: 369,
@@ -61,6 +65,17 @@ export function repo(owner = true) {
 }
 
 /**
+ * The folders a run on a repo top reads its settings from: the repo top,
+ * for the shipped defaults and the user's own files alike.
+ *
+ * @param {string} top - The repo top
+ * @returns {{shippedTop: string, own: string}} The folders (`SettingsFolders`, `summ-sweep/settings.js`)
+ */
+export function foldersOf(top) {
+  return { shippedTop: top, own: top };
+}
+
+/**
  * Runs the command line on a repo top, with the stand-ins.
  *
  * @param {string} top - The repo top
@@ -75,7 +90,7 @@ export async function runOn(top, args, { makeChain = sweepChain } = {}) {
   const code = await runSummSweep(
     ["node", "bin/end-user/summ-sweep.js", ...args],
     {
-      repoTop: top,
+      settingsFolders: foldersOf(top),
       stdout: { write: (text) => (output.out += text) },
       stderr: { write: (text) => (output.err += text) },
       makeProvider: () => {

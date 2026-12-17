@@ -2,10 +2,13 @@
 
 The package this repo publishes on npm's registry as
 `pulsechain-analytics`: what it holds, how a version of it reaches the
-registry, and its system test, which runs only when asked. A program of
-your own installs the package with `npm install pulsechain-analytics`,
-with no clone of the repo;
-[`run-programmatically.md`](run-programmatically.md) shows its use. The
+registry, and its system test, which runs only when asked. The package
+gives each program of `bin/end-user/` as a command, which
+`npm install --global pulsechain-analytics` puts on your path
+([Node](../README.md#node)), and a program of your own installs it with
+`npm install pulsechain-analytics`, with no clone of the repo;
+[`run-programmatically.md`](run-programmatically.md) shows the modules'
+use. The
 package is published as crypto-price-fetchers is: staged by a workflow,
 and published once the owner approves it. The tools and terms this doc
 names without introducing them, such as staged and trusted publishing,
@@ -29,15 +32,20 @@ are in [`docs/glossary.md`](glossary.md).
 
 ## The Package
 
-The package holds the modules a program of your own imports, and no
-tool: the module of the amount a transaction sent,
+The package holds the programs of `bin/end-user/`, each a command, and the modules
+a program of your own imports. Each program of `bin/end-user/` is a
+command, typed in any folder, named `pca-` and its start file's name,
+but the key manager, `pca-api-keys` ([Run](../README.md#run) lists
+them). Both Sheets scripts ship as well: the Node version runs
+`fetch-amount-of-token-transferred.gs`, and `wrapper.gs` ships beside
+it. The modules are the module of the amount a transaction sent,
 `fetch-amount-of-token-transferred.js`, and the modules of a wallet's
 history, `wallet-history/` ([The Tools](architecture.md#the-tools)).
-The tools, each run at a terminal, run from a clone of the repo, which
-holds their settings files, their `input/` and `output/` folders and the
-api keys, and installs the packages of the two tools that have a package
-of their own ([Install](../README.md#install)). That is the owner's
-decision of 2026-12-15.
+The commands read the user's settings files and api keys from the
+folder of the user's own files, and each path a user gives from the
+folder they run in ([Configure](../README.md#configure)), so a command
+needs no clone, and writes nothing in the package's folder, which npm
+empties at each update. That is the owner's decision of 2026-12-16.
 
 npm publishes what `npm pack` makes of the repo: an archive of the files
 the package ships, with its `package.json`, which says what the package
@@ -59,11 +67,12 @@ installs it:
 | `repository` | The repo on GitHub: `{"type": "git", "url": "git+https://github.com/nottoseethesun/pulsechain-analytics.git"}`. | npm's trust in the workflow that stages a version ([The Setup on npm](#the-setup-on-npm)) takes the repository from it when no other is named, and npm checks a version's provenance against it. |
 | `license` | `Apache-2.0`, the repo's licence, as SPDX names it. | npm's site shows it. |
 | `engines` | `>=24`, the oldest major version of Node the repo supports. | npm warns at an install on a Node it does not name. |
+| `bin` | Each command, by its name, and the start file in `bin/end-user/` it runs, such as `"pca-summ-sweep": "bin/end-user/summ-sweep.js"`; `lib/key-manager-command.js` names the key manager's, which the key store's messages name. | npm links each into the folder of commands on the user's path, at an install with `--global`, or into a project's `node_modules/.bin`. |
 | `exports` | Each module a program imports, by a name under the package's, such as `pulsechain-analytics/wallet-history/blocks` for `wallet-history/blocks.js`, and `package.json`. | Node lets a program import only those, so the package's other files, such as `summ-sweep/settings.js`, can change from one version to the next without breaking a program. |
-| `files` | What the package ships ([What It Ships](#what-it-ships)). | Without it, npm ships every file in the repo's folder that the `.gitignore` does not ignore: the tools, the tests, the docs, and any file git does not keep yet. |
+| `files` | What the package ships ([What It Ships](#what-it-ships)). | Without it, npm ships every file in the repo's folder that the `.gitignore` does not ignore: the tests, the workflows, the tools of the repo's development, and any file git does not keep yet. |
 
-The package has no `bin`, since it gives no command; no `main`, since a
-program imports each module by its own name; and no `private`, a field
+The package has no `main`, since a program imports each module by its
+own name; and no `private`, a field
 that makes npm refuse to publish a package. Nor has it a `preinstall`,
 `install`, `postinstall` or `prepare` script. npm runs the first three
 as it installs a package, so installing this one runs none of its code,
@@ -76,22 +85,33 @@ or installing its packages, runs none of its scripts.
 
 ### What It Ships
 
-`files` names each file the package ships of the repo's own, and one
-folder:
+`files` names each file the package ships of the repo's own, one by one,
+and a folder only where git keeps every file in it: `bin/end-user/`,
+`docs/`, `lib/`, `summ-pages/` and `wallet-history/`. They are:
 
-```json
-"files": ["config-example.json", "fetch-amount-of-token-transferred.js", "summ-sweep/settings.js", "wallet-history/"]
-```
+- the start files of the commands, the modules a program imports, and
+  every file of the repo's own they load;
+- the files their code reads as it runs, which no import names: each
+  `config-example.json`, the shipped settings; the Sheets script the
+  Node version runs, with `wrapper.gs` beside it; and
+  `bin/unlock-api-keys.sh`, which a terminal sources by its path in the
+  package ([The Unlock Script](engineering.md#the-unlock-script));
+- the docs: `docs/`, and the README of each tool and of the Sheets
+  scripts.
+
+The migrate program, `bin/migrate-to-config-under-home-dir.js`, does not
+ship, since only a clone holds the files it moves
+([Files Left in a Clone](architecture.md#files-left-in-a-clone)).
 
 The modules a program imports ship with the files they read as they run.
 `fetch-amount-of-token-transferred.js` reads the chain's id on each call,
 and its rpc endpoint when a program names none, from the top
 `config-example.json`, through `readChainSettings`, in
 `summ-sweep/settings.js` ([Settings Files](architecture.md#settings-files)).
-An installed package has no `config.json` beside those files, so the
-shipped chain id, 369, and endpoint, rpc.pulsechain.com, hold there,
-unless the environment variable `PROJECT_CONFIG_FILE_PATH` names a
-settings file to lay over them. npm adds
+The shipped chain id, 369, and endpoint, rpc.pulsechain.com, hold, unless
+the user's `config.json`, in the folder of the user's own files, or the
+settings file the environment variable `PROJECT_CONFIG_FILE_PATH` names
+in its place, sets others. npm adds
 `package.json`, the README and the licence to every package, whatever
 `files` says, and never ships `.git`, `node_modules` or
 `package-lock.json`.
@@ -99,10 +119,9 @@ settings file to lay over them. npm adds
 The `.gitignore` does not narrow what `files` names: a folder in `files`
 ships every file in it, the owner's own files that git ignores among
 them. So `files` names files one by one, and a folder only where git
-keeps every file in it, `wallet-history/`. `test/npm-package.test.js`
-fails when the package would ship a file git does not keep, or any file
-but the modules it exports, the files of the repo's own they import, and
-`config-example.json`. `npm pack --dry-run` lists every file the package
+keeps every file in it. `test/npm-package.test.js` fails when the
+package would ship a file git does not keep, or any file but those
+above. `npm pack --dry-run` lists every file the package
 would ship, and its size, and publishes nothing.
 
 ### Its Dependencies
@@ -111,15 +130,13 @@ Each dependency comes from npm's registry, by a range of its versions
 ([npm 12](engineering.md#npm-12)). npm installs a package's
 `dependencies` for whoever installs it, and its `devDependencies` only in
 its own working copy, so the code the package ships imports only what
-`dependencies` names, which `test/npm-package.test.js` checks: ethers and
-crypto-price-fetchers. `dependencies` also names commander and
-lz-string, which the tools of a clone import and no module the package
-ships does. An install of the package installs them too, and the gate's
-`npm audit --omit=dev` audits them with the rest of `dependencies`
+`dependencies` names, which `test/npm-package.test.js` checks:
+asciichart, commander, crypto-price-fetchers, ethers and lz-string. The
+gate's `npm audit --omit=dev` audits them
 ([Security Audits](engineering.md#security-audits)). That audit passes
 with the repo's override of the `ws` that ethers uses
 ([Technology Choices](architecture.md#technology-choices)), which does
-not reach a program that installs this package
+not reach a program that installs this package from npm
 ([`overrides`](glossary.md#programs-and-platforms) says why). Such a
 program gets the `ws` its ethers names, and its own `npm audit` reports
 the advisory Technology Choices names, unless its own `package.json`
@@ -151,8 +168,8 @@ install it until the owner approves it. Its job, `stage-on-npm`:
 5. ends with success, staging nothing, when npm has published the version
    already, as `npm view` finds it; `npm view` does not find a version
    that waits staged, and the job's try to stage it again fails;
-6. installs the packages of the repo and of its two tools that have a
-   package of their own with `npm ci`, and runs the gate, `npm run check`
+6. installs the repo's packages with `npm ci`, and runs the gate,
+   `npm run check`
    ([The Gate](engineering.md#the-gate-npm-run-check));
 7. stages the version with `npm stage publish --provenance`, so npm keeps
    its provenance.
@@ -184,7 +201,7 @@ need.
    ```
 
 2. Stage the first version, 1.0.0, from a fresh clone of `main`, in a
-   folder of its own, where the three installs and the gate pass, since
+   folder of its own, where `npm ci` and the gate pass, since
    `npm stage publish` packs the working copy as it stands.
    `npm stage publish` stages the version without asking for a second
    factor, and prints its id, as
@@ -199,8 +216,6 @@ need.
    git clone https://github.com/nottoseethesun/pulsechain-analytics.git pulsechain-analytics-1.0.0
    cd pulsechain-analytics-1.0.0
    npm ci
-   npm ci --prefix chart-price-ratio
-   npm ci --prefix check-token-balance
    npm run check
    npm stage publish
    npm stage approve <stage-id>
@@ -293,16 +308,24 @@ the first, it:
    needs and Ubuntu's image lacks, and npm 12, the major version
    `NPM_VERSION` names in `ci.yml`;
 2. copies in the working copy's files, every file git keeps and every new
-   one it does not ignore, runs the three installs, and runs the gate;
-3. packs the package and installs the archive in a new project, where
-   every package must come from npm's registry, none may have an install
-   script waiting on its review, and each module the package exports must
-   import, two of them adding up a made-up Transfer event;
-4. deletes the container, also when a test fails.
+   one it does not ignore, and packs the package from them;
+3. runs `npm ci`, and runs the gate;
+4. installs the archive with `--global`, as the commands of the
+   computer: in a folder of the user's own, each command must answer
+   `--help`, the unlock script in the package npm installed must answer
+   its help, and the link tool must write a link, and none of them may
+   write in the package's folder;
+5. installs the archive in a new project, where every package must come
+   from npm's registry, none may have an install script waiting on its
+   review, and each module the package exports must import, two of them
+   adding up a made-up Transfer event;
+6. deletes the container, also when a test fails.
 
 In a second fresh container, a new project runs
 `npm install pulsechain-analytics`, which installs the version npm's
-registry gives as `latest`, and the test checks it as in step 3. While
+registry gives as `latest`, and the test checks it as in step 5, and
+runs each of its commands' `--help` from the project's
+`node_modules/.bin`. While
 npm's registry has no version of the package, that half prints a line
 that says so, and is skipped.
 
@@ -322,7 +345,7 @@ npm run test:lxd
 ```
 
 Run it before staging the first version, and before a release that
-changes the files the package ships, its dependencies, or the versions of
+changes the files the package ships, its commands, its dependencies, or the versions of
 Node and npm the repo is built with. It runs only where LXD can run a
 container: on Linux, with LXD installed and set up (`lxd init`), for a
 user LXD lets run containers, such as one in the group `lxd`. Elsewhere,
