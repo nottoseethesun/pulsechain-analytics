@@ -189,19 +189,26 @@ asks of every workflow
 
 ## The Setup on npm
 
-The owner sets the package up once, on his computer, logged in to npm,
-after the change that readies it reaches `main`. npm's account must ask
-for a second factor at login, which `npm stage approve` and `npm trust`
-need.
+The owner sets the package up once, after the change that readies it
+reaches `main`: its release on GitHub first, as for every version (the
+owner's rule of 2026-12-17), then its first version on npm, from his
+computer, logged in to npm. npm's account must ask for a second factor
+at login, which `npm stage approve` and `npm trust` need.
 
-1. Log in, in a browser that `npm login` opens:
+1. Publish the release 1.0.0 on GitHub, its tag `1.0.0` on the commit
+   of `main` to be staged. `publish.yml` runs the gate, then fails at
+   its step that stages the version, since npm sets a package's trust
+   only once the package exists: the workflow, which holds no token, has
+   no trust to stage with, and nothing reaches npm.
+
+2. Log in, in a browser that `npm login` opens:
 
    ```bash
    npm login
    ```
 
-2. Stage the first version, 1.0.0, from a fresh clone of `main`, in a
-   folder of its own, where `npm ci` and the gate pass, since
+3. Stage the first version, 1.0.0, from a fresh clone of the release's
+   tag, in a folder of its own, where `npm ci` and the gate pass, since
    `npm stage publish` packs the working copy as it stands.
    `npm stage publish` stages the version without asking for a second
    factor, and prints its id, as
@@ -213,7 +220,7 @@ need.
    stages or publishes.
 
    ```bash
-   git clone https://github.com/nottoseethesun/pulsechain-analytics.git pulsechain-analytics-1.0.0
+   git clone --branch 1.0.0 https://github.com/nottoseethesun/pulsechain-analytics.git pulsechain-analytics-1.0.0
    cd pulsechain-analytics-1.0.0
    npm ci
    npm run check
@@ -221,7 +228,10 @@ need.
    npm stage approve <stage-id>
    ```
 
-3. With `npm trust`, let `publish.yml`, run in the environment `npm`,
+   `--branch 1.0.0` checks out the commit the tag names, so the version
+   staged is the release's.
+
+4. With `npm trust`, let `publish.yml`, run in the environment `npm`,
    stage a version, and do nothing more; then list the trust to check
    it:
 
@@ -235,16 +245,16 @@ need.
    package, so no other workflow or environment is trusted. `--yes`
    takes npm's question of whether to go on as answered.
 
-4. On the package's page on npm's site, in its settings, under
+5. On the package's page on npm's site, in its settings, under
    publishing access, choose "Require two-factor authentication and
    disallow tokens (recommended)", so no token publishes a
    version. Trusted publishing goes on working.
 
-5. Publish the release 1.0.0 on GitHub, its tag `1.0.0`, only once
-   1.0.0 is approved: `publish.yml` then finds 1.0.0 on npm and stages
-   nothing. A release published before that runs the gate and then
-   fails, since `npm view` shows no staged version, and npm stages no
-   version number twice.
+6. Run the release's run of `publish.yml` again, the one that failed at
+   step 1: it now finds 1.0.0 on npm, stages nothing, and ends with
+   success. `gh run rerun <run-id>`, with the run's id from
+   `gh run list --workflow publish.yml`, runs it again, as does **Re-run
+   all jobs** on its page in GitHub's Actions.
 
 A command that needs the second factor opens npm's sign-in in the
 browser and waits for it only when its input and its output are both a
@@ -344,7 +354,8 @@ runs with
 npm run test:lxd
 ```
 
-Run it before staging the first version, and before a release that
+Run it before the release of the first version, whose tag fixes the
+commit that is staged, and before a release that
 changes the files the package ships, its commands, its dependencies, or the versions of
 Node and npm the repo is built with. It runs only where LXD can run a
 container: on Linux, with LXD installed and set up (`lxd init`), for a
