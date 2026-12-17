@@ -6,28 +6,27 @@
  *
  * The checks are crypto-price-fetchers' (`crypto-price-fetchers/lib/command-line-help`),
  * so every repo holds its help to the same rule. Each command line runs in a child process, from the
- * repo's top folder, with no way to the owner's keys, and with the owner's
- * settings files handed to it empty through crypto-price-fetchers' preload
- * of stand-in settings (`NO_OWN_SETTINGS`), named in each command line's
+ * repo's top folder, with no way to the owner's keys, and with the user's
+ * settings files, in the folder of the user's own files the tests' preload
+ * names, handed to it empty through crypto-price-fetchers' preload of
+ * stand-in settings (`NO_OWN_SETTINGS`), named in each command line's
  * own `env`; a help is
  * printed before anything is asked of the chain or a service. `COMMAND_LINES`
  * lists the Summ sweep, its page tool, the link tool, the ratio chart, the balance checker, the Sheets
- * script's Node version, the key manager and its commands,
- * `bin/unlock-api-keys.sh`, which bash runs, and the bins of
+ * script's Node version, the key manager and its commands, the migrate
+ * program, `bin/unlock-api-keys.sh`, which bash runs, and the bins of
  * crypto-price-fetchers the npm targets run: `run-actionlint` and
  * `run-zizmor`, which the lint, `npm run audit:actionlint` and
- * `npm run audit:zizmor` run. A second test holds the list to the repo and the tools' own
- * packages, so a command line added later is held to the rule too. A third
- * runs each tool's start file in `bin/end-user/` with only the packages `npm ci`
- * installs in the tool's folder, as a checkout has them when only that
- * folder was installed.
+ * `npm run audit:zizmor` run. A second test holds the list to the repo,
+ * so a command line added later is held to the rule too. A third checks
+ * that the help of each command `bin` in `package.json` names, run from
+ * the clone, names both forms: the command, installed from npm, and the
+ * form a clone runs (`BOTH_FORMS`).
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -37,34 +36,31 @@ import {
   helpOf,
   helpProblems,
 } from "crypto-price-fetchers/lib/command-line-help";
-import {
-  STAND_IN_SETTINGS_PRELOAD,
-  standInSettings,
-} from "crypto-price-fetchers/lib/stand-in-settings";
+import { ownFile } from "../lib/own-folder.js";
+import { withStandIns } from "./helpers/own-files.js";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
 /**
- * The owner's settings files a command line reads empty in their place,
- * through crypto-price-fetchers' preload of stand-in settings: the ratio
- * chart's and the balance checker's `config.json`, beside their files, and
- * the top one, whose `apiKeys` the key store reads and whose chain facts
- * the Summ sweep reads.
+ * The user's settings files a command line reads empty in their place, in
+ * the folder of the user's own files the tests' preload names: the ratio
+ * chart's and the balance checker's `config.json`, and the top one, whose
+ * `apiKeys` the key store reads and whose chain facts the Summ sweep
+ * reads.
  */
-const NO_OWN_SETTINGS = Object.freeze(
-  standInSettings({
-    [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: "{}",
-    [path.join(REPO_TOP, "check-token-balance", "config.json")]: "{}",
-    [path.join(REPO_TOP, "config.json")]: "{}",
-  }),
-);
-
-/** What each command line's help runs with: the preload, in NODE_OPTIONS, and the files it hands. */
-const HELP_ENV = Object.freeze({
-  NODE_OPTIONS: `--import=${STAND_IN_SETTINGS_PRELOAD}`,
-  ...NO_OWN_SETTINGS,
+const NO_OWN_SETTINGS = Object.freeze({
+  [ownFile("chart-price-ratio/config.json")]: "{}",
+  [ownFile("check-token-balance/config.json")]: "{}",
+  [ownFile("config.json")]: "{}",
 });
+
+/**
+ * What each command line's help runs with: the stand-in preload, in
+ * NODE_OPTIONS after the preloads of this process's, and the files it
+ * hands.
+ */
+const HELP_ENV = Object.freeze(withStandIns(NO_OWN_SETTINGS));
 
 /** crypto-price-fetchers' bins, by name, each with the file it runs, from its package.json. */
 const DEPENDENCY_BINS = Object.freeze(
@@ -103,6 +99,7 @@ const COMMAND_LINES = Object.freeze(
     { file: "bin/end-user/manage-api-keys.js", command: ["set"] },
     { file: "bin/end-user/manage-api-keys.js", command: ["rank"] },
     { file: "bin/end-user/manage-api-keys.js", command: ["check-password"] },
+    { file: "bin/migrate-to-config-under-home-dir.js", command: [] },
     { program: "bash", file: "bin/unlock-api-keys.sh", command: [] },
     { file: DEPENDENCY_BINS["run-actionlint"], command: [] },
     { file: DEPENDENCY_BINS["run-zizmor"], command: [] },
@@ -148,11 +145,7 @@ describe("every command line's help into a closed pipe", () => {
 describe("the list of command lines", () => {
   it("holds every file an npm target runs, every bin it runs, and every file that declares a command with commander", () => {
     const listed = new Set(COMMAND_LINES.map(({ file }) => file));
-    for (const file of [
-      ...filesRunBy(REPO_TOP, "."),
-      ...filesRunBy(REPO_TOP, "chart-price-ratio"),
-      ...filesRunBy(REPO_TOP, "check-token-balance"),
-    ]) {
+    for (const file of filesRunBy(REPO_TOP, ".")) {
       assert.ok(listed.has(path.posix.normalize(file)), `${file} is listed`);
     }
     const scripts = JSON.parse(
@@ -177,61 +170,39 @@ describe("the list of command lines", () => {
 });
 
 /**
- * Runs a tool's start file with `--help` as a checkout runs it after
- * `npm ci` in the tool's folder alone: from a copy of the start file in the
- * `bin/end-user/` of a temp folder, beside a link to the tool's folder, with no
- * packages of the top folder's to resolve from. `--preserve-symlinks`
- * keeps the link's path, so the tool's modules look for packages in the
- * tool's folder, through the link, and in no folder of the repo. The
- * settings preload hands the tool an empty config.json of the test's own
- * in place of the owner's, which the tool would read through the link.
- *
- * @param {string} startFile - The start file's name in `bin/end-user/`
- * @param {string} toolFolder - The tool's folder, from the repo's top
- * @returns {import('node:child_process').SpawnSyncReturns<string>} The run
+ * The form a clone runs each command in, by the command's start file: the
+ * form its help's examples run, which its help names beside the command.
  */
-function helpWithToolPackagesOnly(startFile, toolFolder) {
-  const top = fs.mkdtempSync(path.join(os.tmpdir(), "pa-start-file-"));
-  const link = path.join(top, toolFolder);
-  try {
-    fs.writeFileSync(path.join(top, "package.json"), '{"type":"module"}\n');
-    fs.mkdirSync(path.join(top, "bin", "end-user"), { recursive: true });
-    fs.copyFileSync(
-      path.join(REPO_TOP, "bin", "end-user", startFile),
-      path.join(top, "bin", "end-user", startFile),
-    );
-    fs.symlinkSync(path.join(REPO_TOP, toolFolder), link, "dir");
-    return spawnSync(
-      process.execPath,
-      [
-        "--preserve-symlinks",
-        "--import",
-        STAND_IN_SETTINGS_PRELOAD,
-        path.join(top, "bin", "end-user", startFile),
-        "--help",
-      ],
-      {
-        cwd: top,
-        env: { ...process.env, ...NO_OWN_SETTINGS },
-        encoding: "utf8",
-        timeout: 30000,
-      },
-    );
-  } finally {
-    if (fs.existsSync(link)) fs.unlinkSync(link);
-    fs.rmSync(top, { recursive: true, force: true });
-  }
-}
+const BOTH_FORMS = Object.freeze({
+  "bin/end-user/check-token-balance.js":
+    "node bin/end-user/check-token-balance.js",
+  "bin/end-user/fetch-amount-of-token-transferred.js":
+    "node bin/end-user/fetch-amount-of-token-transferred.js",
+  "bin/end-user/manage-api-keys.js": "npm run api-keys --",
+  "bin/end-user/pulse-token-ratio.js": "node bin/end-user/pulse-token-ratio.js",
+  "bin/end-user/summ-link.js": "npm run summ-link --",
+  "bin/end-user/summ-pages.js": "npm run summ-pages --",
+  "bin/end-user/summ-sweep.js": "npm run summ-sweep --",
+});
 
-describe("the start files in bin/end-user/", () => {
-  for (const [startFile, toolFolder] of [
-    ["check-token-balance.js", "check-token-balance"],
-    ["pulse-token-ratio.js", "chart-price-ratio"],
-  ]) {
-    it(`bin/end-user/${startFile} runs its tool with only the packages npm ci installs in ${toolFolder}/`, () => {
-      const run = helpWithToolPackagesOnly(startFile, toolFolder);
-      assert.equal(run.status, 0, run.stderr);
-      assert.match(run.stdout, /^Usage: /);
+describe("the helps of the commands the package gives", () => {
+  const { bin } = JSON.parse(
+    fs.readFileSync(path.join(REPO_TOP, "package.json"), "utf8"),
+  );
+  for (const [command, file] of Object.entries(bin)) {
+    it(`${file}, the command ${command}, names both forms in its help, run from the clone`, () => {
+      const help = helpOf(
+        REPO_TOP,
+        { file, command: [], env: HELP_ENV },
+        "--help",
+      );
+      assert.equal(help.status, 0, help.stderr);
+      const words = help.stdout.replace(/\s+/g, " ");
+      const sentence = `Installed from npm, the command is ${command}, typed in any folder in place of ${BOTH_FORMS[file]}.`;
+      assert.ok(
+        words.includes(sentence),
+        `${file}: ${sentence}\n${help.stdout}`,
+      );
     });
   }
 });

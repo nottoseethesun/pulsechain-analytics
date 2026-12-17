@@ -24,7 +24,7 @@
  */
 
 import readline from "node:readline/promises";
-import { SAVE_KEY_HELP } from "./api-keys.js";
+import { saveKeyHelp } from "./api-keys.js";
 import { GECKOTERMINAL_FREE_DAYS } from "./ratio-output.js";
 
 /** The sources of candles, in the order the question lists them. */
@@ -85,7 +85,7 @@ export async function chooseSource({
 }) {
   if (requested === "moralis" && !moralisKeySaved) {
     throw new Error(
-      `--source moralis reads Moralis's candles with the Moralis api key, and none is saved. ${SAVE_KEY_HELP}`,
+      `--source moralis reads Moralis's candles with the Moralis api key, and none is saved. ${saveKeyHelp()}`,
     );
   }
   if (requested !== undefined) return requested;

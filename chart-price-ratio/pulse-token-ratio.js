@@ -44,10 +44,8 @@
  *      longest, so the axis lines up.
  *    • The x-axis carries up to 10 dates, with the hour for the hourly
  *      interval, each under its column, the oldest at the left.
- *  - --csv also writes the ratios to a CSV file: by default
- *    output/csv/token_ratio.csv in this folder, where git keeps nothing
- *    but the folder (the settings' csvFilename, a path read from this
- *    folder).
+ *  - --csv also writes the ratios to a CSV file, the one --csv-filename
+ *    names, which --csv requires, read from the folder the chart runs in.
  *  - --useDexToolsOnly, or useDexToolsOnly in config.json, asks DexTools
  *    alone, for the current prices, as the fallback below does.
  *
@@ -55,31 +53,37 @@
  * it cannot list a token's pools or pairs, or gives no candles of them, the
  * chart takes the two tokens' current USD prices from DexTools, through
  * crypto-price-fetchers' DexTools client, with the DexTools api key saved,
- * encrypted, in the repo's key store (`api-keys.js`). With no DexTools key
+ * encrypted, in the key store, in the folder of the user's own files
+ * (`api-keys.js`). With no DexTools key
  * saved, or when DexTools gives no price, the run ends with exit code 1.
  * An api key is no setting and no command-line argument.
  *
  * The code: this file reads the settings and runs the command line, which
- * `ratio-command.js` declares with commander; `ratio-source.js` settles the
- * source; `ratio-series.js` fetches the prices and works out the ratios;
- * `ratio-output.js` prints them.
+ * `ratio-command.js` declares with commander, when its start file calls
+ * `runRatioChart`; nothing runs as this module loads. `ratio-source.js`
+ * settles the source; `ratio-series.js` fetches the prices and works out
+ * the ratios; `ratio-output.js` prints them.
  *
  * Installation:
  *   1. Ensure Node.js v24+ is installed.
- *   2. Run: npm install
- *   3. (Optional) Set, in config.json, the settings that differ from the
- *      shipped defaults in config-example.json
+ *   2. Run, in the repo's top folder: npm ci. Or install the package from
+ *      npm, whose command pca-pulse-token-ratio runs the chart.
+ *   3. (Optional) Set, in chart-price-ratio/config.json in the folder of
+ *      the user's own files (`lib/own-folder.js`), the settings that differ
+ *      from the shipped defaults in config-example.json
  *   4. (Optional) For two years of daily candles from Moralis, save a
  *      Moralis api key, and for the DexTools fallback, a DexTools api key,
- *      in the repo's top folder: npm run api-keys. The chart opens each the
+ *      with the key manager: in the repo's top folder, npm run api-keys;
+ *      installed from npm, pca-api-keys. The chart opens each the
  *      first time it asks that service, with the password that
- *      `source ./bin/unlock-api-keys.sh` keeps for the terminal, or one it asks
- *      for.
+ *      the unlock script, bin/unlock-api-keys.sh, keeps for the terminal,
+ *      or one it asks for.
  *
  * Configuration:
  *   - The settings are the shipped defaults, config-example.json in the
- *     same directory, which holds every setting, with config.json, beside
- *     it, laid over them. Both are checked against their JSON Schema,
+ *     same directory, which holds every setting, with the user's
+ *     chart-price-ratio/config.json, in the folder of the user's own
+ *     files, laid over them. Both are checked against their JSON Schema,
  *     `RATIO_SETTINGS_SCHEMA` in `ratio-command.js`, before any is taken: a
  *     key the schema does not name, a value of the wrong kind, or a
  *     setting the shipped defaults leave out stops the run, with every
@@ -91,7 +95,7 @@
  *
  * Requirements:
  *   Node.js v24+ (native fetch, ESM support)
- *   npm install, for asciichart, commander and crypto-price-fetchers' key store and clients
+ *   npm ci, in the repo's top folder, for asciichart, commander and crypto-price-fetchers' key store and clients
  *
  * Usage Examples, from the repo's top folder:
  *   # Basic: daily ratio (default) for two tokens
@@ -102,7 +106,7 @@
  *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> hourly
  *
  *   # With CSV export
- *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> daily --csv
+ *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> daily --csv --csv-filename chart-price-ratio/output/csv/token_ratio.csv
  *
  *   # Two years of daily candles from Moralis, without the question of the source
  *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> --source moralis
@@ -114,11 +118,11 @@
  *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> --network=eth --csv-filename=chart-price-ratio/output/csv/custom.csv --csv
  *
  *   # Combine interval and overrides
- *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> hourly --max-candles=500 --csv
+ *   node bin/end-user/pulse-token-ratio.js <tokenA> <tokenB> hourly --max-candles=500 --csv --csv-filename=chart-price-ratio/output/csv/hourly.csv
  *
  * Notes:
  *  - Token addresses are 0x and 40 hex digits, in either case.
- *  - For Moralis's candles and the DexTools fallback, save their api keys with npm run api-keys, in the repo's top folder.
+ *  - For Moralis's candles and the DexTools fallback, save their api keys with npm run api-keys, in the repo's top folder, or pca-api-keys, installed from npm.
  *  - The chart offers hourly, daily and weekly; any other interval is refused.
  *  - The chart spans at least 90 columns (MIN_CHART_COLUMNS, ratio-output.js),
  *    for its dates' room: a series of fewer points is drawn with each point
@@ -133,13 +137,13 @@
  *  - CSV includes columns: date, price_tokenA, price_tokenB, ratio. The date
  *    is the day, YYYY-MM-DD in UTC, and for an hourly run the hour too,
  *    YYYY-MM-DD HH:MM, as the chart's "Recent ratios" lines give it.
- *  - Set config.json for persistent changes; use flags for one-off overrides.
+ *  - Set chart-price-ratio/config.json, in the folder of the user's own files, for persistent changes; use flags for one-off overrides.
  *  - Exit codes: 0 when the ratios were printed; 1 when none were, from a
  *    mistake in the arguments or in a settings file, no source chosen, no
  *    prices, or a failed request.
  */
 
-import { keySaved, openKey, SAVE_KEY_HELP } from "./api-keys.js";
+import { keySaved, openKey, saveKeyHelp } from "./api-keys.js";
 import {
   ratioCommandFrom,
   ratioSettings,
@@ -149,12 +153,12 @@ import {
 import { printRatios } from "./ratio-output.js";
 import { fetchSeries, ratioRows } from "./ratio-series.js";
 import { askAtTerminal, chooseSource } from "./ratio-source.js";
-import { endQuietlyWhenOutputCloses } from "crypto-price-fetchers/lib/closed-output";
 
 /**
- * Builds the command line from the shipped defaults, with config.json,
- * beside this file, laid over them, checked against its JSON Schema
- * (`ratio-command.js`). When config.json is refused, `--help` still
+ * Builds the command line from the shipped defaults, with the user's
+ * `config.json`, at `chart-price-ratio/config.json` in the folder of the
+ * user's own files (`lib/own-folder.js`), laid over them, checked
+ * against its JSON Schema (`ratio-command.js`). When config.json is refused, `--help` still
  * answers, and every other run stops, with exit code 1 and every problem
  * listed.
  *
@@ -189,7 +193,7 @@ function warnWhenNoKeySaved() {
   console.warn(
     "   → Fallback to current prices will not be available if the candles cannot be had.",
   );
-  console.warn(`   → ${SAVE_KEY_HELP}`);
+  console.warn(`   → ${saveKeyHelp()}`);
   console.warn("   → Get a key at: https://developers.dextools.io/\n");
 }
 
@@ -260,9 +264,17 @@ async function settleSource(settings, command) {
   }
 }
 
-endQuietlyWhenOutputCloses();
-const shipped = shippedSettings();
-if (shipped !== null) {
+/**
+ * Runs the ratio chart's command line on the arguments given. When the
+ * shipped defaults are refused, it says why on stderr and runs nothing,
+ * `--help` among the runs it refuses.
+ *
+ * @param {string[]} argv - The arguments, shaped as `process.argv`
+ * @returns {Promise<void>} Settles once the run ends, with its exit code set on `process.exitCode`
+ */
+export async function runRatioChart(argv) {
+  const shipped = shippedSettings();
+  if (shipped === null) return;
   await ratioCommand(shipped)
     .action(async (tokenA, tokenB, interval, options, command) => {
       const settings = ratioSettings(tokenA, tokenB, interval, options);
@@ -275,5 +287,5 @@ if (shipped !== null) {
         process.exitCode = 1;
       }
     })
-    .parseAsync(process.argv);
+    .parseAsync(argv);
 }

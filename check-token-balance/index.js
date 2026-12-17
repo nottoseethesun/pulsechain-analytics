@@ -1,7 +1,8 @@
 /**
  * Prints a PulseChain wallet's balances of tokens, PLS among them, at a
  * block or at the start of a day in UTC: the balance checker's program,
- * which its start file, `bin/end-user/check-token-balance.js`, loads.
+ * which its start file, `bin/end-user/check-token-balance.js`, runs
+ * (`runBalanceChecker`).
  * @module check-token-balance
  *
  * What: for each token named, the wallet's balance at the block, first with
@@ -21,9 +22,12 @@
  *   search over the block numbers finds it, which holds because each
  *   block's time is later than the time of the block before it.
  * - A balance at a past block needs an rpc endpoint that keeps past state. The default endpoint is
- *   `defaultRpc` in the config.json beside this file, else in the shipped
- *   defaults, `config-example.json`, beside it; `settings.js` checks each
+ *   `defaultRpc` in the user's `check-token-balance/config.json`, in the
+ *   folder of the user's own files, else in the shipped defaults,
+ *   `config-example.json`, beside this file; `settings.js` checks each
  *   file against its JSON Schema before the checker takes it.
+ *
+ * Nothing runs as this module loads.
  * - Each balance is read once, then written in both forms.
  */
 
@@ -33,7 +37,6 @@ import {
   formatBalancePlain,
   formatBalanceWithCommas,
 } from "./format-balance.js";
-import { endQuietlyWhenOutputCloses } from "crypto-price-fetchers/lib/closed-output";
 import { defaultRpcFrom, readShippedSettings } from "./settings.js";
 
 /** The two calls of an ERC-20 contract the checker makes. */
@@ -188,9 +191,17 @@ async function printBalances(options) {
   }
 }
 
-endQuietlyWhenOutputCloses();
-const shipped = shippedSettings();
-if (shipped !== null) {
+/**
+ * Runs the balance checker's command line on the arguments given. When
+ * the shipped defaults are refused, it says why on stderr and runs
+ * nothing, `--help` among the runs it refuses.
+ *
+ * @param {string[]} argv - The arguments, shaped as `process.argv`
+ * @returns {Promise<void>} Settles once the run ends, with exit code 1 set on `process.exitCode` when it failed
+ */
+export async function runBalanceChecker(argv) {
+  const shipped = shippedSettings();
+  if (shipped === null) return;
   await balanceCommand(shipped)
     .action(async (options) => {
       try {
@@ -200,5 +211,5 @@ if (shipped !== null) {
         process.exitCode = 1;
       }
     })
-    .parseAsync(process.argv);
+    .parseAsync(argv);
 }

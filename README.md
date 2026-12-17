@@ -78,14 +78,14 @@ which works out the same amount with ethers and has no command.
 #### check-token-balance.js
 
 The balance checker: a wallet's balance of each token named, at a block
-or at the start of a day in UTC. Its code and packages are in
-`check-token-balance/`, which this start file loads.
+or at the start of a day in UTC. Its code is in `check-token-balance/`,
+which this start file loads.
 
 #### pulse-token-ratio.js
 
 The ratio chart: the ratio of two tokens' prices over time, charted in
-the terminal. Its code and packages are in `chart-price-ratio/`, which
-this start file loads.
+the terminal. Its code is in `chart-price-ratio/`, which this start file
+loads.
 
 #### summ-sweep.js
 
@@ -209,7 +209,8 @@ name the pools it picked.
 - Node 24 or later, from [nodejs.org](https://nodejs.org/), with npm,
   which comes with it. The repo is built and tested with npm 12, on
   Node 24 and 26.
-- git, to clone the repo from GitHub.
+- git, to clone the repo from GitHub; the command-line programs install
+  from npm without it ([Node](#node)).
 - For the amount a transaction sent in a cell: a Google account and a
   spreadsheet in Google Sheets. Apps Script itself has no versions to
   choose from: every script runs on the current one. When a script stops
@@ -232,20 +233,36 @@ chart.
 
 ### Node
 
-Clone the repo, then, from its top folder, install the top folder's
-packages, then those of the two tools that have a package of their own.
-npm installs the packages each folder's `package.json` lists, at the
-versions its `package-lock.json` keeps:
+The command-line programs install in either of two ways. The package on
+npm gives each as a command, typed in any folder. A clone of the repo
+runs each with `node` or through npm, and is the way to change the code.
+Both read your settings and keys from the same folder, the folder of
+your own files ([Configure](#configure)).
+
+From npm:
+
+```bash
+npm install --global pulsechain-analytics
+```
+
+`--global` puts the package's seven commands on your path ([Run](#run)
+names each). When npm's folder for what it installs with `--global` is
+one your user cannot write, as with some installs of Node on Linux, npm
+stops with `EACCES`;
+[npm's docs](https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally)
+say how to give it a folder of your own.
+
+From a clone: clone the repo, then, from its top folder, install the
+packages its `package.json` lists, at the versions its
+`package-lock.json` keeps:
 
 ```bash
 git clone https://github.com/nottoseethesun/pulsechain-analytics.git
 cd pulsechain-analytics
 npm ci
-npm ci --prefix chart-price-ratio
-npm ci --prefix check-token-balance
 ```
 
-Each installs crypto-price-fetchers from npm, whose parts the tools run
+Either way installs crypto-price-fetchers from npm, whose parts the tools run
 ([crypto-price-fetchers](docs/architecture.md#crypto-price-fetchers)
 lists them).
 
@@ -298,8 +315,8 @@ the library, is pasted into the sheet's own project:
 The ratio chart sends two api keys: Moralis's, to read two years of daily
 candles from Moralis, and DexTools', to fall back to current prices when
 the candles cannot be had. The keys are kept in
-`api-keys.json` in the repo's top folder, which git ignores, encrypted
-with a password you choose, by crypto-price-fetchers' key store
+`api-keys.json`, in the folder of your own files ([Configure](#configure)),
+encrypted with a password you choose, by crypto-price-fetchers' key store
 ([Private Key Security](#private-key-security)). This repo's
 `npm run api-keys` runs the store's key manager. To save the keys, from
 the repo's top folder:
@@ -308,8 +325,12 @@ the repo's top folder:
 npm run api-keys
 ```
 
+Installed from npm, the command `pca-api-keys`, typed in any folder,
+does the same.
+
 It lists each key the project's `apiKeys` names, in the top
-`config-example.json` or your `config.json` beside it, numbered in the services'
+`config-example.json` or your `config.json`, in the folder of your own
+files, numbered in the services'
 order of priority, saved or not, never showing its characters, and asks
 for each one not saved: the key, then the password, showing nothing of
 what is typed. The password is typed twice while no key is saved, and
@@ -324,7 +345,8 @@ for one, showing what is typed, since the order is no secret: their
 numbers, highest priority first, such as `2 1` to put Moralis first.
 Enter alone keeps the order shown, which until an order is saved is the
 one `apiKeys` lists them in, DexTools then Moralis. The order is saved
-in `api-keys.json`, and `npm run api-keys -- rank` changes it. The ratio
+in `api-keys.json`, and `npm run api-keys -- rank`, or `pca-api-keys rank`,
+changes it. The ratio
 chart, whose two keys do different jobs, follows no order
 ([section 6 of How the Ratio Chart Decides Its Prices](docs/price-determination-rules.md#6-when-the-candles-cannot-be-had-dextools)
 says why), so the order decides no request here;
@@ -335,7 +357,7 @@ says why), so the order decides no request here;
 ## Optional: Verify Download
 
 Shows that your clone is at the commit GitHub has, and that the packages
-npm installed are the ones the lockfiles name.
+npm installed are the ones the lockfile names.
 
 git names each commit by a hash of its files and its history, so a
 commit's name changes when any of its files does, and two clones at
@@ -358,17 +380,37 @@ checked as [Lint](docs/engineering.md#lint) says.
 ## Update
 
 From the repo's top folder, take the newest commit of `main`, then install
-the packages its lockfiles name:
+the packages its lockfile names:
 
 ```bash
 git pull
 npm ci
-npm ci --prefix chart-price-ratio
-npm ci --prefix check-token-balance
+```
+
+A clone that ran `npm ci --prefix chart-price-ratio` or
+`npm ci --prefix check-token-balance`, as the install of earlier
+versions did, also holds `chart-price-ratio/node_modules/` or
+`check-token-balance/node_modules/`. git ignores them, so a pull keeps
+them, and Node takes a package from the nearest `node_modules/`, so the
+two tools would load the old packages there: the ratio chart stops as
+it starts, even for `--help`. Delete them once, from the repo's top
+folder:
+
+```bash
+rm -rf chart-price-ratio/node_modules check-token-balance/node_modules
+```
+
+Installed from npm, take the newest version:
+
+```bash
+npm install --global pulsechain-analytics@latest
 ```
 
 The api keys, in `api-keys.json`, and your settings, in the `config.json`
-files, which git ignores, stay as they are; a newer commit's defaults
+files, are in the folder of your own files, outside the repo's and the
+package's folders, so an update leaves them as they are; a clone of an
+earlier version that kept them in its own folders moves them with the
+migrate program ([Configure](#configure)). A newer version's defaults
 reach you through each `config-example.json` but the Summ sweep's, which
 it never reads, under the settings your files set. A sheet that added the library runs the version it
 chose: to take a newer one, choose it under **Libraries** in the
@@ -384,22 +426,45 @@ again.
    wrapper, or the pasted copy of the script.
 2. In each terminal where `API_KEYS_PASSWORD` holds the password, run
    `unset API_KEYS_PASSWORD`, or close the terminal.
-3. From the folder that holds it, delete the repo's folder, which holds
-   `api-keys.json`:
+3. From the folder that holds it, delete the repo's folder, and delete
+   the folder of your own files ([Configure](#configure)), which holds
+   `api-keys.json` and your settings:
 
    ```bash
    rm -rf pulsechain-analytics
+   rm -rf ~/.config/pulsechain-analytics
    ```
 
-   To retire the keys themselves, revoke them at Moralis and DexTools.
+   Where `XDG_CONFIG_HOME` names a folder by its full path, the folder of
+   your own files is `pulsechain-analytics/` in that folder: delete that
+   one in place of `~/.config/pulsechain-analytics`.
+
+   Installed from npm, `npm uninstall --global pulsechain-analytics`
+   removes the package and its commands, in place of the first of those
+   commands. To retire the keys themselves, revoke them at Moralis and
+   DexTools.
 
 ---
 
 ## Run
 
 The programs you run at a terminal are in `bin/end-user/`, each run
-from the repo's top folder, with `node` or through npm;
-the Sheets scripts are in `src/for-google-apps/check-token-balance/`, and
+from the repo's top folder, with `node` or through npm, as the examples
+below do. Installed from npm ([Node](#node)), each is a command of its
+own, typed in any folder, which reads the paths it is given from that
+folder:
+
+| In a clone, from its top folder | Installed from npm |
+| --- | --- |
+| `node bin/end-user/fetch-amount-of-token-transferred.js` | `pca-fetch-amount-of-token-transferred` |
+| `node bin/end-user/check-token-balance.js` | `pca-check-token-balance` |
+| `node bin/end-user/pulse-token-ratio.js` | `pca-pulse-token-ratio` |
+| `npm run summ-sweep --` | `pca-summ-sweep` |
+| `npm run summ-pages --` | `pca-summ-pages` |
+| `npm run summ-link --` | `pca-summ-link` |
+| `npm run api-keys --` | `pca-api-keys` |
+
+The Sheets scripts are in `src/for-google-apps/check-token-balance/`, and
 a sheet runs them once they are added to it
 ([Google Sheets](#google-sheets)). Each sub-section below covers one:
 first an example of how to run it, then what it does, and, under its
@@ -480,9 +545,17 @@ node bin/end-user/fetch-amount-of-token-transferred.js <transaction-hash> 0x2b59
 This prints how much HEX one transaction sent a wallet, as the Sheets
 script's cell would show it, with exit code 0, or the script's message on
 stderr, with exit code 1. It asks the rpc
-endpoint the optional `config.json` beside the Sheets script names, or
-else the one the script is written with, PulseChain's own
-([Configure](#configure)).
+endpoint that your optional
+`src/for-google-apps/check-token-balance/config.json`, in the folder of
+your own files, names, or else the one the script is written with,
+PulseChain's own ([Configure](#configure)). Installed from npm, the
+command `pca-fetch-amount-of-token-transferred`, typed in any folder in
+place of `node bin/end-user/fetch-amount-of-token-transferred.js`, does
+the same, and takes the same arguments and flags as every example below:
+
+```bash
+pca-fetch-amount-of-token-transferred <transaction-hash> 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 <wallet>
+```
 
 #### Usage of fetch-amount-of-token-transferred.js
 
@@ -508,8 +581,15 @@ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --
 This prints a wallet's PLS and HEX at the start of 1 November 2026, UTC.
 A token is named by its contract address; PLS has no contract, so it is
 named `Pulse_Native_Gas_Token`. The balance checker reads its settings
-from the `config.json` in `check-token-balance/`, whichever folder it
-runs in.
+from `check-token-balance/config.json`, in the folder of your own files
+([Configure](#configure)). Installed from npm, the command
+`pca-check-token-balance`, typed in any folder in place of
+`node bin/end-user/check-token-balance.js`, does the same, and takes the
+same flags as every example below:
+
+```bash
+pca-check-token-balance --address <wallet> --date 2026-11-01 --tokens Pulse_Native_Gas_Token,0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39
+```
 
 #### Usage of check-token-balance.js
 
@@ -542,20 +622,35 @@ candles cannot be had, it falls back to each token's current price from
 DexTools; with no DexTools key saved, it stops, with exit code 1.
 [How the Ratio Chart Decides Its Prices](docs/price-determination-rules.md)
 gives each rule, and when a run stops with no ratio. The chart reads its
-settings from the `config.json` in `chart-price-ratio/`, whichever folder
-it runs in ([its README](chart-price-ratio/README.md)).
-`npm start -- <options>`, in `chart-price-ratio/`, runs the same command
-line.
+settings from `chart-price-ratio/config.json`, in the folder of your own
+files ([its README](chart-price-ratio/README.md)).
+`npm run ratio -- <options>`, from the repo's top folder, runs the same
+command line. Installed from npm, the command `pca-pulse-token-ratio`,
+typed in any folder in place of `node bin/end-user/pulse-token-ratio.js`,
+does the same, and takes the same arguments and flags as every example
+below, reading the path of a CSV file from that folder:
+
+```bash
+pca-pulse-token-ratio 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27
+```
 
 #### Usage of pulse-token-ratio.js
 
-The same ratio hour by hour, also written to a CSV file,
+The same ratio hour by hour, also written to a CSV file, which `--csv`
+writes and `--csv-filename` names, here
 `chart-price-ratio/output/csv/token_ratio.csv`, where git keeps nothing
 but the folder:
 
 ```bash
-node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 hourly --csv
+node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 0xA1077a294dDE1B09bB078844df40758a5D0f9a27 hourly --csv --csv-filename chart-price-ratio/output/csv/token_ratio.csv
 ```
+
+`--csv` without `--csv-filename` stops the run, with exit code 1, before
+it asks a service anything, as does a `--csv-filename` in a folder that
+does not exist. Installed from npm, the command runs in a folder of
+yours, which holds no `chart-price-ratio/output/csv/`, so name a file in
+a folder you have, such as `--csv --csv-filename token_ratio.csv` for
+one in the folder the command runs in.
 
 The daily ratio over the last two years, from Moralis, without the
 question of the source:
@@ -573,13 +668,24 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-
 This sweeps a wallet's October 2026 against two saved pages of Summ's
 results: it writes a csv of rows for what Summ lacks and a report, as
 json, of what to fix. The Summ sweep reads its settings from the folder
-it runs in, the repo's top folder. It needs three things:
+of your own files ([Configure](#configure)), and each file it is given
+from the folder it runs in, here the repo's top folder. Installed from
+npm, the command `pca-summ-sweep`, typed in any folder in place of
+`npm run summ-sweep --`, does the same, and takes the same flags as
+every example below, so the files it names are in that folder:
 
-- the owner's settings in `summ-sweep/config.json`
-  ([Configure](#configure));
+```bash
+pca-summ-sweep --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-01 --summ-results summ-results-1.json summ-results-2.json --out missing.csv --report report.json
+```
+
+It needs three things:
+
+- the owner's settings in `summ-sweep/config.json`, in the folder of
+  your own files ([Configure](#configure));
 - Summ's rows of the wallet on PulseChain over the days the sweep reads,
   from 00:00:00 UTC on the first to 23:59:59 UTC on the last, saved to
-  files a page at a time, in `summ-sweep/input/`, from Summ's connector.
+  files a page at a time, in a clone in `summ-sweep/input/`, from Summ's
+  connector.
   **From the first page you save until the sweep has run, don't sync the
   wallet in Summ, and don't edit its rows**: don't change one, add one,
   merge some or delete one, by hand or through Summ's connector. Each page
@@ -673,7 +779,17 @@ asked for by an option of its own, alone or together:
   of their times, and the count of each tag Summ writes after a row's
   category, such as `IGNORED`, and of each category;
 - `--prepare-for-sweep`: copies of the files, unchanged and readable by
-  you alone, named for the set, `--name`, and their pages.
+  you alone, named for the set, `--name`, and their pages, in
+  `summ-sweep/input/` in the folder it runs in, which must hold that
+  folder, as the repo's top folder does.
+
+Installed from npm, the command `pca-summ-pages`, typed in any folder in
+place of `npm run summ-pages --`, does the same, and takes the same
+flags as every example below, reading the pages from that folder:
+
+```bash
+pca-summ-pages --check --summarize --prepare-for-sweep --name my-wallet-2026 page-a.txt page-b.txt page-c.txt
+```
 
 A set the check refuses is neither summed up nor copied. While a run
 copies a set, it holds the set's lock: a second run of the set is
@@ -710,8 +826,15 @@ Summ's filter language, as JSON; the time of each of the filter's date
 rules, in UTC; the link's order, page size and page; and the query of
 Summ's connector that saves those rows for the Summ sweep, hidden rows
 included. The link tool reads Summ's address from
-`summ-link/config-example.json`, with your `summ-link/config.json` laid
-over it ([Configure](#configure)).
+`summ-link/config-example.json`, with your `summ-link/config.json`, in
+the folder of your own files, laid over it ([Configure](#configure)).
+Installed from npm, the command `pca-summ-link`, typed in any folder in
+place of `npm run summ-link --`, does the same, and takes the same flags
+as every example below:
+
+```bash
+pca-summ-link --decode '<link>'
+```
 
 #### Usage of summ-link.js
 
@@ -733,7 +856,13 @@ npm run api-keys
 
 This lists the api keys, asks for each one not saved, and asks for the
 services' order of priority while none is saved, as
-[Api Keys](#api-keys) describes.
+[Api Keys](#api-keys) describes. Installed from npm, the command
+`pca-api-keys`, typed in any folder in place of `npm run api-keys --`,
+does the same, and takes the same commands as every example below:
+
+```bash
+pca-api-keys
+```
 
 #### Usage of manage-api-keys.js
 
@@ -760,12 +889,11 @@ npm run api-keys -- check-password
 
 ### Run Programmatically
 
-The module of the amount a transaction sent and the modules of a
-wallet's history are a package on npm, `pulsechain-analytics`, which a
-program of your own installs without a clone of the repo; the tools
-above run from a clone.
+The package on npm, `pulsechain-analytics`, also gives a program of your
+own the module of the amount a transaction sent and the modules of a
+wallet's history, without a clone of the repo.
 [`docs/run-programmatically.md`](docs/run-programmatically.md) shows the
-package's use from a program of your own: the install, and an example
+package's use from a program of your own: the install from npm, and an example
 program for each use.
 
 ---
@@ -777,32 +905,65 @@ owner's settings in `summ-sweep/config.json`, with the path of his Summ
 csv template set. A settings file changes how
 a tool runs. Each file is JSON, checked against its JSON Schema before the
 tool takes any setting: a key the tool does not read, or a value of the wrong kind,
-stops the run, with every problem listed, one line each.
+stops the run, with every problem listed, one line each. Your settings
+files, the `config.json` files below, and the key store's
+`api-keys.json` are in the folder of your own files:
+`pulsechain-analytics/` in `~/.config`, or in the folder
+`XDG_CONFIG_HOME` names by its full path, for a clone and a package
+installed from npm alike, never in the repo's folders. Each has, from that folder,
+the path its example has from the repo's top folder.
 
 | File | Read by | Holds |
 | ---- | ------- | ----- |
-| `config.json`, at the repo's top, optional, which git ignores | the key store, the Summ sweep and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in `config-example.json` |
-| `chart-price-ratio/config.json`, optional, which git ignores | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json`; `csvFilename`, the CSV `--csv` writes, is a path read from `chart-price-ratio/` |
-| `check-token-balance/config.json`, optional, which git ignores | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
-| `src/for-google-apps/check-token-balance/config.json`, optional, which git ignores | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
-| `summ-sweep/config.json`, which git ignores | the Summ sweep | the path of the Summ csv template, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; `config-example.json` beside it shows the shape |
-| `summ-link/config.json`, optional, which git ignores | the link tool | `transactionsPage`, the address of Summ's transactions page, which every link it reads must be to and every link it writes is to, laid over the shipped default in `config-example.json` |
+| `config.json`, optional | the key store, the Summ sweep and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in the top `config-example.json` |
+| `chart-price-ratio/config.json`, optional | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json` |
+| `check-token-balance/config.json`, optional | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
+| `src/for-google-apps/check-token-balance/config.json`, optional | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
+| `summ-sweep/config.json` | the Summ sweep | the path of the Summ csv template, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; its example, `summ-sweep/config-example.json` in the repo, shows the shape |
+| `summ-link/config.json`, optional | the link tool | `transactionsPage`, the address of Summ's transactions page, which every link it reads must be to and every link it writes is to, laid over the shipped default in `config-example.json` |
 
-Beside each `config.json` is a `config-example.json`, which git keeps,
-holding its settings with their default values, or, for the Summ
+Each `config.json` has a `config-example.json` in the repo, which git
+keeps, at the path the `config.json` has in the folder of your own
+files, holding its settings with their default values, or, for the Summ
 sweep's, made-up ones that show the shape. Each `config.json` but the
 Summ sweep's is laid over its example, which its tools read as their
 shipped defaults: each setting in it takes the place of the same one
 there, so it needs only the settings you change, and without it the
 tools run on the shipped defaults. To change a setting, copy the example
-to `config.json`, beside it, edit that setting in the copy, and delete
-the ones you leave as they are, so that a newer commit's defaults of
-those reach you ([Update](#update)). The Summ sweep reads
-`summ-sweep/config.json` alone, never its example, and stops without it:
-copy the example to it, and put your own path and lists in place of the
-made-up ones.
+to the same path in the folder of your own files, edit that setting in
+the copy, and delete the ones you leave as they are, so that a newer
+version's defaults of those reach you ([Update](#update)), as for the
+balance checker, from the repo's top folder, with the folder of your own
+files in `~/.config`:
+
+```bash
+mkdir -p ~/.config/pulsechain-analytics/check-token-balance
+cp check-token-balance/config-example.json ~/.config/pulsechain-analytics/check-token-balance/config.json
+```
+
+Installed from npm, the examples are in the package's folder, in the
+folder `npm root --global` prints, so the first path of the copy is
+`"$(npm root --global)/pulsechain-analytics/check-token-balance/config-example.json"`.
+The Summ sweep reads `summ-sweep/config.json` alone, never its example,
+and stops without it: copy the example to it, and put your own path and
+lists in place of the made-up ones.
+
+A clone of an earlier version kept these files in its own folders, where
+no program reads them now. While the clone holds one, each program but
+the page tool, which reads none of them, stops, with exit code 1, naming
+the file, except for a run that asks for its help. Run, in the clone's
+top folder:
+
+```bash
+node bin/migrate-to-config-under-home-dir.js
+```
+
+It moves each to the same path in the folder of your own files, or none
+when any is there already, naming each, so you keep the one you want.
 [Settings Files](docs/architecture.md#settings-files) explains the
-schemas.
+schemas, and
+[Files Left in a Clone](docs/architecture.md#files-left-in-a-clone) the
+move.
 
 ### Summ's Time Zone
 
@@ -822,7 +983,7 @@ The gate, LP Ranger's, runs the lint, the tests and the security audits,
 and must pass before every commit and push. The lint runs ESLint,
 markdownlint, Prettier's check, actionlint, zizmor and knip
 ([Lint](docs/engineering.md#lint)). From the repo's top folder, after the
-installs of [Node](#node):
+install of a clone ([Node](#node)):
 
 ```bash
 npm run lint      # the linters above
@@ -870,8 +1031,8 @@ from the repo's top folder:
 No tool here holds a wallet's private key or seed phrase: the tools read
 the chain and price services, and write files.
 
-The api keys are kept in `api-keys.json`, which git ignores, each
-encrypted by AES-256-GCM with a key made from your password by
+The api keys are kept in `api-keys.json`, in the folder of your own
+files ([Configure](#configure)), each encrypted by AES-256-GCM with a key made from your password by
 PBKDF2-SHA512 at 600,000 rounds, as LP Ranger keeps its keys. The password
 is kept nowhere on disk, and each tool holds the keys only in memory, for
 one run. No
@@ -880,7 +1041,7 @@ a command-line argument.
 
 **A lost password cannot be recovered**, and the keys saved with it cannot
 be opened: delete `api-keys.json` and save each key again with
-`npm run api-keys`, under a new password.
+`npm run api-keys`, or `pca-api-keys`, under a new password.
 
 ---
 

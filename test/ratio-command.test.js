@@ -15,11 +15,9 @@
 
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import {
   buildRatioCommand,
   laidRatioSettings,
@@ -114,37 +112,30 @@ function parseWith(built, args = []) {
   return { options: command.opts() };
 }
 
-/** The ratio chart's folder, from which config.json's csvFilename is read. */
-const CHART_FOLDER = fileURLToPath(
-  new URL("../chart-price-ratio/", import.meta.url),
-);
-
 describe("buildRatioCommand, with the CSV file's path", () => {
-  it("writes --csv's file at the shipped csvFilename, read from the chart's folder, in its output/csv/, which git ignores", () => {
-    const { options } = parse(SHIPPED);
-    assert.equal(
-      options.csvFilename,
-      path.join(CHART_FOLDER, "output", "csv", "token_ratio.csv"),
-    );
-    assert.equal(
-      spawnSync("git", ["check-ignore", "-q", options.csvFilename], {
-        cwd: CHART_FOLDER,
-      }).status,
-      0,
+  it("gives --csv-filename no default, so no run writes a file the command line does not name", () => {
+    assert.equal(parse(SHIPPED).options.csvFilename, undefined);
+    assert.equal(parse(SHIPPED, ["--csv"]).code, "commander.error");
+  });
+
+  it("stops a run with --csv and no --csv-filename before its action, naming --csv-filename", () => {
+    assert.match(
+      parse(SHIPPED, ["--csv"]).error,
+      /^error: option '--csv' needs option '--csv-filename <file>', the CSV file to write\n$/,
     );
   });
 
-  it("writes it at config.json's csvFilename, read from the chart's folder, when config.json names one", () => {
-    assert.equal(
-      parse(laidRatioSettings(SHIPPED, { csvFilename: "output/csv/my.csv" }))
-        .options.csvFilename,
-      path.join(CHART_FOLDER, "output", "csv", "my.csv"),
-    );
+  it("refuses csvFilename in config.json, which is no setting, naming it", () => {
+    const file = writeSettings("config.json", { csvFilename: "ratios.csv" });
+    assert.throws(() => readOwnRatioSettings(file), {
+      message: `${file} → csvFilename is not a setting this tool reads`,
+    });
   });
 
   it("takes a typed --csv-filename as it is typed, a path from the folder the chart runs in", () => {
     assert.equal(
-      parse(SHIPPED, ["--csv-filename", "ratios.csv"]).options.csvFilename,
+      parse(SHIPPED, ["--csv", "--csv-filename", "ratios.csv"]).options
+        .csvFilename,
       "ratios.csv",
     );
   });
@@ -204,10 +195,9 @@ describe("buildRatioCommand, with the settings", () => {
 
   it("refuses a maxCandles of 0 in config.json, as it refuses --max-candles 0", () => {
     const file = writeSettings("config.json", { maxCandles: 0 });
-    assert.throws(
-      () => readOwnRatioSettings(file),
-      /chart-price-ratio\/config\.json → maxCandles must be a whole number above 0; it is 0/,
-    );
+    assert.throws(() => readOwnRatioSettings(file), {
+      message: `${file} → maxCandles must be a whole number above 0; it is 0`,
+    });
     assert.equal(
       parse(SHIPPED, ["--max-candles", "0"]).code,
       "commander.invalidArgument",
@@ -224,12 +214,12 @@ describe("buildRatioCommand, with the settings", () => {
     });
     assert.throws(() => readOwnRatioSettings(file), {
       message: [
-        "chart-price-ratio/config.json → colour is not a setting this tool reads",
-        "chart-price-ratio/config.json → dextools.plan is not a setting this tool reads",
-        'chart-price-ratio/config.json → dextools.host must be an http or https url; it is "public-api.dextools.io"',
-        'chart-price-ratio/config.json → moralis.days must be a whole number above 0; it is "730"',
-        'chart-price-ratio/config.json → interval must be one of hourly, daily, weekly; it is "monthly"',
-        'chart-price-ratio/config.json → useDexToolsOnly must be true or false; it is "no"',
+        `${file} → colour is not a setting this tool reads`,
+        `${file} → dextools.plan is not a setting this tool reads`,
+        `${file} → dextools.host must be an http or https url; it is "public-api.dextools.io"`,
+        `${file} → moralis.days must be a whole number above 0; it is "730"`,
+        `${file} → interval must be one of hourly, daily, weekly; it is "monthly"`,
+        `${file} → useDexToolsOnly must be true or false; it is "no"`,
       ].join("\n"),
     });
   });

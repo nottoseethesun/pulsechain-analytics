@@ -253,7 +253,7 @@ describe("pulse-token-ratio.js, reading Moralis's candles", () => {
     assert.equal(run.status, 1);
     assert.match(
       run.stderr,
-      /--source moralis reads Moralis's candles with the Moralis api key, and none is saved\. To save one, in the repo's top folder: npm run api-keys\n/,
+      /--source moralis reads Moralis's candles with the Moralis api key, and none is saved\. To save one, in the project's top folder: npm run api-keys\n/,
     );
     assert.deepEqual(run.requests, []);
   });

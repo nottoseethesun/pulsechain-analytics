@@ -61,6 +61,9 @@ function helpAfter(transactionsPage) {
     transactionsPage,
   );
   return `
+Installed from npm, the command is pca-summ-link, typed in any folder in
+place of npm run summ-link --.
+
 Summ's web app shows the owner's transactions on its transactions page,
 and a link to it holds the page's query: the filter that picks the rows,
 in Summ's filter language, which Summ's connector takes too, compressed
@@ -73,9 +76,10 @@ in UTC, the link's order, page size and page when it holds them, and the
 query of Summ's connector that saves the link's rows for the Summ sweep,
 hidden rows included.
 
-The address of Summ's transactions page comes from
-summ-link/config-example.json, with summ-link/config.json, which git
-ignores, laid over it.
+The address of Summ's transactions page comes from the shipped
+summ-link/config-example.json, with your summ-link/config.json laid over
+it, in the folder of your own files: pulsechain-analytics/ in the folder
+XDG_CONFIG_HOME names, or in ~/.config.
 
 Examples:
   Read a link of the rows from 2026 on, oldest first, 250 to a page:
@@ -269,8 +273,8 @@ function checkJob(program, options) {
  *
  * @param {string[]} argv - The arguments, as `process.argv` holds them
  * @param {object} [deps] - Stand-ins for the tests: `stdout`, `stderr`,
- *   and `settingsFolder`, the folder whose `config-example.json` and
- *   `config.json` are read in place of the tool's own
+ *   and `settingsFiles`, `{shipped, own}`, the shipped defaults and the
+ *   user's `config.json` read in place of the real ones
  * @returns {number} The exit code: 0 when the link was read or written; 1
  *   when it was not
  */
@@ -279,12 +283,15 @@ export function runSummLink(argv, deps = {}) {
   const stderr = deps.stderr ?? process.stderr;
   const say = (line) => stdout.write(`${line}\n`);
   try {
-    const shipped = readShippedLinkSettings(deps.settingsFolder);
+    const shipped = readShippedLinkSettings(deps.settingsFiles?.shipped);
     const program = linkCommand(stdout, stderr, shipped.transactionsPage);
     program.parse(argv);
     const options = program.opts();
     checkJob(program, options);
-    const { transactionsPage } = linkSettingsFrom(shipped, deps.settingsFolder);
+    const { transactionsPage } = linkSettingsFrom(
+      shipped,
+      deps.settingsFiles?.own,
+    );
     if (typeof options.decode === "string")
       for (const line of decodedLines(
         decodeLink(options.decode, transactionsPage),

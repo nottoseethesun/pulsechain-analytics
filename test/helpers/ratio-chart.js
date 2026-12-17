@@ -14,7 +14,7 @@
  * give. Through crypto-price-fetchers' preload of stand-in settings
  * (`crypto-price-fetchers/lib/stand-in-settings`), the chart reads an
  * empty `config.json` of the test's own, its own and the top one, in place
- * of the owner's, so it runs on its shipped defaults, unless a run hands it
+ * of the user's, so it runs on its shipped defaults, unless a run hands it
  * settings of its own in `STAND_IN_SETTINGS`. `runChartInTerminal` runs the chart with the preload
  * `stand-in-terminal-preload.js` too, which makes its stdin and stderr a
  * stand-in terminal, so the chart asks its questions there, as at the
@@ -32,6 +32,7 @@ import {
   STAND_IN_SETTINGS_PRELOAD,
   standInSettings,
 } from "crypto-price-fetchers/lib/stand-in-settings";
+import { ownFile } from "../../lib/own-folder.js";
 
 /** The chart's start file. */
 const CHART = fileURLToPath(
@@ -48,18 +49,16 @@ const TERMINAL_PRELOAD = fileURLToPath(
   new URL("./stand-in-terminal-preload.js", import.meta.url),
 );
 
-/** The repo's top folder. */
-const REPO_TOP = fileURLToPath(new URL("../..", import.meta.url));
-
 /**
- * The settings the chart reads in place of the owner's: its own
- * `config.json` and the top one, whose `apiKeys` the key store reads, each
- * empty, so it runs on its shipped defaults.
+ * The settings the chart reads in place of the user's, in the folder of
+ * the user's own files the tests' preload names: its own `config.json`
+ * and the top one, whose `apiKeys` the key store reads, each empty, so it
+ * runs on its shipped defaults.
  */
 const NO_OWN_SETTINGS = Object.freeze(
   standInSettings({
-    [path.join(REPO_TOP, "chart-price-ratio", "config.json")]: "{}",
-    [path.join(REPO_TOP, "config.json")]: "{}",
+    [ownFile("chart-price-ratio/config.json")]: "{}",
+    [ownFile("config.json")]: "{}",
   }),
 );
 

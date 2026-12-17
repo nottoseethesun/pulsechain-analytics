@@ -20,7 +20,6 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import http from "node:http";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
 import {
@@ -31,14 +30,19 @@ import {
   NATIVE_TOKEN,
   buildBalanceCommand,
 } from "../check-token-balance/balance-command.js";
+import { ownFile } from "../lib/own-folder.js";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
-/** The settings the checker reads in place of the owner's `config.json`: none, so it runs on its shipped defaults. */
+/**
+ * The settings the checker reads in place of the user's `config.json`, in
+ * the folder of the user's own files the tests' preload names: none, so it
+ * runs on its shipped defaults.
+ */
 const NO_OWN_SETTINGS = Object.freeze(
   standInSettings({
-    [path.join(REPO_TOP, "check-token-balance", "config.json")]: "{}",
+    [ownFile("check-token-balance/config.json")]: "{}",
   }),
 );
 
@@ -180,7 +184,7 @@ async function startStandInEndpoint(firstBlockTime = FIRST_BLOCK_TIME) {
 /**
  * Runs the balance checker, as its owner runs it, through its start file,
  * from the repo's top folder, with an empty `config.json` of the test's
- * own in place of the owner's, through crypto-price-fetchers' preload of
+ * own in place of the user's, through crypto-price-fetchers' preload of
  * stand-in settings (`crypto-price-fetchers/lib/stand-in-settings`), so it
  * runs on its shipped defaults.
  *

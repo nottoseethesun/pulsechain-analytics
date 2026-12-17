@@ -46,14 +46,19 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   ([The Amount a Transaction Sent](docs/architecture.md#the-amount-a-transaction-sent)).
 - `bin/end-user/` holds the programs only an end user normally runs (the
   owner's rule): a program of its own, or a start file that loads a tool's
-  program from the tool's folder, whose code and packages stay there. Any
+  program from the tool's folder, whose code stays there. Any
   other program goes anywhere under `bin/` but there
   ([The Tools](docs/architecture.md#the-tools)).
 - A tool reads the owner's own files from its `input/` folder and writes
   its final output in its `output/` folder, a folder for each kind of
-  file, which git keeps by its `.gitkeep` alone. A file of final output a
-  tool writes when no option names one goes in its own `output/` folder,
-  wherever it runs. Intermediate output, a file one tool writes for
+  file, which git keeps by its `.gitkeep` alone, where the examples' paths
+  name it. A tool writes a file only where an option names it, since
+  installed from npm its own folder is one npm empties at each update
+  (the owner's decision of 2026-12-16). The user's settings files and
+  api keys are in the folder of the user's own files, for a clone and a
+  package installed from npm alike, never in the repo's folders
+  ([Settings Files](docs/architecture.md#settings-files)). Intermediate
+  output, a file one tool writes for
   another to read in, goes where the other reads it (the owner's decision
   of 2026-12-16). A test names its own files, in temp folders, and never
   writes in the repo's `input/` or `output/` folders
@@ -63,7 +68,7 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 
 - A program here runs only code this repo installs, the owner's rule for
   all his projects: every package it imports and every program it runs is
-  this repo's own or a dependency one of its `package.json` files lists,
+  this repo's own or a dependency its `package.json` lists,
   which `npm ci` installs. No setting, path or environment variable names
   another project's checkout, or any folder outside the repo, for its code
   to be run or imported.
@@ -81,9 +86,10 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   ([crypto-price-fetchers](docs/architecture.md#crypto-price-fetchers)).
   This repo keeps no copy of its code but `bin/unlock-api-keys.sh`
   ([Keys](#keys)).
-- The three `package.json` files install crypto-price-fetchers from npm by
-  the same range of its versions
-  ([crypto-price-fetchers](docs/architecture.md#crypto-price-fetchers)
+- The one `package.json`, at the repo's top, lists every package, and
+  installs crypto-price-fetchers from npm by a range of its versions (the
+  owner's decision of 2026-12-16;
+  [crypto-price-fetchers](docs/architecture.md#crypto-price-fetchers)
   says how a newer one is taken). No dependency comes from git or a url,
   which npm 12 refuses (the owner's rule;
   [npm 12](docs/engineering.md#npm-12)).
@@ -96,7 +102,7 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 - **Never show any character of an api key once it is entered**: not in a
   reply, a log line, an error message, a test's output, or a listing.
 - No api key is committed: the keys live in `api-keys.json`, encrypted,
-  which git ignores. A key is never a setting in a file git keeps, nor a
+  in the folder of the user's own files, outside the repo. A key is never a setting in a file git keeps, nor a
   command-line argument ([Api Keys](docs/architecture.md#api-keys)).
 - A test names a key file of its own, never the owner's, and passes no
   `API_KEYS_PASSWORD` it did not set ([Tests](docs/engineering.md#tests)).
@@ -127,8 +133,9 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   sweep's own settings, `summ-sweep/config.json`, are read alone: its
   example's values are made up, and are never laid under them
   ([Settings Files](docs/architecture.md#settings-files)).
-- Each kind of `config.json` ships with a `config-example.json` beside it,
-  which git keeps and never ignores. No `config.json` is committed (the
+- Each kind of `config.json` ships with a `config-example.json`, at the
+  path in the repo that the `config.json` has in the folder of the user's
+  own files, which git keeps and never ignores. No `config.json` is committed (the
   owner's rule), and no test reads the owner's.
 
 ## The Summ Sweep
@@ -197,6 +204,10 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   sources, holds its help itself
   ([The Unlock Script](docs/engineering.md#the-unlock-script)).
   LP Ranger's rules do not yet ask a help for examples; this repo does.
+  The help of each command the package gives names it beside the clone's
+  form, as "Installed from npm, the command is `<command>`, typed in any
+  folder in place of `<clone form>`." (the owner's decision of
+  2026-12-16; [Run](README.md#run)).
 - Each entry point calls crypto-price-fetchers' `endQuietlyWhenOutputCloses`
   before it starts. A value a command line takes is checked as commander
   parses it, with crypto-price-fetchers' helpers: a day, an url or a
@@ -244,10 +255,11 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 
 ## The Package on npm
 
-- The repo is published on npm as `pulsechain-analytics`: its modules
-  alone, which a program imports by the subpaths `exports` names, and no
-  command; the tools run from a clone (the owner's decision of
-  2026-12-15; [The Package](docs/publish-to-npm.md#the-package)).
+- The repo is published on npm as `pulsechain-analytics`: each program
+  of `bin/end-user/` as a command, named `pca-` and its start file's
+  name, the key manager's `pca-api-keys`, and its modules, which a
+  program imports by the subpaths `exports` names (the owner's decision
+  of 2026-12-16; [The Package](docs/publish-to-npm.md#the-package)).
 - `files` names the files the package ships one by one, and a folder only
   where git keeps every file in it, so no file of the owner's ships
   ([What It Ships](docs/publish-to-npm.md#what-it-ships)).
@@ -280,7 +292,7 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 - [docs/engineering.md](docs/engineering.md#tests) names every test file
   and helper, which the repo checks hold it to.
 
-A new clone installs the three packages and runs the gate, as
+A new clone installs the packages and runs the gate, as
 [Quick Start](docs/engineering.md#quick-start) shows.
 
 ## Known Bugs

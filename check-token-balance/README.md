@@ -18,11 +18,20 @@ node bin/end-user/check-token-balance.js --address <wallet> --date 2026-11-01 --
 
 Run from the repo's top folder, this prints the PLS and the HEX of the
 wallet `<wallet>` stands for at the start of 1 November 2026, UTC. The
-checker runs on Node. In this folder, `npm ci` installs its packages, at
-the versions `package-lock.json` keeps. It runs through its start file,
-`bin/end-user/check-token-balance.js`, and reads its settings here
-whichever folder it runs in: the shipped
-defaults in `config-example.json`, with `config.json` laid over them.
+checker runs on Node, with the packages `npm ci` installs in the repo's
+top folder ([Install](../README.md#install)). It runs through its start
+file, `bin/end-user/check-token-balance.js`, and reads its settings
+whichever folder it runs in: the shipped defaults in
+`config-example.json`, here, with your `check-token-balance/config.json`,
+in the folder of your own files, laid over them
+([Configure](../README.md#configure)). Installed from npm, the command
+`pca-check-token-balance`, typed in any folder in place of
+`node bin/end-user/check-token-balance.js`, does the same, and takes the
+same flags as every example below:
+
+```bash
+pca-check-token-balance --address <wallet> --date 2026-11-01 --tokens Pulse_Native_Gas_Token,0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39
+```
 
 ### Usage of check-token-balance.js
 

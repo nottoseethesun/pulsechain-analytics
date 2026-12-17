@@ -1,11 +1,12 @@
 /**
  * Tests of the package the repo publishes on npm, `pulsechain-analytics`:
- * its fields; the modules it gives a program, the amount a transaction
- * sent and each module of a wallet's history, and no command, since the
- * tools run from a clone of the repo; and the files it ships, which are
- * those modules, every file of the repo's own they import, and the shipped
- * settings they read, each a file git keeps, so no file of the owner's
- * ever ships.
+ * its fields; the commands it gives, one for each program of
+ * `bin/end-user/`, each start file opening with the shebang that runs it
+ * with Node; the modules it gives a program, the amount a transaction sent and
+ * each module of a wallet's history; and the files it ships, which are
+ * the start files and those modules, every file of the repo's own they
+ * import, the files their code reads (`READ_AT_RUN`), and the docs, each a
+ * file git keeps, so no file of the owner's ever ships.
  * @module test/npm-package.test
  *
  * What ships is what `npm pack --dry-run` lists, read from the JSON it
@@ -21,6 +22,7 @@ import fs from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { KEY_MANAGER_COMMAND } from "../lib/key-manager-command.js";
 
 /** The package's name on npm, the repo's own. */
 const PACKAGE = "pulsechain-analytics";
@@ -33,6 +35,32 @@ const HISTORY_FOLDER = "wallet-history";
 
 /** The files npm ships with every package, whatever `files` names. */
 const ALWAYS_SHIPPED = Object.freeze(["LICENSE", "README.md", "package.json"]);
+
+/**
+ * The files the shipped code reads as it runs, which no import names: the
+ * shipped settings, the Sheets script the runner runs, and its wrapper,
+ * which a sheet pastes beside it; the unlock script, which a terminal
+ * sources by its path in the package; and the shipped example of the
+ * sweep's settings, which the sweep names when the user's are missing.
+ */
+const READ_AT_RUN = Object.freeze([
+  "bin/unlock-api-keys.sh",
+  "chart-price-ratio/config-example.json",
+  "check-token-balance/config-example.json",
+  "config-example.json",
+  "src/for-google-apps/check-token-balance/config-example.json",
+  "src/for-google-apps/check-token-balance/fetch-amount-of-token-transferred.gs",
+  "src/for-google-apps/check-token-balance/wrapper.gs",
+  "summ-link/config-example.json",
+  "summ-sweep/config-example.json",
+]);
+
+/** The docs the package ships beside its README: each tool's README, and every file of docs/. */
+const TOOL_READMES = Object.freeze([
+  "chart-price-ratio/README.md",
+  "check-token-balance/README.md",
+  "src/for-google-apps/check-token-balance/README.md",
+]);
 
 /** The scripts npm runs as it installs or packs a package. */
 const INSTALL_AND_PACK_SCRIPTS = Object.freeze([
@@ -152,6 +180,25 @@ function importedFiles(file) {
     .map((specifier) => path.posix.join(path.posix.dirname(file), specifier));
 }
 
+/**
+ * The files of the repo's own that a set of files loads: the files, and
+ * each file of the repo's own any of them imports, as far as the imports
+ * go.
+ *
+ * @param {string[]} files - The files, from the repo's top folder
+ * @returns {string[]} Every file they load, from the repo's top folder
+ */
+function loadedFiles(files) {
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const imported of importedFiles(file)) visit(imported);
+  };
+  for (const file of files) visit(file);
+  return [...seen];
+}
+
 describe("the package on npm", () => {
   it("is public, named for the repo, which its repository field names on GitHub", () => {
     const named = manifest();
@@ -164,10 +211,30 @@ describe("the package on npm", () => {
     assert.match(named.version, /^\d+\.\d+\.\d+$/);
   });
 
-  it("gives no command, since the tools run from a clone of the repo, which keeps their settings and keys", () => {
-    const named = manifest();
-    assert.equal(Object.hasOwn(named, "bin"), false);
-    assert.equal(Object.hasOwn(named, "main"), false);
+  it("gives a command for each program of bin/end-user/, named pca- and the start file's name, but the key manager, named as its own module says", () => {
+    const { bin, main } = manifest();
+    assert.equal(main, undefined);
+    const programs = fs
+      .readdirSync(path.join(repoTop(), "bin", "end-user"))
+      .filter((name) => name.endsWith(".js"));
+    assert.deepEqual(
+      Object.entries(bin).sort(),
+      programs
+        .map((name) => [
+          name === "manage-api-keys.js"
+            ? KEY_MANAGER_COMMAND
+            : `pca-${path.basename(name, ".js")}`,
+          `bin/end-user/${name}`,
+        ])
+        .sort(),
+    );
+  });
+
+  it("opens each command's start file with the shebang, so that the command npm makes of it runs it with Node", () => {
+    for (const file of Object.values(manifest().bin)) {
+      const text = fs.readFileSync(path.join(repoTop(), file), "utf8");
+      assert.ok(text.startsWith("#!/usr/bin/env node\n"), file);
+    }
   });
 
   it("has no script npm runs as it installs or packs the package, so installing it runs none of its code: husky's hook is installed by prelint, in a working copy", () => {
@@ -198,13 +265,19 @@ describe("the package on npm", () => {
     }
   });
 
-  it("ships the modules it gives, every file of the repo's own they import, the shipped settings the amount reads its endpoint from, and nothing else: no test, doc, workflow, tool or file of the owner's", () => {
+  it("ships the start files of its commands and the modules it gives, every file of the repo's own they load, the files their code reads, and the docs, and nothing else: no test, workflow, tool of the repo's development or file of the owner's", () => {
+    const { bin, exports } = manifest();
     const shipped = new Set([
       ...ALWAYS_SHIPPED,
-      "config-example.json",
-      AMOUNT_MODULE,
-      "summ-sweep/settings.js",
-      ...keptFiles(HISTORY_FOLDER),
+      ...loadedFiles([
+        ...Object.values(bin),
+        ...Object.values(exports)
+          .filter((file) => file.endsWith(".js"))
+          .map((file) => path.posix.normalize(file)),
+      ]),
+      ...READ_AT_RUN,
+      ...TOOL_READMES,
+      ...keptFiles("docs"),
     ]);
     assert.deepEqual(packedFiles().sort(), [...shipped].sort());
   });

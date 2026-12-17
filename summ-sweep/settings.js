@@ -4,10 +4,14 @@
  * @module summ-sweep/settings
  *
  * What: the chain's facts are under `pulsechain` in the top settings: the
- * shipped defaults, `config-example.json`, which git keeps and which holds
- * every fact, with the owner's `config.json`, which git ignores, laid over
- * them, fact by fact. The owner's settings are in `summ-sweep/config.json`,
- * which git ignores (`config-example.json` beside it shows the shape).
+ * shipped defaults, `config-example.json` at the repo's top, which git
+ * keeps and which holds every fact, with the user's `config.json` laid
+ * over them, fact by fact. The user's settings for the sweep are in
+ * `summ-sweep/config.json` (`config-example.json` beside this file shows
+ * the shape). The user's two files are in the folder of the user's own
+ * files (`lib/own-folder.js`), at those paths, in a clone and a package
+ * installed from npm alike, and each problem names a file there by its
+ * full path.
  * `readSweepSettings` reads them with crypto-price-fetchers' shared reader
  * of settings files (`crypto-price-fetchers/lib/settings-file`), which
  * every tool of this repo reads its settings with, and holds
@@ -38,12 +42,14 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { projectConfigFileFor } from "crypto-price-fetchers/api-key-store";
 import {
   readLaidSettings,
   readSettingsFile,
 } from "crypto-price-fetchers/lib/settings-file";
 import { KINDS } from "crypto-price-fetchers/lib/settings-schema";
+import { ownFolder } from "../lib/own-folder.js";
 
 /** A list of addresses in the owner's settings. */
 const OWNER_ADDRESSES = Object.freeze({
@@ -148,44 +154,74 @@ function requiredSettings(file, name, schema, missing) {
 }
 
 /**
- * Reads the chain's facts: `pulsechain` in the top `config-example.json`,
- * with the owner's top `config.json` laid over it, fact by fact, or the
- * file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its
- * place, as a test names one of its own (crypto-price-fetchers'
- * `projectConfigFileFor`, which its key store reads by too).
+ * The folders the settings are read from, each the real one unless a test
+ * names another.
  *
- * @param {string} repoTop - The folder whose `config-example.json` and `config.json` are read
- * @param {Object<string, string>} [env=process.env] - The environment, for `PROJECT_CONFIG_FILE_PATH`
+ * @typedef {Object} SettingsFolders
+ * @property {string} [shippedTop] - The folder of the shipped `config-example.json` and `summ-sweep/config-example.json`: the repo's top folder, or that of the package installed from npm, which holds this file's folder
+ * @property {string} [own] - The folder of the user's own files, whose `config.json` and `summ-sweep/config.json` are read (`lib/own-folder.js`)
+ * @property {Object<string, string|undefined>} [env=process.env] - The environment, for `XDG_CONFIG_HOME` and `PROJECT_CONFIG_FILE_PATH`
+ */
+
+/**
+ * The repo's top folder, or that of the package installed from npm,
+ * which holds the shipped defaults.
+ *
+ * @returns {string} The folder above this file's
+ */
+function packageTop() {
+  return fileURLToPath(new URL("..", import.meta.url));
+}
+
+/**
+ * Reads the chain's facts: `pulsechain` in the top `config-example.json`,
+ * with the user's `config.json`, in the folder of the user's own files,
+ * laid over it, fact by fact, or the file the environment variable
+ * `PROJECT_CONFIG_FILE_PATH` names in its place, as a test names one of its
+ * own (crypto-price-fetchers' `projectConfigFileFor`, which its key store
+ * reads by too).
+ *
+ * @param {SettingsFolders} [folders] - The folders, and the environment
  * @returns {Object} The chain's facts, such as `rpcEndpoint`, PulseChain's rpc endpoint
  * @throws {Error} When the shipped defaults are missing or leave a fact out, a file cannot be read or is not JSON, or has a problem its schema finds, every problem listed
  */
-export function readChainSettings(repoTop, env = process.env) {
-  const ownFile = projectConfigFileFor(repoTop, env);
+export function readChainSettings(folders = {}) {
+  const env = folders.env ?? process.env;
+  const ownFile = projectConfigFileFor(folders.own ?? ownFolder(env), env);
   return readLaidSettings({
-    shippedFile: path.join(repoTop, "config-example.json"),
+    shippedFile: path.join(
+      folders.shippedTop ?? packageTop(),
+      "config-example.json",
+    ),
     ownFile,
     schema: CHAIN_SETTINGS_SCHEMA,
     groups: ["pulsechain"],
     shippedName: "config-example.json",
-    ownName:
-      ownFile === path.join(repoTop, "config.json") ? "config.json" : ownFile,
+    ownName: ownFile,
   }).pulsechain;
 }
 
 /**
- * Reads the chain's facts and the owner's settings.
+ * Reads the chain's facts and the user's settings for the sweep.
  *
- * @param {string} repoTop - The folder whose `config-example.json`, `config.json` and `summ-sweep/config.json` are read
- * @returns {{chain: Object, owner: Object}} The chain's facts, from the top settings' `pulsechain` (`readChainSettings`), and the owner's settings
+ * @param {SettingsFolders} [folders] - The folders, and the environment
+ * @returns {{chain: Object, owner: Object, ownerFile: string}} The chain's facts, from the top settings' `pulsechain` (`readChainSettings`), the user's settings, and the file they were read from
  * @throws {Error} When the shipped defaults or `summ-sweep/config.json` are missing, or a file cannot be read, is not JSON, or has a problem its schema finds, every problem listed
  */
-export function readSweepSettings(repoTop) {
-  const chain = readChainSettings(repoTop);
-  const owner = requiredSettings(
-    path.join(repoTop, "summ-sweep", "config.json"),
-    "summ-sweep/config.json",
-    OWNER_SETTINGS_SCHEMA,
-    "summ-sweep/config.json is missing: copy summ-sweep/config-example.json to it and fill it in",
+export function readSweepSettings(folders = {}) {
+  const own = folders.own ?? ownFolder(folders.env ?? process.env);
+  const chain = readChainSettings({ ...folders, own });
+  const ownerFile = path.join(own, "summ-sweep", "config.json");
+  const example = path.join(
+    folders.shippedTop ?? packageTop(),
+    "summ-sweep",
+    "config-example.json",
   );
-  return { chain, owner };
+  const owner = requiredSettings(
+    ownerFile,
+    ownerFile,
+    OWNER_SETTINGS_SCHEMA,
+    `${ownerFile} is missing: copy ${example} to it and fill it in`,
+  );
+  return { chain, owner, ownerFile };
 }

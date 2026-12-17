@@ -40,9 +40,14 @@ export const NATIVE_TOKEN = "Pulse_Native_Gas_Token";
 
 /** What the help says after the options: examples and exit codes. */
 const HELP_AFTER = `
-The rpc endpoint's default comes from check-token-balance/, beside the
-checker's files, whichever folder it runs in: the shipped defaults in
-config-example.json, with config.json laid over them. When config.json
+Installed from npm, the command is pca-check-token-balance, typed in any
+folder in place of node bin/end-user/check-token-balance.js.
+
+The rpc endpoint's default comes from the shipped defaults,
+check-token-balance/config-example.json, with your
+check-token-balance/config.json laid over them, in the folder of your own
+files: pulsechain-analytics/ in the folder XDG_CONFIG_HOME names, or in
+~/.config, whichever folder the checker runs in. When config.json
 is refused, the help shows the shipped default, and any other run stops:
 on a mistake in its options when it has one, else on the file's
 problems. When config-example.json is refused, every run stops on its

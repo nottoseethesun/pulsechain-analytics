@@ -42,6 +42,9 @@ const SWEEP_INPUT = path.join("summ-sweep", "input");
 
 /** The end of the help: the three jobs, examples and exit codes. */
 const HELP_AFTER = `
+Installed from npm, the command is pca-summ-pages, typed in any folder in
+place of npm run summ-pages --.
+
 Claude saves each page of Summ's answer to a query of a wallet's
 transactions as a file of its own, and the Summ sweep reads those files.
 Each option above does one job on such a set, and they can be given
@@ -59,7 +62,8 @@ of the rows' times, in UTC, and the count of each tag Summ writes after a
 row's category, such as IGNORED, and of each category.
 
 --prepare-for-sweep copies each file, unchanged, into summ-sweep/input/
-as summ-results-<name>-page-<n>.txt, readable and writable by its owner
+in the folder it runs in, which must hold that folder, as the repo's top
+folder does, as summ-results-<name>-page-<n>.txt, readable and writable by its owner
 alone, since the pages hold the owner's books, and lists the copies as
 the sweep's --summ-results takes them. Without --replace, a copy of the
 set already there stops it, and it leaves none of its own copies behind;

@@ -27,12 +27,14 @@
  * refused before anything is read, with the option named. The chain's
  * facts (endpoint, chain id, position manager, wrapped coin, span of a
  * log search, spacing and size of requests) are in the top
- * `config-example.json`, which git keeps, with the owner's top
- * `config.json`, which git ignores, laid over them; the owner's own settings (the path of his Summ
- * template, his own wallets, his spam and
+ * `config-example.json`, which git keeps, with the user's `config.json`
+ * laid over them; the user's own settings (the path of the Summ
+ * template, the user's own wallets, spam and
  * income tokens, and each token's symbols in Summ and in a csv) are in
- * `summ-sweep/config.json`, which git ignores, since this repo is public;
- * `summ-sweep/config-example.json` shows its shape. Both files are
+ * `summ-sweep/config.json`, which no repo holds, since the settings are
+ * the user's own; `summ-sweep/config-example.json` shows its shape. The
+ * user's two files are in the folder of the user's own files
+ * (`lib/own-folder.js`). Both settings files are
  * checked against their JSON Schemas (`summ-sweep/settings.js`) before
  * the sweep takes a setting. The range runs from the first block of its
  * first day to the last block of its last, both found among the blocks up
@@ -91,6 +93,9 @@ const DAY = 86400;
 
 /** The end of the help: the two files, the settings and the exit codes. */
 const HELP_AFTER = `
+Installed from npm, the command is pca-summ-sweep, typed in any folder in
+place of npm run summ-sweep --.
+
 The csv holds the rows for what Summ lacks, written by crypto-price-fetchers'
 Summ csv utility; the report, as json, lists the splits to fix in Summ (a
 leg holding a withdrawal's principal and fees together, its principal
@@ -119,10 +124,12 @@ Summ's sync to bring. A day after today is refused, as is a range whose
 first day begins after the chain's newest block; a range whose last day
 ends after that block is swept up to it, and the run says so.
 
-The chain's facts come from the top config-example.json, with the top
-config.json, which git ignores, laid over them, and the owner's settings
-from summ-sweep/config.json, which git ignores; summ-sweep/config-example.json
-shows its shape.
+The chain's facts come from the shipped config-example.json, with your
+config.json laid over them, and your settings for the sweep from
+summ-sweep/config.json, whose shape the shipped
+summ-sweep/config-example.json shows. Your two files are at those paths
+in the folder of your own files: pulsechain-analytics/ in the folder
+XDG_CONFIG_HOME names, or in ~/.config.
 
 Pages that are copies of a set npm run summ-pages is copying, or whose
 copy was stopped before it finished, are refused until it is done, and
@@ -244,6 +251,8 @@ function tokenRowsOf(tokens) {
  * @param {object} options - The parsed options
  * @param {object} owner - The owner's settings: `templatePath` and
  *   `summSymbols`
+ * @param {string} ownerFile - The file the owner's settings were read
+ *   from, which a problem with them names
  * @returns {{summRows: object[], byToken: Map<string, Set<string>>}}
  *   Summ's rows, from the main pages, and the rows each token's pages
  *   hold
@@ -252,14 +261,14 @@ function tokenRowsOf(tokens) {
  *   it was read (`readSavedPages`), a page is refused, or a token's pages
  *   are (`rowsByToken`)
  */
-function checkBeforeReading(options, owner) {
+function checkBeforeReading(options, owner, ownerFile) {
   if (options.replace !== true && fs.existsSync(options.report))
     throw new Error(
       `${options.report} is already there: pass --replace to write over it`,
     );
   if (!fs.existsSync(owner.templatePath))
     throw new Error(
-      `summ-sweep/config.json → templatePath names no file: ${owner.templatePath}`,
+      `${ownerFile} → templatePath names no file: ${owner.templatePath}`,
     );
   readTemplateHeader(owner.templatePath);
   const summRows = rowsOfPages(options.summResults);
@@ -313,8 +322,8 @@ async function madeAt(paced, number) {
  * @returns {Promise<void>} Settles once both files are written
  */
 async function sweepWith(options, context) {
-  const { chain, owner, say, makeProvider } = context;
-  const { summRows, byToken } = checkBeforeReading(options, owner);
+  const { chain, owner, ownerFile, say, makeProvider } = context;
+  const { summRows, byToken } = checkBeforeReading(options, owner, ownerFile);
   const paced = pacedProvider(makeProvider(chain), {
     spacingMs: chain.requestSpacingMs,
   });
@@ -461,15 +470,15 @@ function sweepCommand(stdout, stderr) {
  *
  * @param {string[]} argv - The arguments, as `process.argv` holds them
  * @param {object} [deps] - Stand-ins for the tests: `stdout`, `stderr`,
- *   `repoTop`, the folder whose `config.json` and `summ-sweep/config.json`
- *   are read, and `makeProvider`, which makes the chain's provider
+ *   `settingsFolders`, the folders the settings are read from in place of
+ *   the real ones (`SettingsFolders`, `settings.js`), and `makeProvider`,
+ *   which makes the chain's provider
  * @returns {Promise<number>} The exit code: 0 when the report was written,
  *   and the csv with it when there were rows; 1 when they were not
  */
 export async function runSummSweep(argv, deps = {}) {
   const stdout = deps.stdout ?? process.stdout;
   const stderr = deps.stderr ?? process.stderr;
-  const repoTop = deps.repoTop ?? process.cwd();
   const program = sweepCommand(stdout, stderr);
   try {
     program.parse(argv);
@@ -487,10 +496,11 @@ export async function runSummSweep(argv, deps = {}) {
       program.error(
         `error: option '--summ-token-results <contract-and-pages...>' ${tokenPages}`,
       );
-    const { chain, owner } = readSweepSettings(repoTop);
+    const { chain, owner, ownerFile } = readSweepSettings(deps.settingsFolders);
     await sweepWith(options, {
       chain,
       owner,
+      ownerFile,
       say: (line) => stdout.write(`${line}\n`),
       makeProvider: deps.makeProvider ?? chainProvider,
     });

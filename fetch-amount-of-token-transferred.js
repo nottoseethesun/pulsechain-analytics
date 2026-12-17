@@ -18,8 +18,9 @@
  *    `getTokenTransferred(txId, tokenAddress, walletAddress)` in an async context, awaiting the result.
  * 3. The tests in `test/` check it against a stand-in chain: `npm test`.
  *
- * Note: Each call reads the repo's top settings (`readChainSettings`, `summ-sweep/settings.js`), so neither the chain's
- *       id nor an endpoint is written in the code. It asks the rpc endpoint a caller names as the fourth argument, or
+ * Note: Each call reads the top settings (`readChainSettings`, `summ-sweep/settings.js`): the shipped
+ *       `config-example.json` at the repo's top, with the user's `config.json`, in the folder of the user's own files
+ *       (`lib/own-folder.js`), laid over it, so neither the chain's id nor an endpoint is written in the code. It asks the rpc endpoint a caller names as the fourth argument, or
  *       else the one the settings name under `pulsechain.rpcEndpoint`; to ask another provider, as for rate limits or
  *       privacy, set it there. Each call makes its own provider, set to the chain id the settings name under
  *       `pulsechain.chainId`, so it never asks the endpoint which network it is, and closes it when the call ends,
@@ -37,20 +38,10 @@
  * - Assumes the token is ERC-20 compliant with the `decimals()` function and the Transfer event.
  */
 
-import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
 import { decimalFromRaw } from "crypto-price-fetchers/summ-csv";
 import { readChainSettings } from "./summ-sweep/settings.js";
 import { TRANSFER_TOPIC } from "./wallet-history/transfers.js";
-
-/**
- * The repo's top folder, whose settings name the chain's id and rpc endpoint.
- *
- * @returns {string} The folder's path
- */
-function repoTop() {
-  return fileURLToPath(new URL(".", import.meta.url));
-}
 
 /** The decimal places of the amount returned. */
 const DECIMAL_PLACES_RETURNED = 7;
@@ -140,7 +131,7 @@ function cutOffDecimals(wholeTokens) {
  * @param {string} txId - The transaction hash (e.g., '0xb2a141e14663bf69a0dcade663c836543c618bcd039fa6de92c2567e4f1ad8e6').
  * @param {string} tokenAddress - The address of the ERC-20 token contract (e.g., '0x8a7FDcA264e87b6da72D000f22186B4403081A2a').
  * @param {string} walletAddress - The wallet address to check transfers to (e.g., '0x61C8D2DeE20F8e303B999D485cFa577054196B40').
- * @param {string} [rpcEndpoint] - The rpc endpoint to ask; when absent, the one the repo's top settings name (`readChainSettings`)
+ * @param {string} [rpcEndpoint] - The rpc endpoint to ask; when absent, the one the top settings name (`readChainSettings`)
  * @returns {Promise<number>} The amount, cut off at 7 decimal places, or 0 if the transaction transferred none of the token to the wallet.
  * @throws {Error} When the token or the wallet is not 0x and 40 hex digits, when a read fails or the transaction is not found, or when the top settings are refused.
  */
@@ -155,7 +146,7 @@ export async function getTokenTransferred(
   // As the Sheets copy takes it: without the spaces around it, which a
   // node refuses
   const transaction = String(txId).trim().toLowerCase();
-  const chain = readChainSettings(repoTop());
+  const chain = readChainSettings();
   // The provider takes the chain's network as it is made, rather than
   // asking the endpoint for it
   const network = ethers.Network.from(chain.chainId);

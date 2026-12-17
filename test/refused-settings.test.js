@@ -7,12 +7,14 @@
  * are, every run stops on that file's problems, `--help` among them.
  * @module test/refused-settings.test
  *
- * Each tool reads the settings files beside its own files, so the test
- * hands it a refused one through crypto-price-fetchers' preload of
- * stand-in settings (`crypto-price-fetchers/lib/stand-in-settings`), never
- * by writing the file, and hands it the top `config.json`, whose `apiKeys`
- * the key store reads, empty, in place of the owner's. Each run has a key
- * file of its own and no `API_KEYS_PASSWORD`.
+ * Each tool reads its shipped defaults beside its own files, and the
+ * user's `config.json` in the folder of the user's own files, which the
+ * tests' preload names, so the test hands it a refused one through
+ * crypto-price-fetchers' preload of stand-in settings
+ * (`crypto-price-fetchers/lib/stand-in-settings`), never by writing the
+ * file, and hands it the top `config.json`, whose `apiKeys` the key store
+ * reads, empty, in place of the user's. Each run has a key file of its own
+ * and no `API_KEYS_PASSWORD`.
  */
 
 import { describe, it } from "node:test";
@@ -26,16 +28,19 @@ import {
   STAND_IN_SETTINGS_PRELOAD,
   standInSettings,
 } from "crypto-price-fetchers/lib/stand-in-settings";
+import { ownFile } from "../lib/own-folder.js";
 
 /** The repo's top folder. */
 const REPO_TOP = fileURLToPath(new URL("..", import.meta.url));
 
 /**
  * Runs a command line with settings files standing in with text the test
- * gives, and the top `config.json` empty.
+ * gives, and the top `config.json` empty: a `config-example.json` at its
+ * path in the repo, and a `config.json` at its path in the folder of the
+ * user's own files.
  *
  * @param {string} script - The command line, from the repo's top folder
- * @param {Object<string, string>} standIns - Each settings file, by its path from the repo's top folder, with the text it is to give
+ * @param {Object<string, string>} standIns - Each settings file, by its path from the repo's top folder, or from the folder of the user's own files, with the text it is to give
  * @param {string[]} args - The arguments
  * @returns {import('node:child_process').SpawnSyncReturns<string>} The run
  */
@@ -48,7 +53,9 @@ function runWithSettings(script, standIns, args) {
     ...standInSettings(
       Object.fromEntries(
         Object.entries(files).map(([file, text]) => [
-          path.join(REPO_TOP, file),
+          file.endsWith("config-example.json")
+            ? path.join(REPO_TOP, file)
+            : ownFile(file),
           text,
         ]),
       ),

@@ -51,9 +51,20 @@ Six tools answer the five questions, and two more, the page tool and the
 link tool, ready what the Summ sweep reads. Two of them work out the same
 amount, one with ethers and one as a Sheets script. The programs only an
 end user normally runs are in `bin/end-user/`: each is a program of its
-own or a start file that loads a tool's program from the tool's folder,
-whose packages it uses; any other program, such as
-`bin/unlock-api-keys.sh`, is elsewhere under `bin/`. The Sheets scripts are in `src/for-google-apps/`. Each
+own or a start file that loads a tool's program from the tool's folder;
+any other program, such as `bin/unlock-api-keys.sh` and the migrate
+program, `bin/migrate-to-config-under-home-dir.js`
+([Files Left in a Clone](#files-left-in-a-clone)), is elsewhere under
+`bin/`. Each start file is its program's one entry point, the only file
+whose code runs as it loads. It opens with the shebang
+`#!/usr/bin/env node`, so that the command npm makes of it, from `bin`
+in `package.json` ([Its Fields](publish-to-npm.md#its-fields)), runs it
+with Node; it finds the files it loads from its own path, reads each
+path a user gives from the folder it runs in, and writes nothing in the
+repo's or the package's folders unless a path a user gives names one,
+but for the page tool's copies, which go in `summ-sweep/input/` in the
+folder it runs in, for the sweep's `--summ-results`
+([The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)). The Sheets scripts are in `src/for-google-apps/`. Each
 command line is declared with commander, but for
 `bin/unlock-api-keys.sh`
 ([The Unlock Script](engineering.md#the-unlock-script)), whose help is
@@ -64,19 +75,22 @@ its common uses and its exit codes.
 | ---- | ----- | --------------- |
 | The amount a transaction sent, on ethers | `fetch-amount-of-token-transferred.js` | How much of a token one transaction sent a wallet. |
 | The same, as a Sheets script | `src/for-google-apps/check-token-balance/`, with its Node version in `bin/end-user/fetch-amount-of-token-transferred.js` | The same, in a sheet's cell, and from Node through the script's Node version. |
-| The balance checker | `check-token-balance/`, run by `bin/end-user/check-token-balance.js` | A wallet's balances of tokens, PLS among them, at a block or a date. A package of its own. |
-| The ratio chart | `chart-price-ratio/`, run by `bin/end-user/pulse-token-ratio.js` | The ratio of two tokens' prices over time, as a chart in the terminal. A package of its own. |
+| The balance checker | `check-token-balance/`, run by `bin/end-user/check-token-balance.js` | A wallet's balances of tokens, PLS among them, at a block or a date. |
+| The ratio chart | `chart-price-ratio/`, run by `bin/end-user/pulse-token-ratio.js` | The ratio of two tokens' prices over time, as a chart in the terminal. |
 | A wallet's history | `wallet-history/` | Every token and every PLS a wallet moved over a range of blocks, from the chain alone: functions a program calls, with no command line of their own. |
 | The Summ sweep | `summ-sweep/`, run by `bin/end-user/summ-sweep.js`, which `npm run summ-sweep` runs | What Summ lacks or holds wrongly of the tokens a wallet moved over a range of days: the withdrawals from 9mm V3 positions to fix in Summ, a csv of rows for what Summ lacks, and questions for the owner about the legs no rule books. |
 | The page tool | `summ-pages/`, run by `bin/end-user/summ-pages.js`, which `npm run summ-pages` runs | Whether the pages of Summ's results saved from one query are whole, a summary of their rows, and copies of them in the Summ sweep's input folder. |
 | The link tool | `summ-link/`, run by `bin/end-user/summ-link.js`, which `npm run summ-link` runs | The query a link to Summ's transactions page shows, with the query of Summ's connector that saves its rows, and the link that shows a query. |
 
-The amount a transaction sent, on ethers, and a wallet's history are
-also a package on npm, `pulsechain-analytics`, which a program of your
-own installs with no clone of the repo:
-[`run-programmatically.md`](run-programmatically.md) shows its use, and
-[`publish-to-npm.md`](publish-to-npm.md) what it holds and how a version
-reaches npm. The other tools run from a clone.
+The repo is also a package on npm, `pulsechain-analytics`. It gives
+each program of `bin/end-user/` as a command, typed in any folder, named
+`pca-` and the start file's name, but the key manager's, `pca-api-keys`
+(the README's [Run](../README.md#run) lists each beside its form in a
+clone); and it gives a program of your own the amount a transaction
+sent, on ethers, and a wallet's history, with no clone of the repo.
+[`run-programmatically.md`](run-programmatically.md) shows the modules'
+use, and [`publish-to-npm.md`](publish-to-npm.md) what the package holds
+and how a version reaches npm.
 
 ---
 
@@ -128,10 +142,11 @@ line, declared in `balance-command.js`, checks each option as it is parsed,
 so a block that is no whole number, a date no calendar has, an address that
 is not 0x and 40 hex digits, or an endpoint that is not an http or https
 url stops the run, naming the option, before the chain is asked anything.
-The endpoint's default is `defaultRpc` in the `config.json` beside
-`index.js`, whichever folder the command runs in, else in the shipped
-defaults, `config-example.json`, beside it; `settings.js` checks each
-file against its JSON Schema (see [Settings Files](#settings-files)).
+The endpoint's default is `defaultRpc` in the user's
+`check-token-balance/config.json`, in the folder of the user's own files
+([Settings Files](#settings-files)), else in the shipped defaults,
+`config-example.json`, beside `index.js`; `settings.js` checks each file
+against its JSON Schema.
 It holds addresses in EIP-55's mixed case. It reads each balance once and
 writes it twice: with commas between the thousands, and again as plain
 digits (`format-balance.js`).
@@ -199,7 +214,9 @@ makes at most one weekly point for each `weeklyResampleDays`
 weekly run from GeckoTerminal says so before its chart.
 
 `pulse-token-ratio.js` reads the chart's shipped defaults,
-`config-example.json`, and its `config.json`, each checked against the
+`config-example.json`, beside it, and the user's
+`chart-price-ratio/config.json`, in the folder of the user's own files,
+each checked against the
 JSON Schema `RATIO_SETTINGS_SCHEMA` before any setting is taken
 (`readShippedRatioSettings`, `readOwnRatioSettings`; see
 [Settings Files](#settings-files)). It runs the command line, which
@@ -212,18 +229,17 @@ printed the ratios, and 1 when it did not, in each case
 lists, and when the arguments, `config.json` or `config-example.json`
 hold a mistake.
 
-With `--csv`, a run also writes the ratios to a CSV file: by default at
-the setting `csvFilename`, `output/csv/token_ratio.csv` as shipped, a
-path read from the chart's folder, so the file lands in the chart's own
-`output/csv/` wherever the chart runs
-([Files on Disk](engineering.md#files-on-disk)). A path `--csv-filename`
-takes is read from the folder the chart runs in, as any path a command
-line takes. Either path is checked before the run asks anything, with
-crypto-price-fetchers' `fileToWriteArgument`
-([crypto-price-fetchers](#crypto-price-fetchers) says what it refuses):
-a typed one as commander parses it, and the setting's, when `--csv` is
-given, in a hook before the action, since commander takes a default
-without parsing it. A path it refuses stops the run with exit code 1.
+With `--csv`, a run also writes the ratios to the CSV file
+`--csv-filename` names, a path read from the folder the chart runs in,
+as any path a command line takes. The option has no default, and no
+setting names the file: installed from npm, the chart's own folder is in
+the folder npm installs the package in, which npm empties at each
+update. `--csv` without `--csv-filename` stops the run with exit code 1,
+in a hook before the action, before it asks anything. The path is
+checked as commander parses it, with crypto-price-fetchers'
+`fileToWriteArgument` ([crypto-price-fetchers](#crypto-price-fetchers)
+says what it refuses), and a path it refuses stops the run with exit
+code 1.
 
 `api-keys.js` opens each key from the repo's key store when
 [7. When the Run Stops With No Ratio](price-determination-rules.md#7-when-the-run-stops-with-no-ratio)
@@ -337,9 +353,8 @@ run takes it to mean). The command line checks each as it parses it: the
 wallet must be an address, and each day, the sync's among them, a date
 written as YYYY-MM-DD. crypto-price-fetchers' `dayStartSeconds`
 (`crypto-price-fetchers/lib/calendar-day`) reads each day as its start
-in UTC: it reads with `Date.parse` and keeps the value only when writing
-it back gives the same text, so a date that does not exist, such as
-2026-02-30, is refused rather than moved to a nearby day.
+in UTC, and refuses a date the calendar does not have, such as
+2026-02-30, rather than moving it to a nearby day.
 The command line also checks that each file of the saved pages of Summ's
 results, described below, exists, with crypto-price-fetchers'
 `fileToReadArgument` (`crypto-price-fetchers/lib/file-to-read`), and
@@ -411,12 +426,13 @@ never changes: the pages were then saved while Summ's rows changed. Each
 of these stops the run before the chain is asked anything.
 
 The chain's facts are in the top `config-example.json`, under
-`pulsechain`, with the owner's top `config.json`, which git ignores, laid
-over them fact by fact: the endpoint, the chain's id, the position
+`pulsechain`, with the owner's top `config.json`, in the folder of the
+user's own files ([Settings Files](#settings-files)), laid over them
+fact by fact: the endpoint, the chain's id, the position
 manager, WPLS, the widest span of a log search, the spacing and size of
 requests, and the spacing of trace requests. The owner's own
-settings are in `summ-sweep/config.json`, which git ignores, since the
-repo is public: the path of his Summ template; his own wallets, each
+settings are in `summ-sweep/config.json`, in that folder, outside the
+repo, which is public: the path of his Summ template; his own wallets, each
 with its name; the tokens he counts as
 spam, and those he receives as income; and each token's symbols in Summ
 and in a csv, where they differ from its contract's own
@@ -779,8 +795,10 @@ together, and run in this order:
    row's category, such as `[IGNORED]` on a row Summ hides, and of each
    category, most first and equal counts by name.
 3. **The copy** (`--prepare-for-sweep`): each file's bytes, unchanged,
-   into `summ-sweep/input/` in the folder the command runs in, the repo's
-   top, as `summ-results-<name>-page-<n>.txt`. The name is the set's
+   into `summ-sweep/input/` in the folder the command runs in, as
+   `summ-results-<name>-page-<n>.txt`: that folder must hold
+   `summ-sweep/input/`, as the repo's top does, where `npm run summ-pages`
+   runs the tool, or the copy stops, writing nothing. The name is the set's
    (`--name`), of letters, digits, `.`, `-` and `_`, starting with a letter
    or a digit, so that it holds no folder; the page is the one the file's
    first line gives (`pageCountsOf`). Each copy is readable and writable
@@ -915,17 +933,30 @@ problem listed, one line each, as the ratio chart prints them for a
 `colour`:
 
 ```text
-Error: chart-price-ratio/config.json → colour is not a setting this tool reads
-chart-price-ratio/config.json → maxCandles must be a whole number above 0; it is 0
+Error: /home/you/.config/pulsechain-analytics/chart-price-ratio/config.json → colour is not a setting this tool reads
+/home/you/.config/pulsechain-analytics/chart-price-ratio/config.json → maxCandles must be a whole number above 0; it is 0
 ```
+
+The user's settings files, the `config.json` files, and the key store's
+`api-keys.json` are in the folder of the user's own files, which every
+update keeps, for a clone and a package installed from npm alike
+(`lib/own-folder.js`): a tool installed from npm runs from the folder npm
+installs its package in, which npm empties at each update. The folder is
+`pulsechain-analytics/` in the folder `XDG_CONFIG_HOME` names, when that
+is an absolute path, or in `~/.config`, as the XDG Base Directory
+Specification sets out (crypto-price-fetchers' `settingsFolder`,
+`crypto-price-fetchers/lib/home-folders`). Each file is at the path, from
+that folder, that its `config-example.json` has from the repo's top
+folder, and the table below names it by that path; a message about it
+names it by its full path, as above.
 
 | File | Schema | Read by |
 | --- | --- | --- |
 | `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
-| `check-token-balance/config.json`, beside the checker's files | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
+| `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
 | The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, and `apiKeys` | The Summ sweep, `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
-| `summ-link/config.json`, beside the link tool's files | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
+| `summ-link/config.json`, laid over the shipped defaults, `summ-link/config-example.json` | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests: it names every field the script reads each time it is called, and none it reads as it loads | The script's Node version, through crypto-price-fetchers' runner, before the script opens |
 
 A command line whose options take their defaults from a settings file
@@ -949,8 +980,9 @@ refuses, with crypto-price-fetchers' `checkConflicts`
 (`crypto-price-fetchers/lib/option-conflicts`), `--source` beside a
 `useDexToolsOnly` its file sets.
 
-Each kind of `config.json` ships with a `config-example.json` beside it,
-which git keeps and never ignores: the file's settings with their default
+Each kind of `config.json` ships with a `config-example.json`, at the
+path in the repo that the `config.json` has in the folder of the user's
+own files, which git keeps and never ignores: the file's settings with their default
 values, so the owner sees every setting a file may hold. No setting's
 default is written in a program's code. The ratio chart, the balance
 checker, the link tool and the Sheets script's Node version read their
@@ -963,15 +995,43 @@ settings are laid one by one; `readShippedSettings` in
 `linkSettingsFrom` in `summ-link/settings.js`; and crypto-price-fetchers'
 runner, to which `bin/end-user/fetch-amount-of-token-transferred.js`
 gives its example, `SHIPPED_CONFIG_FILE`). Their
-`config.json` files are the owner's, which git ignores, and so is the top
+`config.json` files are the owner's, and so is the top
 `config.json`, laid fact by fact over the top `config-example.json`,
-which holds the repo's defaults. The Summ sweep's file holds the owner's own settings, which
-git ignores, and its example shows the shape with made-up values. The
+which holds the repo's defaults. The Summ sweep's file holds the owner's
+own settings, and its example shows the shape with made-up values. Git
+ignores each `config.json` at its example's side, where a clone from
+before the move to the folder of the user's own files kept it. The
 Sheets script's Node version's `config.json` may name another endpoint;
 its example holds the endpoint written in the `.gs`.
 `test/repo-checks.test.js` holds the repo to the rules on which of these
 files git keeps, with crypto-price-fetchers' `configExampleProblems`
 ([Tests](engineering.md#tests)).
+
+### Files Left in a Clone
+
+A clone from before the move to the folder of the user's own files kept
+the user's files, the `config.json` files and `api-keys.json`, in its
+own folders, where no program reads them now; `CLONE_FILES`, in
+`tools/migration/clone-files.js`, lists them. While the clone holds one,
+each program of `bin/end-user/` that reads the user's files, every one
+but the page tool, which reads none, stops with exit code 1 and names
+each file and the program that moves them; a run that asks for a help,
+with `-h` or `--help`, goes on, so the help prints; the ratio chart's
+and the balance checker's, which show the defaults the user's
+`config.json` sets, then show those of a `config.json` in the folder
+of the user's own files, or the shipped defaults where it holds none,
+never those of a `config.json` left in the clone. Each
+start file asks, after `endQuietlyWhenOutputCloses`,
+`stoppedForFilesLeftInClone` (`tools/migration/stop.js`), which asks
+crypto-price-fetchers' `leftInCloneStop` with the list and the two
+folders. The program that moves them,
+`node bin/migrate-to-config-under-home-dir.js`, which the package does
+not ship, moves each to the same path in the folder of the user's own
+files: it copies the file, which keeps its mode, then deletes it from the
+clone. When any is there already, it moves none and names each, so the
+user keeps the one wanted (crypto-price-fetchers' `runMigration`). The
+tests run every program with each file of the list hidden, so a test
+passes in a clone that still holds one ([Tests](engineering.md#tests)).
 
 ---
 
@@ -981,17 +1041,25 @@ The keys this repo's programs send are listed in its top
 `config-example.json`, under `apiKeys`, which the owner's top
 `config.json` may replace: DexTools', for the ratio chart's fallback to current
 prices, and Moralis's, for the ratio chart's candles. They are kept in
-`api-keys.json` beside it, which git ignores, encrypted with one password,
+`api-keys.json`, beside that `config.json` in the folder of the user's
+own files ([Settings Files](#settings-files)), encrypted with one password,
 by crypto-price-fetchers' key store, a module built on LP Ranger's design
 for keeping keys:
 
 - `npm run api-keys`, this repo's command for the key store's manager,
-  saves each key, and asks for an order of priority while
+  or `pca-api-keys`, installed from npm, saves each key, and asks for an order of priority while
   `api-keys.json` holds none that ranks exactly the services `apiKeys`
   lists ([Api Keys](../README.md#api-keys) in the README shows what it
-  lists and asks).
+  lists and asks). The manager's help, and each message of the key
+  store that names a key command, names the form the user runs, the
+  command installed from npm or the clone's, by the key store's
+  `keyCommands`; run from a clone, the manager's help names the
+  command installed from npm too, and the ratio chart's message for a key not
+  saved takes its words from `keyCommands` (`saveKeyHelp`, in
+  `chart-price-ratio/api-keys.js`).
 - `bin/unlock-api-keys.sh` keeps the password for a terminal, in
-  `API_KEYS_PASSWORD` ([The Unlock Script](engineering.md#the-unlock-script)).
+  `API_KEYS_PASSWORD` ([The Unlock Script](engineering.md#the-unlock-script));
+  installed from npm, a terminal sources the package's copy by its path.
 - A program opens the key it needs with that password, or asks for one,
   has the service check the key, and keeps it in memory for the run.
 
@@ -1012,8 +1080,7 @@ argument, which the shell's history would keep.
 ## crypto-price-fetchers
 
 This repo installs [crypto-price-fetchers](https://github.com/nottoseethesun/crypto-price-fetchers)
-from npm, as a dependency that `npm install` installs, at the top, in
-`chart-price-ratio/` and in `check-token-balance/`. It gives the runner that runs the Sheets script under
+from npm, as a dependency that `npm install` installs. It gives the runner that runs the Sheets script under
 Node (`crypto-price-fetchers/apps-script-runner`), the key store
 (`crypto-price-fetchers/api-key-store`), the clients the ratio chart asks
 GeckoTerminal, Moralis and DexTools through
@@ -1041,30 +1108,38 @@ parsers made from the same kinds of value (`…/lib/settings-file`,
 `…/lib/settings-schema`), `checkConflicts`, which refuses a typed option
 that conflicts with one a settings file sets (`…/lib/option-conflicts`),
 `fileToWriteArgument`, with which the Summ sweep and the ratio chart
-check each file they write: a name that is not empty and names no
-folder, in a folder that exists and takes a new file, which it tells by making a file there and removing it, since
-only a write tells whether a folder takes one (`…/lib/file-to-write`), `fileToReadArgument`, with which the Summ sweep and the page tool check
+check each file they write: a name that is not empty, in a folder that
+exists and takes a new file, which it tells by making a file there and
+removing it, since only a write tells whether a folder takes one, and,
+where something is already at the path, a file that can be written over,
+not a folder, a read-only file or a link that leads nowhere
+(`…/lib/file-to-write`), `fileToReadArgument`, with which the Summ sweep and the page tool check
 each saved page of Summ's results they read (`…/lib/file-to-read`), the
 checks the tests make of each command line's help and of the repo's
 tracked files (`crypto-price-fetchers/lib/command-line-help`,
 `…/lib/repo-checks`), the preload that hands a program a test starts the
-settings files the test gives (`…/lib/stand-in-settings`), and the steps
-of the package's system test (`…/lib/lxd-system-test`).
+settings files the test gives (`…/lib/stand-in-settings`), the steps
+of the package's system test (`…/lib/lxd-system-test`), the folder of
+the user's own files (`…/lib/home-folders`), the key store's words for
+the key commands, `keyCommands`, and the move of the files a clone kept,
+with its stop and the preload that hides them from the tests
+(`crypto-price-fetchers/util/migration/files-left-in-clone`,
+`…/util/migration/clone-files-hidden`).
 
-The three `package.json` files name the same range of its versions,
-`^2.2.0`: 2.2.0 or any later version 2. A test holds them equal, and holds
-the range to 2.2.0 or later, the first version whose runners of actionlint
-and zizmor try each download three times, each on a connection of its
-own. Each `package-lock.json` keeps the version installed, which `npm ci`
+`package.json` names a range of its versions, `^2.6.1`: 2.6.1 or any
+later version 2. A test holds the range to 2.6.1 or later, the first
+version that gives the folder of the user's own files, the move of a
+clone's files to it and the key store's words for a command installed
+from npm, that refuses a file to write that cannot be written over, and
+whose unlock script's help gives the forms installed from npm.
+`package-lock.json` keeps the version installed, which `npm ci`
 installs. A change in crypto-price-fetchers reaches this repo in a newer
-version of it, once each lockfile takes that version. From the repo's top folder, these set each
-`package.json`'s range to start at the newest version on npm, and install
-that version, which each lockfile then keeps:
+version of it, once the lockfile takes that version. From the repo's top
+folder, this sets the range to start at the newest version on npm, and
+installs that version, which the lockfile then keeps:
 
 ```bash
 npm install crypto-price-fetchers@latest
-npm install --prefix chart-price-ratio crypto-price-fetchers@latest
-npm install --prefix check-token-balance crypto-price-fetchers@latest
 ```
 
 ---
@@ -1081,8 +1156,8 @@ lz-string.
 - **ethers** for the chain, where a program reads it in Node. ethers
   6.17.0 names `ws` 8.21.0, which has an advisory of high severity
   (GHSA-37g9-w4hg-h9qr), the level at which the gate's npm audit fails,
-  so `overrides` in each of the three `package.json` files sets the `ws`
-  that ethers uses to `^8.23.0`.
+  so `overrides` in `package.json` sets the `ws` that ethers uses to
+  `^8.23.0`.
 - **Apps Script's own services** in the Sheets script, which can import no
   package.
 - **asciichart** for the ratio chart; **commander** for every command
