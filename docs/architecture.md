@@ -411,8 +411,14 @@ edited from the first page saved until the sweep has run
 ([summ-sweep.js](../README.md#summ-sweepjs-1)).
 The range runs from the start of its first day to the start of the day
 after its last, both in the range's time zone, which the run says, with
-the span in UTC that the saved pages must cover; its blocks run from the
-first block of the first day to the last block of the last. A range whose first day begins after the chain's
+the span in UTC; its blocks run from the first block of the first day to
+the last block of the last. The sweep takes every row of the saved pages
+as one of the range, and checks no row's time against it, so the pages
+must hold the span's rows and no others
+([summ-sweep.js](../README.md#summ-sweepjs-1) says how to save them): a
+row from outside it matches no leg, and is listed among Summ's legs no
+chain leg matched, while a transaction of the span the pages lack is
+booked as one Summ lacks. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
 last day ends after that block runs up to it, and the run says so, since
 a run once the day has ended sweeps the rest. A `--summ-synced-to` after
@@ -1031,14 +1037,20 @@ it. The shipped defaults hold `timeZone` as null, which stands for the
 platform's zone, rather than leave it out, since crypto-price-fetchers'
 key store, which reads the same top settings for `apiKeys`, refuses a
 key in the user's `config.json` that the shipped defaults do not hold.
-A zone is named in full, as the IANA time zone database names it, such
-as America/Chicago, or UTC, by crypto-price-fetchers' rules
-(`crypto-price-fetchers/lib/time-zone`): `timeZoneArgument` checks
-`--time-zone` as commander parses it, and the schema's format
-`time-zone` checks `timeZone`, by one rule. An abbreviation such as CST
-is refused, since it names several clocks, and a platform set to a zone
-named by one, such as EST5EDT, names no zone, so a run that needs the
-platform's zone then stops, asking for `--time-zone` or `timeZone`.
+A zone is named in full, by region and city as the IANA time zone
+database names it, such as America/Chicago, or UTC, by
+crypto-price-fetchers' rules (`crypto-price-fetchers/lib/time-zone`): a
+name Node's copy of the database lists, in any letter case, or a name
+with a slash that Node resolves to one, such as US/Central.
+`--time-zone`'s parser is made from crypto-price-fetchers' kind of value
+`KINDS.timeZone` (`timeZoneOptionParser`, in `lib/days-time-zone.js`),
+which the schema checks `timeZone` with too, null aside, so one rule
+checks the option and the setting. An abbreviation such as CST
+is refused, since it names several clocks, as are the database's names
+of no city, such as CET and EST5EDT, and its fixed offsets, such as
+Etc/GMT+6; a platform set to such a zone names no zone, so a run that
+needs the platform's zone then stops, asking for `--time-zone` or
+`timeZone`.
 
 A day's start in a zone is the first second whose date there is the day
 (`dayStartSeconds`), and a range of days ends at the start of the day
@@ -1147,8 +1159,7 @@ from its official release ([Lint](engineering.md#lint)), the helpers the
 command lines check a day and an address with, and end quietly with when
 their output closes (`crypto-price-fetchers/lib/calendar-day`,
 `…/lib/address-styles`, `…/lib/closed-output`), the rules of a time
-zone's name, the option's parser and the zone the platform is set to
-(`…/lib/time-zone`),
+zone's name and the zone the platform is set to (`…/lib/time-zone`),
 the checks of a settings file against its JSON Schema and the option
 parsers made from the same kinds of value (`…/lib/settings-file`,
 `…/lib/settings-schema`), `checkConflicts`, which refuses a typed option

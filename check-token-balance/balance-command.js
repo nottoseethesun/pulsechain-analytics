@@ -13,7 +13,8 @@
  *   crypto-price-fetchers' `dayStartSeconds` reads one, kept as typed: the
  *   run reads its start in its time zone (`index.js`);
  * - a time zone is one named in full, such as America/Chicago, or UTC, by
- *   crypto-price-fetchers' `timeZoneArgument`;
+ *   crypto-price-fetchers' kind of value `KINDS.timeZone`
+ *   (`lib/days-time-zone.js`);
  * - an address is 0x and 40 hex digits, in any letter case; it is held in
  *   EIP-55's form from the moment it is read, as LP Ranger holds
  *   addresses;
@@ -37,7 +38,7 @@ import {
 } from "crypto-price-fetchers/lib/address-styles";
 import { dayStartSeconds } from "crypto-price-fetchers/lib/calendar-day";
 import { KINDS, kindParser } from "crypto-price-fetchers/lib/settings-schema";
-import { timeZoneArgument } from "crypto-price-fetchers/lib/time-zone";
+import { timeZoneOptionParser } from "../lib/days-time-zone.js";
 
 /** The name the command line takes for PLS, which has no contract. */
 export const NATIVE_TOKEN = "Pulse_Native_Gas_Token";
@@ -208,7 +209,7 @@ export function buildBalanceCommand(defaultRpc) {
         "--time-zone <zone>",
         "Time zone --date is read in, named in full, such as America/Chicago, or UTC: the timeZone of your config.json when not given, or the zone this computer is set to when that is null; never with --block",
       )
-        .argParser(timeZoneArgument)
+        .argParser(timeZoneOptionParser())
         .conflicts("block"),
     )
     .requiredOption(

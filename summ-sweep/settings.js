@@ -9,7 +9,9 @@
  * over them, fact by fact. The top settings' `timeZone` is the time zone
  * the sweep reads its days in, and the balance checker its date: null in
  * the shipped defaults, for the platform's own zone, or a zone named in
- * full, such as America/Chicago (`lib/days-time-zone.js`). The user's
+ * full, such as America/Chicago, by crypto-price-fetchers' kind of value
+ * `KINDS.timeZone`, which `--time-zone`'s parser is made from too
+ * (`lib/days-time-zone.js`). The user's
  * settings for the sweep are in
  * `summ-sweep/config.json` (`config-example.json` beside this file shows
  * the shape). The user's two files are in the folder of the user's own
@@ -84,10 +86,9 @@ export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
         "a list of the services whose keys the programs send, each once",
     },
     timeZone: {
+      ...KINDS.timeZone,
       type: ["string", "null"],
-      format: "time-zone",
-      description:
-        "a time zone named in full, such as America/Chicago, or UTC, or null for the platform's own",
+      description: `${KINDS.timeZone.description}, or null for the platform's own`,
     },
     pulsechain: {
       type: "object",
