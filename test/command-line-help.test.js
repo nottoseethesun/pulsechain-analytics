@@ -13,7 +13,7 @@
  * own `env`; a help is
  * printed before anything is asked of the chain or a service. `COMMAND_LINES`
  * lists the Summ sweep, its page tool, the link tool, the ratio chart, the balance checker, the Sheets
- * script's Node version, the key manager and its commands, the migrate
+ * script's Node version, the rpc call, the key manager and its commands, the migrate
  * program, `bin/unlock-api-keys.sh`, which bash runs, and the bins of
  * crypto-price-fetchers the npm targets run: `run-actionlint` and
  * `run-zizmor`, which the lint, `npm run audit:actionlint` and
@@ -95,6 +95,7 @@ const COMMAND_LINES = Object.freeze(
     { file: "bin/end-user/pulse-token-ratio.js", command: [] },
     { file: "bin/end-user/check-token-balance.js", command: [] },
     { file: "bin/end-user/fetch-amount-of-token-transferred.js", command: [] },
+    { file: "bin/end-user/rpc-call.js", command: [] },
     { file: "bin/end-user/manage-api-keys.js", command: [] },
     { file: "bin/end-user/manage-api-keys.js", command: ["set"] },
     { file: "bin/end-user/manage-api-keys.js", command: ["rank"] },
@@ -117,6 +118,7 @@ const COMMAND_MODULES = Object.freeze({
   "chart-price-ratio/ratio-command.js": "bin/end-user/pulse-token-ratio.js",
   "check-token-balance/balance-command.js":
     "bin/end-user/check-token-balance.js",
+  "rpc-call/rpc-command.js": "bin/end-user/rpc-call.js",
 });
 
 describe("every command line's help", () => {
@@ -180,6 +182,7 @@ const BOTH_FORMS = Object.freeze({
     "node bin/end-user/fetch-amount-of-token-transferred.js",
   "bin/end-user/manage-api-keys.js": "npm run api-keys --",
   "bin/end-user/pulse-token-ratio.js": "node bin/end-user/pulse-token-ratio.js",
+  "bin/end-user/rpc-call.js": "npm run rpc-call --",
   "bin/end-user/summ-link.js": "npm run summ-link --",
   "bin/end-user/summ-pages.js": "npm run summ-pages --",
   "bin/end-user/summ-sweep.js": "npm run summ-sweep --",

@@ -3,7 +3,8 @@
 How a program of your own uses pulsechain-analytics as a package
 installed from npm's registry: the install, then one example program for
 each use, the amount a
-transaction sent and a wallet's history. Each example imports from the
+transaction sent, a wallet's history and a call to the chain's
+endpoint. Each example imports from the
 package only what the package's `exports`, in its `package.json`,
 names. The package also gives the programs of `bin/end-user/` as
 commands, which `npm install --global pulsechain-analytics` installs
@@ -14,7 +15,7 @@ The README's [Run Programmatically](../README.md#run-programmatically)
 links this doc, and [`docs/architecture.md`](architecture.md) says how
 [the amount](architecture.md#the-amount-a-transaction-sent) and
 [a wallet's history](architecture.md#a-wallets-history) are read from
-the chain.
+the chain, and how [the rpc call](architecture.md#the-rpc-call) asks it.
 The tools and terms it names without introducing them are in
 [`docs/glossary.md`](glossary.md).
 
@@ -25,6 +26,7 @@ The tools and terms it names without introducing them are in
 - [Install](#install)
 - [The Amount a Transaction Sent](#the-amount-a-transaction-sent)
 - [A Wallet's History](#a-wallets-history)
+- [A Call to the Chain's Endpoint](#a-call-to-the-chains-endpoint)
 
 ---
 
@@ -139,4 +141,44 @@ with `<wallet>` your own:
 
 ```bash
 node history.mjs <wallet> 2026-12-01 2026-12-02
+```
+
+---
+
+## A Call to the Chain's Endpoint
+
+One json-rpc request to the chain's rpc endpoint, of a method that only
+reads, such as a transaction's receipt, a block, a trace or a contract
+call at a past block, and the endpoint's answer, as the endpoint wrote
+it. `chainCaller` builds a caller whose `call(method, params)` sends the
+method with its params, a list of values, as json-rpc takes them, and
+gives the answer; `readOnlyMethod(method)` says whether it sends a
+method. A caller refuses, before any request, a method that sends or
+signs a transaction, and params that are not a list. It asks the
+endpoint given, or else the one in the chain's settings:
+rpc.pulsechain.com as the package ships them, unless the user's
+`config.json`, in the folder of the user's own files
+([Configure](../README.md#configure)), or a settings file that the
+environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid
+over them, gives another. The chain's id and the spacing of its requests
+come from those settings too, and every call of one caller is paced
+([The Rpc Call](architecture.md#the-rpc-call)). It throws when the
+endpoint answers with an error, naming the method with the error's code
+and message, when the endpoint cannot be asked, and when that settings
+file is refused. Saved as `call.mjs`:
+
+```js
+import { chainCaller } from "pulsechain-analytics/rpc-call";
+
+const [method, params, endpoint] = process.argv.slice(2);
+const chain = chainCaller({ rpcEndpoint: endpoint });
+const answer = await chain.call(method, JSON.parse(params));
+console.log(JSON.stringify(answer, null, 2));
+```
+
+A transaction's receipt, from the endpoint in the settings, with
+`<transaction-hash>` your own:
+
+```bash
+node call.mjs eth_getTransactionReceipt '["<transaction-hash>"]'
 ```

@@ -106,6 +106,13 @@ The link tool: it reads a link to Summ's transactions page into the
 query it shows, which Summ's connector takes, and writes the link of a
 query, which shows its rows in Summ's app. Its code is in `summ-link/`.
 
+#### rpc-call.js
+
+The rpc call: it sends one request to the chain's rpc endpoint, of a
+method that only reads, such as a transaction's receipt, a block or a
+trace, and prints the endpoint's answer. Its code is in `rpc-call/`,
+which paces its requests as `wallet-history/` does.
+
 #### manage-api-keys.js
 
 The key manager, crypto-price-fetchers' too: it saves the api keys the
@@ -124,6 +131,7 @@ priority of their services ([Api Keys](#api-keys)).
     - [summ-sweep.js](#summ-sweepjs)
     - [summ-pages.js](#summ-pagesjs)
     - [summ-link.js](#summ-linkjs)
+    - [rpc-call.js](#rpc-calljs)
     - [manage-api-keys.js](#manage-api-keysjs)
 - [Disclaimer](#disclaimer)
 - [Screenshot](#screenshot)
@@ -154,6 +162,8 @@ priority of their services ([Api Keys](#api-keys)).
     - [Usage of summ-pages.js](#usage-of-summ-pagesjs)
   - [summ-link.js](#summ-linkjs-1)
     - [Usage of summ-link.js](#usage-of-summ-linkjs)
+  - [rpc-call.js](#rpc-calljs-1)
+    - [Usage of rpc-call.js](#usage-of-rpc-calljs)
   - [manage-api-keys.js](#manage-api-keysjs-1)
     - [Usage of manage-api-keys.js](#usage-of-manage-api-keysjs)
   - [Run Programmatically](#run-programmatically)
@@ -463,6 +473,7 @@ folder:
 | `npm run summ-sweep --` | `pca-summ-sweep` |
 | `npm run summ-pages --` | `pca-summ-pages` |
 | `npm run summ-link --` | `pca-summ-link` |
+| `npm run rpc-call --` | `pca-rpc-call` |
 | `npm run api-keys --` | `pca-api-keys` |
 
 The Sheets scripts are in `src/for-google-apps/check-token-balance/`, and
@@ -868,6 +879,46 @@ npm run summ-link -- --encode '{"type":"and","rules":[{"type":"source","value":[
 
 [Links to Summ's Transactions Page](docs/architecture.md#links-to-summs-transactions-page)
 explains how it works.
+
+### rpc-call.js
+
+```bash
+npm run rpc-call -- eth_getTransactionReceipt '["<transaction-hash>"]'
+```
+
+This sends one request to the chain's rpc endpoint: the method, a
+json-rpc method that only reads, with its params as one JSON array, `[]`
+when left out, and prints the endpoint's answer as JSON, numbers in hex,
+so it can go straight into a file or another program. A method that
+sends or signs a transaction is refused before anything is sent. It asks
+`pulsechain.rpcEndpoint` of the top `config-example.json`, PulseChain's
+own endpoint, with your `config.json`, in the folder of your own files,
+laid over it ([Configure](#configure)), unless `--rpc` names another.
+Installed from npm, the command `pca-rpc-call`, typed in any folder in
+place of `npm run rpc-call --`, does the same, and takes the same
+arguments and flags as every example below:
+
+```bash
+pca-rpc-call eth_getTransactionReceipt '["<transaction-hash>"]'
+```
+
+#### Usage of rpc-call.js
+
+A block's time and hash, without its transactions, at block 22,000,000,
+`0x14fb180` in hex:
+
+```bash
+npm run rpc-call -- eth_getBlockByNumber '["0x14fb180", false]'
+```
+
+A transaction's trace, which needs an endpoint that offers the trace
+methods, as PulseChain's own does:
+
+```bash
+npm run rpc-call -- trace_transaction '["<transaction-hash>"]'
+```
+
+[The Rpc Call](docs/architecture.md#the-rpc-call) explains how it works.
 
 ### manage-api-keys.js
 

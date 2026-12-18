@@ -5,9 +5,10 @@
  * imports from the package only the subpaths its `exports` names, and
  * only the names those modules export, and no other package but those the
  * package depends on, which the doc's install from npm, of the package
- * alone, brings; and the example of the amount a transaction sent runs as
- * pasted, against a stand-in chain served on the computer, and prints the
- * amount.
+ * alone, brings; and the examples of the amount a transaction sent and of
+ * a call to the chain's endpoint run as pasted, against a stand-in chain
+ * served on the computer (`helpers/served-chain.js`): one prints the
+ * amount, the other the endpoint's answer, after one request.
  * @module test/run-programmatically.test
  *
  * An example runs in a temp folder of its own, whose `node_modules` holds
@@ -24,7 +25,6 @@ import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -33,6 +33,7 @@ import {
   TRANSACTION,
   WALLET,
 } from "./helpers/stand-in-chain.js";
+import { servedChain } from "./helpers/served-chain.js";
 
 /** The repo's top folder. */
 const REPO_TOP = path.resolve(import.meta.dirname, "..");
@@ -144,35 +145,6 @@ function projectWith(code) {
 }
 
 /**
- * Serves a stand-in chain's answers to json-rpc requests, one or a batch,
- * over http on the computer.
- *
- * @param {{answer: function(Object): Object}} chain - The stand-in chain
- * @returns {Promise<{url: string, close: function(): Promise<void>}>} Its url, and a way to stop it
- */
-async function serving(chain) {
-  const server = http.createServer((request, response) => {
-    let body = "";
-    request.on("data", (chunk) => {
-      body += chunk;
-    });
-    request.on("end", () => {
-      const parsed = JSON.parse(body);
-      const answers = Array.isArray(parsed)
-        ? parsed.map((one) => chain.answer(one))
-        : chain.answer(parsed);
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(answers));
-    });
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return {
-    url: `http://127.0.0.1:${server.address().port}`,
-    close: () => new Promise((resolve) => server.close(resolve)),
-  };
-}
-
-/**
  * Runs an example with Node in its folder, outside any test runner's
  * environment, without blocking, so a stand-in served by this process
  * answers it.
@@ -217,7 +189,11 @@ describe("the examples of the package's use from a program", () => {
     const uses = examples();
     assert.deepEqual(
       [...uses.keys()],
-      ["The Amount a Transaction Sent", "A Wallet's History"],
+      [
+        "The Amount a Transaction Sent",
+        "A Wallet's History",
+        "A Call to the Chain's Endpoint",
+      ],
     );
     for (const [heading, blocks] of uses) {
       assert.equal(blocks.length, 1, heading);
@@ -258,7 +234,7 @@ describe("the examples of the package's use from a program", () => {
   it("read, as pasted, the amount a transaction sent a wallet, from the endpoint given", async () => {
     const [code] = examples().get("The Amount a Transaction Sent");
     const folder = projectWith(code);
-    const endpoint = await serving(standInChain(5n));
+    const endpoint = await servedChain(standInChain(5n));
     try {
       const run = await runExample(folder, [
         TRANSACTION,
@@ -271,6 +247,35 @@ describe("the examples of the package's use from a program", () => {
       assert.equal(
         run.stdout,
         "The transaction sent the wallet 5 of the token.\n",
+      );
+    } finally {
+      await endpoint.close();
+    }
+  });
+
+  it("send, as pasted, one json-rpc request to the endpoint given, and print its answer", async () => {
+    const [code] = examples().get("A Call to the Chain's Endpoint");
+    const folder = projectWith(code);
+    const chain = standInChain(5n);
+    const endpoint = await servedChain(chain);
+    try {
+      const run = await runExample(folder, [
+        "eth_getTransactionReceipt",
+        JSON.stringify([TRANSACTION]),
+        endpoint.url,
+      ]);
+      assert.equal(run.stderr, "");
+      assert.equal(run.status, 0);
+      const { result } = chain.answer({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "eth_getTransactionReceipt",
+        params: [TRANSACTION],
+      });
+      assert.equal(run.stdout, `${JSON.stringify(result, null, 2)}\n`);
+      assert.deepEqual(
+        endpoint.requests.map(({ method }) => method),
+        ["eth_getTransactionReceipt"],
       );
     } finally {
       await endpoint.close();
