@@ -26,7 +26,10 @@ Tools that answer questions about PulseChain:
   wrongly, for the repo's owner, nottoseethesun on GitHub, who keeps his
   books in Summ (the Summ sweep, `summ-sweep/`), reading what the wallet
   moved from the chain alone (`wallet-history/`, the sweep's module, which
-  has no command of its own).
+  has no command of its own);
+- any other question one request to the chain answers, of a method that
+  only reads, such as one transaction's receipt, a block's time or a
+  trace: the chain's own answer (the rpc call, `rpc-call/`).
 
 [`docs/glossary.md`](docs/glossary.md) is a glossary of the programs,
 packages, services and terms this README and the docs name without
