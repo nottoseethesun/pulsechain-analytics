@@ -21,18 +21,11 @@ api-keys.json.tmp
 # it differs from the one in its committed config-example.json
 /summ-link/config.json
 
-# The owner's own files: those a tool reads from its input/ folder, and
+# The owner's own files, those a tool reads from its input/ folder and
 # those it writes in its output/ folder, by kind (output/csv/,
-# output/json/). Git keeps each folder by its .gitkeep, an empty file, and
-# nothing else in it: the first rule of an output/ folder ignores all it
-# holds, at any depth; the second takes its folders back, so git looks
-# inside them; and !.gitkeep keeps each .gitkeep.
-/chart-price-ratio/output/**
-!/chart-price-ratio/output/**/
-/summ-sweep/input/*
-/summ-sweep/output/**
-!/summ-sweep/output/**/
-!.gitkeep
+# output/json/), are kept out by a .gitignore in each of those folders,
+# not here: npm reads a folder's own .gitignore, and not this one, for the
+# files in a folder package.json's files names.
 
 # Logs
 logs

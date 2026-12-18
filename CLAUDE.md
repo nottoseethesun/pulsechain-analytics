@@ -51,8 +51,12 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   ([The Tools](docs/architecture.md#the-tools)).
 - A tool reads the owner's own files from its `input/` folder and writes
   its final output in its `output/` folder, a folder for each kind of
-  file, which git keeps by its `.gitkeep` alone, where the examples' paths
-  name it. A tool writes a file only where an option names it, since
+  file, which git keeps by its `.gitignore` alone, where the examples'
+  paths name it: each such folder's own `.gitignore` keeps the owner's
+  files out of git and out of any package npm packs, never the repo's
+  top one (the owner's decision of 2026-12-18;
+  [Files on Disk](docs/engineering.md#files-on-disk)). A tool writes a
+  file only where an option names it, since
   installed from npm its own folder is one npm empties at each update
   (the owner's decision of 2026-12-16). The user's settings files and
   api keys are in the folder of the user's own files, for a clone and a
