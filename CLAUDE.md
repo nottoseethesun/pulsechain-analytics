@@ -63,6 +63,12 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   of 2026-12-16). A test names its own files, in temp folders, and never
   writes in the repo's `input/` or `output/` folders
   ([Files on Disk](docs/engineering.md#files-on-disk)).
+- A question about the chain that no other tool of the repo asks, such
+  as one transaction's receipt, a block's time, a trace or a contract
+  call at a past block, goes through the rpc call, `npm run rpc-call`,
+  which sends only methods that only read, never through a script
+  written for the occasion (the owner's rule;
+  [The Rpc Call](docs/architecture.md#the-rpc-call)).
 
 ## Dependencies
 
