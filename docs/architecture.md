@@ -4,9 +4,11 @@ pulsechain-analytics answers five questions about PulseChain: how much
 of a token one transaction sent a wallet, what a wallet held at a past
 block or date, how two tokens' prices compare over time, what a wallet
 moved over a range of blocks, and what of those moves Summ lacks or
-holds wrongly. Every answer comes from a program on Node, and the first,
-the amount a transaction sent, also comes as a function for Google
-Sheets, in Apps Script. The tools and terms this doc names without
+holds wrongly. A question none of those asks, such as one transaction's
+receipt or a trace, gets the chain's own answer, to one request of a
+method that only reads. Every answer comes from a program on Node, and
+the first, the amount a transaction sent, also comes as a function for
+Google Sheets, in Apps Script. The tools and terms this doc names without
 introducing them are in [`docs/glossary.md`](glossary.md).
 
 Two companion references sit alongside this one:
@@ -25,6 +27,7 @@ Two companion references sit alongside this one:
 - [The Balance Checker](#the-balance-checker)
 - [The Ratio Chart](#the-ratio-chart)
 - [A Wallet's History](#a-wallets-history)
+- [The Rpc Call](#the-rpc-call)
 - [The Summ Sweep](#the-summ-sweep)
   - [What the Sweep Reads](#what-the-sweep-reads)
   - [Legs and the Match](#legs-and-the-match)
@@ -49,8 +52,9 @@ Two companion references sit alongside this one:
 
 ## The Tools
 
-Six tools answer the five questions, and two more, the page tool and the
-link tool, ready what the Summ sweep reads. Two of them work out the same
+Six tools answer the five questions, the rpc call answers one request
+for any other, and two more, the page tool and the link tool, ready what
+the Summ sweep reads. Two of them work out the same
 amount, one with ethers and one as a Sheets script. The programs only an
 end user normally runs are in `bin/end-user/`: each is a program of its
 own or a start file that loads a tool's program from the tool's folder;
@@ -80,6 +84,7 @@ its common uses and its exit codes.
 | The balance checker | `check-token-balance/`, run by `bin/end-user/check-token-balance.js` | A wallet's balances of tokens, PLS among them, at a block or a date. |
 | The ratio chart | `chart-price-ratio/`, run by `bin/end-user/pulse-token-ratio.js` | The ratio of two tokens' prices over time, as a chart in the terminal. |
 | A wallet's history | `wallet-history/` | Every token and every PLS a wallet moved over a range of blocks, from the chain alone: functions a program calls, with no command line of their own. |
+| The rpc call | `rpc-call/`, run by `bin/end-user/rpc-call.js`, which `npm run rpc-call` runs | The rpc endpoint's answer to one json-rpc request, of a method that only reads: a question no other tool asks, such as one transaction's receipt, a block or a trace. |
 | The Summ sweep | `summ-sweep/`, run by `bin/end-user/summ-sweep.js`, which `npm run summ-sweep` runs | What Summ lacks or holds wrongly of the tokens a wallet moved over a range of days: the withdrawals from 9mm V3 positions to fix in Summ, a csv of rows for what Summ lacks, and questions for the owner about the legs no rule books. |
 | The page tool | `summ-pages/`, run by `bin/end-user/summ-pages.js`, which `npm run summ-pages` runs | Whether the pages of Summ's results saved from one query are whole, a summary of their rows, and copies of them in the Summ sweep's input folder. |
 | The link tool | `summ-link/`, run by `bin/end-user/summ-link.js`, which `npm run summ-link` runs | The query a link to Summ's transactions page shows, with the query of Summ's connector that saves its rows, and the link that shows a query. |
@@ -89,7 +94,8 @@ each program of `bin/end-user/` as a command, typed in any folder, named
 `pca-` and the start file's name, but the key manager's, `pca-api-keys`
 (the README's [Run](../README.md#run) lists each beside its form in a
 clone); and it gives a program of your own the amount a transaction
-sent, on ethers, and a wallet's history, with no clone of the repo.
+sent, on ethers, a wallet's history and the rpc call, with no clone of
+the repo.
 [`run-programmatically.md`](run-programmatically.md) shows the modules'
 use, and [`publish-to-npm.md`](publish-to-npm.md) what the package holds
 and how a version reaches npm.
@@ -330,6 +336,45 @@ The nonce search of `sent.js` and the pacing of `paced-provider.js` are
 second copies of LP Ranger's wallet report's;
 [Share LP Ranger's Code Through a Project of Its Own](roadmap/nice-to-haves/project_share_lp_ranger_code.md)
 says why, and how one copy would be left.
+
+---
+
+## The Rpc Call
+
+A question about the chain that no other tool asks, such as one
+transaction's receipt, one block, a trace or one contract call at a past
+block, takes one json-rpc request: a method, such as
+`eth_getTransactionReceipt`, and its params, a list of values. The rpc
+call, `rpc-call/call.js`, sends one and gives the endpoint's answer, as
+the endpoint wrote it, numbers in hex. Its command line,
+`rpc-call/rpc-command.js`, which `bin/end-user/rpc-call.js` runs, prints
+that answer as JSON, and a program imports the call itself as
+`pulsechain-analytics/rpc-call`
+([Run Programmatically](run-programmatically.md#a-call-to-the-chains-endpoint)).
+
+The call only reads. It sends a method only when its name starts with
+`eth_`, `trace_`, `net_`, `web3_`, `txpool_` or `debug_trace`, and none
+of the `eth_` methods that send, sign or submit, whose names start with
+`eth_send`, `eth_sign` or `eth_submit` (`readOnlyMethod`). Any other
+method, such as `personal_sign`, is refused before a request leaves the
+computer, as are params that are not a list.
+
+`chainCaller` builds the provider of the chain's endpoint from the
+chain's facts, the top settings' `pulsechain`
+([Settings Files](#settings-files)): the endpoint, which a caller, or
+the command's `--rpc`, may replace; the chain's id, taken from the
+settings rather than asked of the endpoint; and the most requests one
+batch holds (`wallet-history/chain-provider.js`, with which the Summ
+sweep builds its provider too). Its requests go through the paced
+provider at the chain's `requestSpacingMs`, and its traces through a
+trace lane at `traceSpacingMs`, as a wallet's history paces its own, so
+a program that calls in a loop stays within what a public endpoint
+serves; a run of the command sends one request. ethers' `send` sends the
+method and its params as they are. When the endpoint answers with an
+error, ethers throws one that holds the endpoint's error, and the call
+throws one that names the method with that error's code and message;
+when the endpoint cannot be asked, it throws one that names the endpoint
+and the method.
 
 ---
 
@@ -971,7 +1016,7 @@ names it by its full path, as above.
 | --- | --- | --- |
 | `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
 | `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
-| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone`, and for its help (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), and crypto-price-fetchers' key store for `apiKeys` |
+| The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone`, and for its help (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), the rpc call, for the chain's facts under `pulsechain`, in each run of its command and for a caller that gives none (`readChainSettings`), the endpoint taken only when neither a caller nor `--rpc` names one, and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
 | `summ-link/config.json`, laid over the shipped defaults, `summ-link/config-example.json` | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |
 | `src/for-google-apps/check-token-balance/config.json` | `CONFIG_SCHEMAS` in `bin/end-user/fetch-amount-of-token-transferred.js`: an http or https url as `config.rpcUrl`, which the script reads each time it is called, and no other field. crypto-price-fetchers' `configSchemaProblems` holds the schema to the script in the tests: it names every field the script reads each time it is called, and none it reads as it loads | The script's Node version, through crypto-price-fetchers' runner, before the script opens |

@@ -32,6 +32,7 @@ gates work. This file covers how to drive them.
 - [Api Keys](#api-keys)
 - [Bookkeeping](#bookkeeping)
 - [The Ratio Chart](#the-ratio-chart)
+- [The Chain's Endpoint](#the-chains-endpoint)
 - [Developer Tools](#developer-tools)
 - [Test](#test)
 - [Commands That Are Usually Not Run Alone](#commands-that-are-usually-not-run-alone)
@@ -111,6 +112,18 @@ prices over time in the terminal
 
 ---
 
+## The Chain's Endpoint
+
+One command sends one json-rpc request to the chain's rpc endpoint, of a
+method that only reads, and prints the endpoint's answer
+([The Rpc Call](architecture.md#the-rpc-call) says how it works).
+
+| Command | Flags | Description | Example |
+| ------- | ----- | ----------- | ------- |
+| `rpc-call` | `<method>`, required; `[params]`; `--rpc <url>`; `--help` | The rpc call: sends `<method>`, a json-rpc method that only reads, such as `eth_getTransactionReceipt`, with `[params]`, its params as one JSON array, `[]` when left out, and prints the endpoint's answer as JSON, numbers in hex. A method that sends or signs a transaction, params that are not one JSON array, and an `--rpc` that is not an http or https url are refused before any request. Asks `pulsechain.rpcEndpoint` in the top `config-example.json`, with your `config.json`, in the folder of your own files, laid over it, unless `--rpc` names another endpoint. Exits with 0 when the answer was printed; 1 when an argument was refused, a settings file was refused, the endpoint answered with an error, or it could not be reached. Installed from npm, the command `pca-rpc-call`, typed in any folder, takes the same arguments and flags. | `npm run rpc-call -- eth_getTransactionReceipt '["<transaction-hash>"]'` · installed from npm: `pca-rpc-call eth_blockNumber` |
+
+---
+
 ## Developer Tools
 
 These commands check or fix the form of the code: `lint` runs the checks,
@@ -165,10 +178,10 @@ npm runs this command itself, before another one.
 These command lines run with `node`, or, for `bin/unlock-api-keys.sh`,
 `source`, at a terminal, from the repo's top folder: three of the
 programs in `bin/end-user/`, the migrate program and
-`bin/unlock-api-keys.sh`. The other four programs in `bin/end-user/`,
-the Summ sweep, the page tool, the link tool and the key manager, run
-through the npm targets above, `summ-sweep`, `summ-pages`, `summ-link`
-and `api-keys`. Of the three, the ratio chart also runs through
+`bin/unlock-api-keys.sh`. The other five programs in `bin/end-user/`,
+the Summ sweep, the page tool, the link tool, the rpc call and the key
+manager, run through the npm targets above, `summ-sweep`, `summ-pages`,
+`summ-link`, `rpc-call` and `api-keys`. Of the three, the ratio chart also runs through
 `ratio`; the other two have no npm target.
 Each Node command line answers `--help` with its options, examples of its
 common uses and its exit codes; [the README's Run](../README.md#run)

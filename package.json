@@ -17,7 +17,9 @@
   "type": "module",
   "exports": {
     "./fetch-amount-of-token-transferred": "./fetch-amount-of-token-transferred.js",
+    "./rpc-call": "./rpc-call/call.js",
     "./wallet-history/blocks": "./wallet-history/blocks.js",
+    "./wallet-history/chain-provider": "./wallet-history/chain-provider.js",
     "./wallet-history/coin-flows": "./wallet-history/coin-flows.js",
     "./wallet-history/coin-inflows": "./wallet-history/coin-inflows.js",
     "./wallet-history/contract-calls": "./wallet-history/contract-calls.js",
@@ -33,6 +35,7 @@
     "pca-check-token-balance": "bin/end-user/check-token-balance.js",
     "pca-fetch-amount-of-token-transferred": "bin/end-user/fetch-amount-of-token-transferred.js",
     "pca-pulse-token-ratio": "bin/end-user/pulse-token-ratio.js",
+    "pca-rpc-call": "bin/end-user/rpc-call.js",
     "pca-summ-link": "bin/end-user/summ-link.js",
     "pca-summ-pages": "bin/end-user/summ-pages.js",
     "pca-summ-sweep": "bin/end-user/summ-sweep.js"
@@ -61,6 +64,7 @@
     "docs/",
     "fetch-amount-of-token-transferred.js",
     "lib/",
+    "rpc-call/",
     "src/for-google-apps/check-token-balance/README.md",
     "src/for-google-apps/check-token-balance/config-example.json",
     "src/for-google-apps/check-token-balance/fetch-amount-of-token-transferred.gs",
@@ -103,6 +107,7 @@
     "summ-pages": "node bin/end-user/summ-pages.js",
     "summ-link": "node bin/end-user/summ-link.js",
     "ratio": "node bin/end-user/pulse-token-ratio.js",
+    "rpc-call": "node bin/end-user/rpc-call.js",
     "prelint": "husky",
     "lint": "eslint . --max-warnings 0 && markdownlint-cli2 && npm run format:check && run-actionlint .github/workflows/*.yml && run-zizmor --min-severity high . && npm run knip:files",
     "lint:fix": "eslint . --fix && markdownlint-cli2 --fix && npm run format",

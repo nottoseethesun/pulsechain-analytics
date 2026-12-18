@@ -71,7 +71,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Command, CommanderError, InvalidArgumentError } from "commander";
-import { JsonRpcProvider, Network, getAddress, isAddress } from "ethers";
+import { getAddress, isAddress } from "ethers";
 import {
   readTemplateHeader,
   summCsvText,
@@ -81,6 +81,7 @@ import { messageOf } from "crypto-price-fetchers/lib/message-of";
 import { fileToWriteArgument } from "crypto-price-fetchers/lib/file-to-write";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
 import { blockAtOrAfter } from "../wallet-history/blocks.js";
+import { chainProvider } from "../wallet-history/chain-provider.js";
 import { parseSummResults } from "./summ-results.js";
 import { readSavedPages } from "./page-sets.js";
 import {
@@ -417,22 +418,6 @@ async function sweepWith(options, context) {
       : `No rows to write, so no csv was written${removed ? `, and the last run's csv at ${options.out} was removed` : ""}.`,
   );
   say(`Wrote the report to ${options.report}.`);
-}
-
-/**
- * An ethers provider of the chain's endpoint, which takes the chain's id
- * from the settings rather than asking the endpoint, and gathers requests
- * made together into batches.
- *
- * @param {object} chain - The chain's facts
- * @returns {JsonRpcProvider} The provider
- */
-function chainProvider(chain) {
-  const network = Network.from(chain.chainId);
-  return new JsonRpcProvider(chain.rpcEndpoint, network, {
-    staticNetwork: network,
-    batchMaxCount: chain.batchSize,
-  });
 }
 
 /**

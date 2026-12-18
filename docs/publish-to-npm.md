@@ -39,8 +39,10 @@ but the key manager, `pca-api-keys` ([Run](../README.md#run) lists
 them). Both Sheets scripts ship as well: the Node version runs
 `fetch-amount-of-token-transferred.gs`, and `wrapper.gs` ships beside
 it. The modules are the module of the amount a transaction sent,
-`fetch-amount-of-token-transferred.js`, and the modules of a wallet's
-history, `wallet-history/` ([The Tools](architecture.md#the-tools)).
+`fetch-amount-of-token-transferred.js`, the modules of a wallet's
+history, `wallet-history/`, and the rpc call, `rpc-call/call.js`, which
+a program imports as `pulsechain-analytics/rpc-call`
+([The Tools](architecture.md#the-tools)).
 The commands read the user's settings files and api keys from the
 folder of the user's own files, and each path a user gives from the
 folder they run in ([Configure](../README.md#configure)), so a command
@@ -87,7 +89,8 @@ or installing its packages, runs none of its scripts.
 
 `files` names each file the package ships of the repo's own, one by one,
 and a folder only where git keeps every file in it: `bin/end-user/`,
-`docs/`, `lib/`, `summ-pages/` and `wallet-history/`. They are:
+`docs/`, `lib/`, `rpc-call/`, `summ-pages/` and `wallet-history/`. They
+are:
 
 - the start files of the commands, the modules a program imports, and
   every file of the repo's own they load;
@@ -107,7 +110,9 @@ The modules a program imports ship with the files they read as they run.
 `fetch-amount-of-token-transferred.js` reads the chain's id on each call,
 and its rpc endpoint when a program names none, from the top
 `config-example.json`, through `readChainSettings`, in
-`summ-sweep/settings.js` ([Settings Files](architecture.md#settings-files)).
+`summ-sweep/settings.js` ([Settings Files](architecture.md#settings-files)),
+and so does the rpc call, for every fact of the chain when a program
+gives none, its endpoint only when a program names no other.
 The shipped chain id, 369, and endpoint, rpc.pulsechain.com, hold, unless
 the user's `config.json`, in the folder of the user's own files, or the
 settings file the environment variable `PROJECT_CONFIG_FILE_PATH` names

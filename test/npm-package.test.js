@@ -2,8 +2,8 @@
  * Tests of the package the repo publishes on npm, `pulsechain-analytics`:
  * its fields; the commands it gives, one for each program of
  * `bin/end-user/`, each start file opening with the shebang that runs it
- * with Node; the modules it gives a program, the amount a transaction sent and
- * each module of a wallet's history; and the files it ships, which are
+ * with Node; the modules it gives a program, the amount a transaction sent,
+ * each module of a wallet's history and the rpc call; and the files it ships, which are
  * the start files and those modules, every file of the repo's own they
  * import, the files their code reads (`READ_AT_RUN`), and the docs, each a
  * file git keeps, so no file of the owner's ever ships.
@@ -32,6 +32,12 @@ const AMOUNT_MODULE = "fetch-amount-of-token-transferred.js";
 
 /** The folder of a wallet's history, each of whose modules the package gives. */
 const HISTORY_FOLDER = "wallet-history";
+
+/** The module of the rpc call: the subpath the package gives it by, and its file. */
+const RPC_CALL_MODULE = Object.freeze({
+  subpath: "./rpc-call",
+  file: "./rpc-call/call.js",
+});
 
 /** The files npm ships with every package, whatever `files` names. */
 const ALWAYS_SHIPPED = Object.freeze(["LICENSE", "README.md", "package.json"]);
@@ -244,7 +250,7 @@ describe("the package on npm", () => {
     assert.equal(scripts.prelint, "husky");
   });
 
-  it("gives a program the amount a transaction sent and each module of a wallet's history, by its path, and package.json; the package's name imports the repo's own module", async () => {
+  it("gives a program the amount a transaction sent and each module of a wallet's history, by its path, the rpc call, by its folder's name, and package.json; the package's name imports the repo's own module", async () => {
     const { exports } = manifest();
     const modules = [
       AMOUNT_MODULE.replace(/\.js$/, ""),
@@ -252,7 +258,11 @@ describe("the package on npm", () => {
     ];
     assert.deepEqual(
       Object.keys(exports).sort(),
-      [...modules.map((name) => `./${name}`), "./package.json"].sort(),
+      [
+        ...modules.map((name) => `./${name}`),
+        RPC_CALL_MODULE.subpath,
+        "./package.json",
+      ].sort(),
     );
     assert.equal(exports["./package.json"], "./package.json");
     for (const name of modules) {
@@ -263,6 +273,13 @@ describe("the package on npm", () => {
         name,
       );
     }
+    assert.equal(exports[RPC_CALL_MODULE.subpath], RPC_CALL_MODULE.file);
+    assert.equal(
+      await import(`${PACKAGE}/${RPC_CALL_MODULE.subpath.slice(2)}`),
+      await import(
+        pathToFileURL(path.join(repoTop(), RPC_CALL_MODULE.file)).href
+      ),
+    );
   });
 
   it("ships the start files of its commands and the modules it gives, every file of the repo's own they load, the files their code reads, and the docs, and nothing else: no test, workflow, tool of the repo's development or file of the owner's", () => {
