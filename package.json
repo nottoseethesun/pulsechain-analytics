@@ -1,6 +1,6 @@
 {
   "name": "pulsechain-analytics",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Tools that answer questions about PulseChain: how much of a token one transaction sent a wallet, what a wallet held at a past block, how two tokens' prices compare over time, what of a wallet's moves Summ, a crypto tax calculator, lacks, and the chain's own answer to one json-rpc request that only reads.",
   "keywords": [
     "pulsechain",
