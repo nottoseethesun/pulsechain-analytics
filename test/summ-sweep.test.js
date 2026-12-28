@@ -5,6 +5,7 @@
  * figures the match compares, `summ-sweep-splits.test.js` LP Ranger's
  * tool and the sorting of the withdrawals' splits,
  * `summ-sweep-positions.test.js` the split itself,
+ * `summ-sweep-by-hand.test.js` the rows entered by hand,
  * `summ-sweep-run.test.js` the whole sweep, and
  * `summ-sweep-command.test.js` its command line.
  * @module test/summ-sweep.test
@@ -18,11 +19,7 @@ import assert from "node:assert/strict";
 import { ethers } from "ethers";
 import { amountsOf, parseSummResults } from "../summ-sweep/summ-results.js";
 import { oddTransferLogs, tokenLegs } from "../summ-sweep/legs.js";
-import {
-  attachManualRows,
-  matchLegs,
-  summLegsOf,
-} from "../summ-sweep/match.js";
+import { matchLegs, summLegsOf } from "../summ-sweep/match.js";
 import {
   DEPOSIT_TOPIC,
   TRANSFER_TOPIC,
@@ -502,37 +499,5 @@ describe("matchLegs", () => {
       "row",
       "symbol",
     ]);
-  });
-
-  it("gives a row entered by hand the hash of the transaction at its time", () => {
-    const legs = [
-      leg({}),
-      leg({ hash: `0x${"cd".repeat(32)}`, timestamp: 1, amount: 7n }),
-    ];
-    const manual = summRow({
-      hash: "abc-manual",
-      incoming: [{ amount: "12345.67890123", symbol: "HEX" }],
-    });
-    const lost = summRow({ hash: "def-manual", timestamp: 5 });
-
-    const [found, notFound, onChain] = attachManualRows(
-      [manual, lost, summRow({})],
-      legs,
-    );
-
-    assert.equal(found.hash, HASH);
-    assert.equal(notFound.hash, "def-manual");
-    assert.equal(onChain.hash, HASH);
-  });
-
-  it("picks, among transactions at a row's time, the one with its amount", () => {
-    const other = `0x${"cd".repeat(32)}`;
-    const legs = [leg({}), leg({ hash: other, amount: 7n })];
-    const manual = summRow({
-      hash: "abc-manual",
-      incoming: [{ amount: "0.00000007", symbol: "HEX" }],
-    });
-
-    assert.equal(attachManualRows([manual], legs)[0].hash, other);
   });
 });

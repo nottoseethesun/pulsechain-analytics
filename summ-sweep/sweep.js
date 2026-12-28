@@ -10,15 +10,20 @@
  * 9mm V3 position is read from the position manager's events in its
  * receipt (`summ-sweep/liquidity-events.js`), split into principal and
  * fees (`summ-sweep/positions.js`), and reconciled with Summ
- * (`summ-sweep/splits.js`). The legs and parts Summ lacks become
- * rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
+ * (`summ-sweep/splits.js`). By the owner's rule of 2026-12-22, a row the
+ * owner entered by hand in Summ counts as missing: it is left out of the
+ * match, so the legs of the transaction it stands for are booked like any
+ * Summ lacks, and it is listed with that transaction
+ * (`rowsEnteredByHand`, `summ-sweep/match.js`). The legs and parts Summ
+ * lacks become rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
  * missing price are listed (`summ-sweep/missing-prices.js`), and the
  * rows whose matched legs are of a token Summ prints alike with another
  * are checked for which of them Summ holds (`summ-sweep/token-check.js`).
  * What it gives back is what a sweep acts on: the splits to fix in Summ,
  * the rows for the csv (the fixes' income rows and the gaps' rows), the
- * questions for the owner, Summ's legs no leg matched, the rows with a
- * missing price, the rows with a leg Summ holds as the wrong token and
+ * questions for the owner, Summ's legs no leg matched, the rows entered by
+ * hand, the rows with a missing price, the rows with a leg Summ holds as
+ * the wrong token and
  * those whose legs only `inspect_transaction` can tell apart, and every
  * problem it found. A withdrawal
  * the position manager paid as PLS is one of the problems, since the
@@ -57,13 +62,14 @@ import { decimalText } from "./amounts.js";
 import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
 import { liquidityRecords } from "./liquidity-events.js";
-import { attachManualRows, matchLegs, summLegsOf } from "./match.js";
+import { matchLegs, rowsEnteredByHand, summLegsOf } from "./match.js";
 import { missingPrices } from "./missing-prices.js";
 import { csvSymbolOf, ownerLists } from "./owner-lists.js";
 import { owedWhenRangeBegan } from "./owed.js";
 import { collectedNftIds, splitCollects } from "./positions.js";
 import { PLS_DECIMALS } from "./rows.js";
 import { sortSplits } from "./splits.js";
+import { enteredByHand } from "./summ-results.js";
 import { checkTokens } from "./token-check.js";
 
 /**
@@ -222,7 +228,9 @@ function receivedIn(history, chain) {
  *   its transactions, in seconds since 1970
  * @returns {Promise<object>} `history`; `records`, the liquidity events
  *   of each transaction the wallet sent to the position manager, by hash;
- *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`; `fixes`,
+ *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`;
+ *   `enteredByHand`, the rows entered by hand, each with the hash of the
+ *   transaction it stands for, or null; `fixes`,
  *   the splits to fix in Summ; `rows`, for the csv; `questions`, for the
  *   owner; `missingPrices`, the rows Summ marks with a missing price;
  *   `tokenFixes` and `tokenUnsettled`, from `checkTokens`; and `problems`
@@ -236,7 +244,8 @@ export async function sweepWallet(paced, sweep) {
   };
   const lists = ownerLists(sweep.owner);
   const history = await readHistory(paced, { ...sweep, wallet, chain });
-  const summRows = attachManualRows(sweep.summRows, history.legs);
+  const byHand = rowsEnteredByHand(sweep.summRows, history.legs);
+  const summRows = sweep.summRows.filter((row) => !enteredByHand(row));
   const summLegs = summLegsOf(summRows, wallet);
   const whole = matchLegs(history.legs, summLegs, lists.summSymbols);
   const order = history.sent
@@ -299,6 +308,7 @@ export async function sweepWallet(paced, sweep) {
     problems,
     records,
     summRows,
+    byHand,
     syncedTo: sweep.syncedTo,
     lists,
     chain,
@@ -308,6 +318,7 @@ export async function sweepWallet(paced, sweep) {
     records,
     unmatched,
     summUnmatched: parts.summUnmatched,
+    enteredByHand: byHand,
     fixes: sorted.fixes,
     rows: sortRows([...sorted.rows, ...gaps.rows]),
     questions: gaps.questions,

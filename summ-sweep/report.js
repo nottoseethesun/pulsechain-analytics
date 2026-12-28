@@ -4,7 +4,9 @@
  *
  * What: the report lists what a sweep found, for Claude to act on: the
  * splits to fix in Summ, the legs and parts Summ lacks, the questions for
- * the owner, Summ's legs no chain leg matched, the rows Summ marks with a
+ * the owner, Summ's legs no chain leg matched, the rows entered by hand,
+ * each with the transaction it stands for and each leg's Ignore In or
+ * Ignore Out, the rows Summ marks with a
  * missing price, the rows with a leg Summ holds as the wrong one of two
  * tokens it prints alike, the rows whose legs of such tokens only Summ's
  * `inspect_transaction` can tell apart, and the problems, after the
@@ -12,7 +14,11 @@
  * the wallet.
  *
  * How: a Summ leg is written as its row's ids and category, with its
- * amount and symbol as Summ prints them. A BigInt is written as decimal
+ * amount and symbol as Summ prints them. A row entered by hand is written
+ * with the hash of the transaction it stands for, or null, Summ's own hash
+ * of it, its ids, its time in seconds since 1970 and its category, and
+ * each of its legs with the `trade` it is to be set to: `ignoreIn` for a
+ * leg in, `ignoreOut` for one out. A BigInt is written as decimal
  * text, json having no BigInt, a Map as an object and a Set as a list.
  *
  * Fit: `summ-sweep/command-line.js` writes the text `reportText` gives,
@@ -62,6 +68,28 @@ function reportOf(result, range) {
       hash: leg.hash,
       direction: leg.direction,
       ...summ(leg),
+    })),
+    enteredByHand: result.enteredByHand.map(({ row, hash }) => ({
+      hash,
+      summHash: row.hash,
+      actionId: row.actionId,
+      transactionIds: row.transactionIds,
+      timestamp: row.timestamp,
+      category: row.category,
+      legs: [
+        ...row.incoming.map(({ amount, symbol }) => ({
+          direction: "in",
+          amount,
+          symbol,
+          trade: "ignoreIn",
+        })),
+        ...row.outgoing.map(({ amount, symbol }) => ({
+          direction: "out",
+          amount,
+          symbol,
+          trade: "ignoreOut",
+        })),
+      ],
     })),
     missingPrices: result.missingPrices,
     tokenFixes: result.tokenFixes,

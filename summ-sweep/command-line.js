@@ -9,7 +9,8 @@
  * crypto-price-fetchers' Summ csv utility, the one way such a file is
  * made, and a report, as json (`summ-sweep/report.js`), of the splits to
  * fix in Summ, the legs Summ lacks, the questions for the owner about the
- * legs no rule books, Summ's legs no leg matched, the rows with a missing
+ * legs no rule books, Summ's legs no leg matched, the rows entered by hand,
+ * the rows with a missing
  * price, the rows with a leg Summ holds as the wrong one of two tokens it
  * prints alike, those whose legs only `inspect_transaction` can tell
  * apart, and the problems found.
@@ -115,7 +116,9 @@ Summ csv utility; the report, as json, lists the splits to fix in Summ (a
 leg holding a withdrawal's principal and fees together, its principal
 alone not booked as Remove liquidity, or its fees alone not booked as
 Income), the legs Summ lacks, the questions about the legs no rule books,
-Summ's legs no leg matched, the rows Summ marks with a missing price, the
+Summ's legs no leg matched, the rows entered by hand in Summ, each with the
+transaction it stands for, whose legs the csv holds instead, the rows Summ
+marks with a missing price, the
 rows with a leg Summ holds as the wrong one of two tokens it prints alike,
 the rows whose legs of such tokens only Summ's inspect_transaction can tell
 apart, and the problems found. Neither is written over without --replace,
@@ -140,7 +143,8 @@ runs from 2026-10-01 05:00:00 UTC to 2026-11-01 04:59:59 UTC. The saved
 pages of Summ's results must hold the rows of that span and no others,
 so work it out before saving them: a transaction of the span they lack
 is written in the csv as one Summ lacks, which, imported, puts it in
-Summ twice, and a row from outside it is reported as matching no leg.
+Summ twice, and a row from outside it is reported as matching no leg,
+or, one entered by hand, as standing for no transaction.
 
 --summ-synced-to is the day of Summ's newest sync of the wallet, from the
 list of syncs of Summ's connector. A date says no more, so the run takes
