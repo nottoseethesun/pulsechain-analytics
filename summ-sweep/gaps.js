@@ -11,7 +11,11 @@
  *
  * - A row's description says how much of its transaction Summ holds:
  *   nothing (bucket B), or only its gas, as an approval, or any other
- *   part (bucket A).
+ *   part (bucket A). A row entered by hand that stands for the
+ *   transaction is no part Summ holds, by the owner's rule of 2026-12-22:
+ *   the description says the csv replaces it, its legs to be set to
+ *   Ignore In or Ignore Out once the csv is imported, and a transaction
+ *   Summ holds only so is bucket D.
  * - The gas of a transaction the wallet sent and Summ holds nothing of
  *   goes on its first row, and on no other, so Summ counts it once.
  * - A transaction the wallet sent, that Summ holds nothing of, and that
@@ -41,20 +45,30 @@ import { groupBy } from "./group-by.js";
 import { BLOCKCHAIN, PLS, PLS_DECIMALS, withGas } from "./rows.js";
 import { timeText } from "./times.js";
 
+/** What a row says of the row entered by hand that it replaces. */
+const REPLACES_BY_HAND =
+  "which this row replaces: once the csv is imported, that row's legs are set to Ignore In or Ignore Out.";
+
 /**
  * How much of a transaction Summ holds, as a row's description says it.
  *
  * @param {string[]|undefined} categories - The categories of Summ's rows
- *   of it; `undefined` when Summ holds none
+ *   of it, rows entered by hand left out; `undefined` when Summ holds none
+ * @param {boolean} [byHand] - Whether a row entered by hand stands for it
  * @returns {string} The text
  */
-function holdText(categories) {
+function holdText(categories, byHand = false) {
   if (categories === undefined)
-    return "Bucket B: Summ holds nothing of this transaction.";
+    return byHand
+      ? `Bucket D: Summ holds this transaction only as a row entered by hand, ${REPLACES_BY_HAND}`
+      : "Bucket B: Summ holds nothing of this transaction.";
+  const also = byHand
+    ? ` Summ also holds a row of it entered by hand, ${REPLACES_BY_HAND}`
+    : "";
   const unique = [...new Set(categories)].sort();
   if (unique.length === 1 && unique[0] === "approval")
-    return "Bucket A: Summ holds only this transaction's gas, as an approval.";
-  return `Bucket A: Summ holds part of this transaction, as ${unique.join(", ")}.`;
+    return `Bucket A: Summ holds only this transaction's gas, as an approval.${also}`;
+  return `Bucket A: Summ holds part of this transaction, as ${unique.join(", ")}.${also}`;
 }
 
 /**
@@ -130,15 +144,16 @@ function legless(sent, flow, wallet) {
  *
  * @param {{rows: object[], questions: object[]}} found - The rows, each
  *   with the log index it sorts by, and the questions
- * @param {object} context - `categories`, of Summ's rows of it; `flow`,
- *   its PLS, when the wallet sent it; `later`, the note of a transaction
- *   later than the start of the day of Summ's newest sync, which the run
- *   takes that sync not to have read, or `null`
+ * @param {object} context - `categories`, of Summ's rows of it; `byHand`,
+ *   whether a row entered by hand stands for it; `flow`, its PLS, when
+ *   the wallet sent it; `later`, the note of a transaction later than the
+ *   start of the day of Summ's newest sync, which the run takes that sync
+ *   not to have read, or `null`
  * @returns {{rows: object[], questions: object[]}} The rows, in the order
  *   of their logs, and the questions
  */
-function finish(found, { categories, flow, later }) {
-  const hold = holdText(categories);
+function finish(found, { categories, byHand, flow, later }) {
+  const hold = holdText(categories, byHand);
   const rows = [...found.rows]
     .sort((a, b) => a.order - b.order)
     .map(({ row }) => ({
@@ -206,7 +221,11 @@ function byHash(items, hashOf) {
  * @param {Map<string, object>} gaps.records - The liquidity events of
  *   each transaction the wallet sent to the position manager
  *   (`summ-sweep/liquidity-events.js`), by hash
- * @param {object[]} gaps.summRows - Summ's rows of the wallet
+ * @param {object[]} gaps.summRows - Summ's rows of the wallet, the rows
+ *   entered by hand left out
+ * @param {Array<{row: object, hash: ?string}>} [gaps.byHand] - The rows
+ *   entered by hand, each with the hash of the transaction it stands for,
+ *   or null (`rowsEnteredByHand`, `summ-sweep/match.js`)
  * @param {number} gaps.syncedTo - The start of the day of Summ's newest
  *   sync of the wallet, up to which the run takes the sync to have read
  *   its transactions, in seconds since 1970
@@ -221,6 +240,9 @@ export function rowsForGaps(gaps) {
   const wallet = getAddress(gaps.wallet);
   const env = { wallet, lists: gaps.lists, chain };
   const summByHash = byHash(gaps.summRows, (row) => row.hash);
+  const byHandHashes = new Set(
+    (gaps.byHand ?? []).map((one) => one.hash).filter((hash) => hash !== null),
+  );
   const laterNote = (timestamp) =>
     timestamp > syncedTo
       ? ` It is later than ${timeText(syncedTo)} UTC, the start of the day this run was given for Summ's newest sync of the wallet, so its gas is left off, for Summ's sync to bring.`
@@ -251,6 +273,7 @@ export function rowsForGaps(gaps) {
     );
     const done = finish(found, {
       categories: summByHash.get(hash)?.map((row) => row.category),
+      byHand: byHandHashes.has(hash),
       flow,
       later: laterNote(legs[0].timestamp),
     });

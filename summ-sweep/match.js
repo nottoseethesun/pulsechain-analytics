@@ -43,23 +43,26 @@ import { PLS } from "./rows.js";
 import { enteredByHand } from "./summ-results.js";
 
 /**
- * Gives each row the owner entered by hand in Summ the hash of the
- * transaction it stands for.
+ * The rows the owner entered by hand in Summ, each with the transaction it
+ * stands for.
  *
  * A row entered by hand carries no transaction hash: Summ's hash ends in
  * `-manual`. It stands for the transaction whose block has the row's time,
  * when one transaction does; when more than one does, for the one with a
- * leg of an amount the row holds, when one does. Otherwise it keeps its
- * own hash, so it matches no leg and is listed with Summ's unmatched legs.
+ * leg of an amount the row holds, when one does; otherwise for none. By
+ * the owner's rule of 2026-12-22, such a row counts as missing: the sweep
+ * leaves it out of the match, so the legs of its transaction are booked
+ * like any Summ lacks, and lists it, for its legs to be set to Ignore In
+ * or Ignore Out once the csv is imported.
  *
  * @param {object[]} rows - Summ's rows
  * @param {object[]} legs - The chain's token legs
- * @returns {object[]} The rows, each row entered by hand with the hash of
- *   its transaction where one is found
+ * @returns {Array<{row: object, hash: ?string}>} Each row entered by
+ *   hand, with the hash of the transaction it stands for, or null when no
+ *   transaction is found
  */
-export function attachManualRows(rows, legs) {
-  return rows.map((row) => {
-    if (!enteredByHand(row)) return row;
+export function rowsEnteredByHand(rows, legs) {
+  return rows.filter(enteredByHand).map((row) => {
     const sameTime = legs.filter((leg) => leg.timestamp === row.timestamp);
     const hashes = [...new Set(sameTime.map((leg) => leg.hash))];
     const amounts = [...row.incoming, ...row.outgoing].map(
@@ -72,9 +75,9 @@ export function attachManualRows(rows, legs) {
           amounts.some((amount) => summHolds(leg.amount, leg.decimals, amount)),
       ),
     );
-    if (hashes.length === 1) return { ...row, hash: hashes[0] };
-    if (holding.length === 1) return { ...row, hash: holding[0] };
-    return row;
+    if (hashes.length === 1) return { row, hash: hashes[0] };
+    if (holding.length === 1) return { row, hash: holding[0] };
+    return { row, hash: null };
   });
 }
 

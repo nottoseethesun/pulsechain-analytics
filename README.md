@@ -710,7 +710,8 @@ It needs three things:
   a transaction of the span the pages lack is booked as missing from
   Summ, which, imported, puts it in Summ a second time, and a row from
   outside the span is listed in the report among Summ's legs no chain leg
-  matched, and among the rows with a missing price, when Summ marks it
+  matched, or, one you entered by hand, among the rows entered by hand,
+  standing for no transaction, and among the rows with a missing price, when Summ marks it
   so, as one the wallet did not send. The page tool's summary gives the
   earliest and latest rows' times, in UTC, to check against the span
   ([summ-pages.js](#summ-pagesjs-1)). The pages are saved to files a page

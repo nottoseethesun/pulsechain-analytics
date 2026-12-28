@@ -462,7 +462,8 @@ as one of the range, and checks no row's time against it, so the pages
 must hold the span's rows and no others
 ([summ-sweep.js](../README.md#summ-sweepjs-1) says how to save them): a
 row from outside it matches no leg, and is listed among Summ's legs no
-chain leg matched, while a transaction of the span the pages lack is
+chain leg matched, or, one entered by hand, among the rows entered by
+hand, standing for no transaction, while a transaction of the span the pages lack is
 booked as one Summ lacks. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
 last day ends after that block runs up to it, and the run says so, since
@@ -539,11 +540,16 @@ lower case.
 in or out. A transfer between two of the owner's wallets is one row
 holding both sides, so only the swept wallet's side counts. A row entered
 by hand carries no transaction's hash, only one Summ makes up, ending in
-`-manual`, so it takes the hash of the transaction whose legs have its
-time, when one transaction does, and, when more than one does, of the
-only one with a leg of an amount the row holds. A row neither finds
-keeps Summ's hash, matches no leg, and is listed among Summ's legs no
-chain leg matched. PLS is left out of both sides, since gas and PLS moves are the
+`-manual`. By the owner's rule of 2026-12-22, such a row counts as
+missing: the match leaves it out (`rowsEnteredByHand`), so the legs of
+the transaction it stands for are booked like any Summ lacks, each of
+their rows saying it replaces the row entered by hand, and the report
+lists the row (`enteredByHand`), with the `trade` each of its legs is to
+be set to once the csv is imported: `ignoreIn` for a leg in, `ignoreOut`
+for one out. The transaction it stands for is the one whose legs have
+its time, when one transaction does, and, when more than one does, the
+only one with a leg of an amount the row holds; a row neither finds
+stands for none, and is listed with no hash. PLS is left out of both sides, since gas and PLS moves are the
 history's flows of PLS rather than token legs.
 
 A chain leg matches a Summ leg of the same transaction, direction and
@@ -745,10 +751,14 @@ three facts about the transaction as a whole:
 - **How much of it Summ holds**, in the description, by the buckets of
   the owner's skill for missing transactions: nothing (bucket B);
   only its gas, as an approval (bucket A); or part of it, named by the
-  categories Summ gave that part (bucket A).
+  categories Summ gave that part (bucket A). A row entered by hand that
+  stands for the transaction is no part Summ holds
+  ([Legs and the Match](#legs-and-the-match)): the description says this
+  row replaces it, its legs to be set to Ignore In or Ignore Out once the
+  csv is imported, and a transaction Summ holds only so is bucket D.
 - **Its gas**: when the wallet sent the transaction and Summ holds nothing
-  of it, its gas goes on its first row, and on no other, so Summ counts it
-  once. When the transaction has no row, only questions, its questions
+  of it, or only a row entered by hand, its gas goes on its first row, and
+  on no other, so Summ counts it once. When the transaction has no row, only questions, its questions
   say so.
 - **Summ's sync**: the run is given the day of Summ's newest sync of the
   wallet (`--summ-synced-to`), a date in UTC, the time zone Summ must be
@@ -801,7 +811,10 @@ neither over a file already there without `--replace`:
 - **The report**, as json, written by `report.js`: the fixes, each with
   the ids Summ gave its leg; the legs and parts Summ lacks; the
   questions, each with its legs and the reason no rule books them; Summ's
-  legs no chain leg matched; the rows with a missing price
+  legs no chain leg matched; the rows entered by hand (`enteredByHand`),
+  each with the transaction it stands for, or none, and each leg's
+  Ignore In or Ignore Out ([Legs and the Match](#legs-and-the-match));
+  the rows with a missing price
   (`missingPrices`), each with the leg most likely unpriced; the rows
   with a leg Summ holds as the wrong one of two tokens it prints alike
   (`tokenFixes`), and those whose legs only `inspect_transaction` can

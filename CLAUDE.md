@@ -158,6 +158,12 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   questions for the legs no rule books: Claude makes the fixes through
   Summ's connector, and puts the questions to the owner
   ([The Summ Sweep](docs/architecture.md#the-summ-sweep)).
+- A row the owner entered by hand in Summ, with no transaction hash,
+  counts as missing (the owner's rule of 2026-12-22): the sweep books the
+  legs of the transaction it stands for in the csv, and its report lists
+  the row, for Claude to set each of its legs to Ignore In or Ignore Out
+  once the owner has imported the csv, on the owner's yes
+  ([Legs and the Match](docs/architecture.md#legs-and-the-match)).
 - The day of Summ's newest sync of a wallet, which `--summ-synced-to`
   takes, is the user's to give: the user manages Summ's syncs, by the
   steps of [summ-sweep.js](README.md#summ-sweepjs-1), and Claude does
