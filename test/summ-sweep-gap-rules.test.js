@@ -35,6 +35,29 @@ import {
 /** A row of Summ's, so a transaction's rows carry no gas. */
 const HELD = (n) => [summRowOf(n, "approval")];
 
+/** A made-up collection of NFTs, in EIP-55's mixed case. */
+const BADGE = getAddress(`0x${"c3".repeat(20)}`);
+
+/**
+ * A leg of one NFT of `BADGE`, received in the first transaction from
+ * `OTHER` unless a test sets otherwise.
+ *
+ * @param {number} id - The NFT's id, and its log's index
+ * @param {object} [changes] - The values to set
+ * @returns {object} The leg
+ */
+function badgeLeg(id, changes = {}) {
+  return gapLeg({
+    logIndex: id,
+    token: BADGE,
+    symbol: "BADGE",
+    decimals: 0,
+    amount: 1n,
+    nftId: BigInt(id),
+    ...changes,
+  });
+}
+
 describe("the rules of a position's transactions", () => {
   it("books a deposit and the position's NFT, with the gas on the first row", () => {
     const legs = [
@@ -264,6 +287,25 @@ describe("the rules of wraps, spam, the owner's wallets and income", () => {
     ]);
     assert.match(rows[0].description, / It adds up 2 legs of NAMED\. /);
   });
+
+  it("books the NFTs of one collection that one transaction moved, to or from one address, as one row of their count", () => {
+    const mine = getAddress(`0x${"ab".repeat(20)}`);
+    const legs = [1, 2, 3].map((id) =>
+      badgeLeg(id, { direction: "out", counterparty: mine }),
+    );
+
+    const { rows, questions } = runGaps({
+      legs,
+      summRows: HELD(0),
+      owner: { ownWallets: { [mine]: "Cold storage" } },
+    });
+
+    assert.deepEqual(questions, []);
+    assert.deepEqual(rows.map(brief), [
+      ["send", "BADGE", 3n, WALLET, mine, BADGE],
+    ]);
+    assert.match(rows[0].description, / It adds up 3 NFTs of BADGE\. /);
+  });
 });
 
 describe("the questions", () => {
@@ -324,6 +366,38 @@ describe("the questions", () => {
     assert.deepEqual(
       questions.map((one) => one.legs[0].amountText),
       ["1 TKN", "1 TKN", "1 TKN", "1 TKN", "1 9MM-V3-POS", "1 TKN", null, null],
+    );
+  });
+
+  it("asks one question about the NFTs of one collection that one transaction moved, to or from one address, and one about each position's NFT", () => {
+    const position = { token: PM, symbol: "9MM-V3-POS" };
+    const legs = [
+      badgeLeg(1, { counterparty: ZERO }),
+      badgeLeg(2, { counterparty: ZERO }),
+      badgeLeg(3, { counterparty: ZERO }),
+      badgeLeg(4),
+      badgeLeg(5),
+      badgeLeg(6, position),
+      badgeLeg(7, position),
+    ];
+
+    const { rows, questions } = runGaps({ legs, summRows: HELD(0) });
+
+    assert.deepEqual(rows, []);
+    assert.deepEqual(
+      questions.map((one) => [one.reason, one.legs.map((leg) => leg.nftId)]),
+      [
+        [
+          "3 NFTs minted to the wallet, not in a transaction it sent to the position manager",
+          [1n, 2n, 3n],
+        ],
+        [
+          "2 NFTs received from an address on none of the owner's lists",
+          [4n, 5n],
+        ],
+        ["an NFT received from an address on none of the owner's lists", [6n]],
+        ["an NFT received from an address on none of the owner's lists", [7n]],
+      ],
     );
   });
 

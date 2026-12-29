@@ -23,15 +23,12 @@
  * A Transfer of 0 tokens, or a Deposit or Withdrawal of 0, moves nothing,
  * so it gives no leg either: a transaction the wallet sent with no other
  * leg is then one that moved no token (`summ-sweep/gaps.js`), and one
- * another wallet sent is nothing of this wallet's. On 2026-12-28 a sweep
- * read an eICSA transfer of 0 tokens, from another of the owner's wallets,
- * as a leg Summ lacked, and the Summ csv utility refused the row of 0
- * booked for it. A Transfer from the wallet to itself is a
- * leg out and a leg in. Each leg carries its token's symbol and decimals,
- * from `tokenFacts`, or `null` for each its contract did not give, and
- * its block's time; an NFT's decimals are 0. Its addresses, the token's
- * and the counterparty's, are in EIP-55's mixed case, and its hash in
- * lower case.
+ * another wallet sent is nothing of this wallet's. A Transfer from the
+ * wallet to itself is a leg out and a leg in. Each leg carries its
+ * token's symbol and decimals, from `tokenFacts`, or `null` for each its
+ * contract did not give, and its block's time; an NFT's decimals are 0.
+ * Its addresses, the token's and the counterparty's, are in EIP-55's
+ * mixed case, and its hash in lower case.
  *
  * Fit: `summ-sweep/match.js` matches these legs with Summ's.
  */

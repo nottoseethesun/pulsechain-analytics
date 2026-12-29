@@ -47,8 +47,12 @@
  * of a token without its decimals or a symbol a csv can carry, whose other
  * legs go through the other rules.
  * The other legs Summ lacks are gathered token by token: the legs of one
- * token, one direction and one NFT id become one row, as the skill
- * allows, and the row says how many legs it adds up.
+ * token and one direction become one row, as the skill allows, and the
+ * row says how many legs it adds up. The NFTs of one collection that the
+ * transaction moved in one direction, to or from one address, become one
+ * row, or one question, of their count, as Summ holds such a batch as one
+ * amount; a 9mm V3 position's NFT stays alone, by its id, as each is a
+ * position of its own (`groupKey`).
  *
  * Fit: `summ-sweep/gaps.js` runs `transactionGaps` on each transaction
  * with legs Summ lacks, then adds what all the rows of a transaction
@@ -527,21 +531,23 @@ const RULES = Object.freeze([
 ]);
 
 /**
- * Why no rule settles the legs of one token, one direction and one NFT
- * id in a transaction.
+ * Why no rule settles a group of legs of a transaction.
  *
- * @param {object} leg - The first of them
- * @returns {string} The reason
+ * @param {object} group - The legs gathered: `first` and `legs`
+ * @returns {string} The reason, which counts the NFTs of a batch
  */
-function reasonOf(leg) {
+function reasonOf(group) {
+  const leg = group.first;
   if (leg.nftId !== undefined) {
+    const nfts =
+      group.legs.length === 1 ? "an NFT" : `${group.legs.length} NFTs`;
     if (leg.counterparty === ZERO)
       return leg.direction === "out"
-        ? "an NFT burned, not in a transaction the wallet sent to the position manager"
-        : "an NFT minted to the wallet, not in a transaction it sent to the position manager";
+        ? `${nfts} burned, not in a transaction the wallet sent to the position manager`
+        : `${nfts} minted to the wallet, not in a transaction it sent to the position manager`;
     return leg.direction === "out"
-      ? "an NFT sent to an address on none of the owner's lists"
-      : "an NFT received from an address on none of the owner's lists";
+      ? `${nfts} sent to an address on none of the owner's lists`
+      : `${nfts} received from an address on none of the owner's lists`;
   }
   if (leg.counterparty === ZERO)
     return leg.direction === "out"
@@ -553,19 +559,35 @@ function reasonOf(leg) {
 }
 
 /**
- * Gathers legs Summ lacks: each part of a split coin alone, and the
- * other legs by token, direction and NFT id.
+ * The key of the group in which a leg Summ lacks is gathered: each part of
+ * a split coin alone; a 9mm V3 position's NFT alone, by its id, as each is
+ * a position of its own; any other NFT by its collection, direction and
+ * counterparty, so the NFTs a transaction moved to or from one address are
+ * one batch; and any other leg by its token and direction.
+ *
+ * @param {object} leg - The leg
+ * @param {object} env - The wallet, the owner's lists and the chain
+ * @returns {string} The key
+ */
+function groupKey(leg, env) {
+  if (leg.part !== undefined) return `${leg.part} ${leg.token}`;
+  if (leg.nftId === undefined) return `${leg.direction} ${leg.token}`;
+  return leg.token === env.chain.positionManager
+    ? `${leg.direction} ${leg.token} #${leg.nftId}`
+    : `${leg.direction} ${leg.token} ${leg.counterparty}`;
+}
+
+/**
+ * Gathers legs Summ lacks into groups, by `groupKey`.
  *
  * @param {object[]} gaps - The legs
+ * @param {object} env - The wallet, the owner's lists and the chain
  * @returns {object[]} The groups: `first`, `legs` and `amount`
  */
-function gather(gaps) {
+function gather(gaps, env) {
   const groups = new Map();
   for (const leg of gaps) {
-    const key =
-      leg.part === undefined
-        ? `${leg.direction} ${leg.token} ${leg.nftId ?? ""}`
-        : `${leg.part} ${leg.token}`;
+    const key = groupKey(leg, env);
     const group = groups.get(key) ?? { first: leg, legs: [], amount: 0n };
     group.legs.push(leg);
     group.amount += leg.amount;
@@ -601,10 +623,10 @@ function bookGroup(group, transaction, env) {
     if (booked === undefined) continue;
     if (booked.question !== undefined)
       return { question: question(group.legs, booked.question, env) };
+    const count = group.legs.length;
+    const units = leg.nftId === undefined ? "legs" : "NFTs";
     const summed =
-      group.legs.length > 1
-        ? ` It adds up ${group.legs.length} legs of ${symbol}.`
-        : "";
+      count > 1 ? ` It adds up ${count} ${units} of ${symbol}.` : "";
     return {
       row: {
         order: leg.logIndex,
@@ -619,7 +641,7 @@ function bookGroup(group, transaction, env) {
       },
     };
   }
-  return { question: question(group.legs, reasonOf(leg), env) };
+  return { question: question(group.legs, reasonOf(group), env) };
 }
 
 /**
@@ -644,7 +666,7 @@ export function transactionGaps(transaction, env) {
       : swapRows(transaction, swap, env);
   const rest = transaction.gaps.filter((leg) => !swapped.booked.has(leg));
   const result = { rows: swapped.rows, questions: swapped.questions };
-  for (const group of gather(rest)) {
+  for (const group of gather(rest, env)) {
     const booked = bookGroup(group, transaction, env);
     if (booked.row !== undefined) result.rows.push(booked.row);
     else result.questions.push(booked.question);

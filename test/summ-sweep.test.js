@@ -478,6 +478,34 @@ describe("matchLegs", () => {
     );
   });
 
+  it("adds up the NFTs of one collection a transaction moved, which Summ holds as one leg of their count", () => {
+    const badge = ethers.getAddress(`0x${"c3".repeat(20)}`);
+    const legs = [1, 2, 3].map((id) =>
+      leg({
+        logIndex: id,
+        token: badge,
+        symbol: "BADGE",
+        decimals: 0,
+        amount: 1n,
+        nftId: BigInt(id),
+        counterparty: ethers.ZeroAddress,
+      }),
+    );
+    const summLegs = summLegsOf(
+      [summRow({ incoming: [{ amount: "3", symbol: "BADGE" }] })],
+      WALLET,
+    );
+
+    const result = matchLegs(legs, summLegs, new Map());
+
+    assert.deepEqual(result.unmatched, []);
+    assert.deepEqual(result.summUnmatched, []);
+    assert.deepEqual(
+      legs.map((one) => result.matches.get(one).amount),
+      ["3", "3", "3"],
+    );
+  });
+
   it("leaves out of a later match the Summ legs an earlier one used, without changing them", () => {
     const summLegs = summLegsOf(
       [summRow({ incoming: [{ amount: "1", symbol: "HEX" }] })],

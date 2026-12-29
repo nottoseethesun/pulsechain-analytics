@@ -2,10 +2,7 @@
  * Tests for the Summ sweep's transfers of 0 tokens: `tokenLegs`
  * (`summ-sweep/legs.js`) and the whole sweep (`summ-sweep/sweep.js`). A
  * Transfer of 0 tokens, or a Deposit or Withdrawal of 0 of the wrapped
- * coin, moves nothing, so it gives no leg. On 2026-12-28 a sweep of a
- * year of one wallet read an eICSA transfer of 0 tokens, which another of
- * the owner's wallets had sent it, as a leg Summ lacks; the Summ csv
- * utility refused the row of 0 it booked, so the run wrote nothing.
+ * coin, moves nothing, so it gives no leg.
  * @module test/summ-sweep-zero-transfers.test
  *
  * The wallets, hashes and tokens are those of `helpers/summ-sweep-case.js`,
