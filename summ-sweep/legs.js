@@ -20,7 +20,13 @@
  * amount in a topic, so it gives no leg, nor does a Transfer log of any
  * other shape, as a contract that follows neither standard can emit:
  * `oddTransferLogs` lists each, with why, for the sweep to report.
- * A Transfer from the wallet to itself is a
+ * A Transfer of 0 tokens, or a Deposit or Withdrawal of 0, moves nothing,
+ * so it gives no leg either: a transaction the wallet sent with no other
+ * leg is then one that moved no token (`summ-sweep/gaps.js`), and one
+ * another wallet sent is nothing of this wallet's. On 2026-12-28 a sweep
+ * read an eICSA transfer of 0 tokens, from another of the owner's wallets,
+ * as a leg Summ lacked, and the Summ csv utility refused the row of 0
+ * booked for it. A Transfer from the wallet to itself is a
  * leg out and a leg in. Each leg carries its token's symbol and decimals,
  * from `tokenFacts`, or `null` for each its contract did not give, and
  * its block's time; an NFT's decimals are 0. Its addresses, the token's
@@ -106,7 +112,7 @@ export function oddTransferLogs(logs, tokens) {
 }
 
 /**
- * The legs one log makes for the wallet.
+ * The legs one log makes for the wallet: none for a log of 0 tokens.
  *
  * @param {object} log - The log
  * @param {string} wallet - The wallet
@@ -125,12 +131,14 @@ function legsOfLog(log, wallet, wrappedCoin, facts) {
   const topic = log.topics[0].toLowerCase();
   if (topic === DEPOSIT_TOPIC || topic === WITHDRAWAL_TOPIC) {
     if (!sameAddress(token, wrappedCoin)) return [];
+    const amount = BigInt(log.data);
+    if (amount === 0n) return [];
     const deposit = topic === DEPOSIT_TOPIC;
     return [
       {
         ...at,
         direction: deposit ? "in" : "out",
-        amount: BigInt(log.data),
+        amount,
         counterparty: token,
         wrap: deposit ? "deposit" : "withdrawal",
       },
@@ -143,6 +151,7 @@ function legsOfLog(log, wallet, wrappedCoin, facts) {
   const moved = nft
     ? { amount: 1n, nftId: BigInt(log.topics[3]) }
     : { amount: BigInt(log.data) };
+  if (moved.amount === 0n) return [];
   const legs = [];
   if (sameAddress(from, wallet))
     legs.push({ ...at, ...moved, direction: "out", counterparty: to });
