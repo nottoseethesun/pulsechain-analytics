@@ -522,13 +522,9 @@ move it cannot read. A Transfer of 0 tokens, or a wrap or unwrap of 0,
 moves nothing, so it gives no leg and nothing is reported: a transaction
 the wallet sent with no other leg is then one that moved no token, whose
 gas is a Fee row when Summ holds nothing of it, and one another wallet
-sent is nothing of the wallet's. On 2026-12-28 a sweep of a year of one
-wallet read an eICSA transfer of 0 tokens, sent it by another of the
-owner's wallets, as a leg Summ lacked, and the Summ csv utility refused
-the row of 0 booked for it, so the run wrote nothing. A
-leg's time is its block's: the search for the wallet's transactions has
-already read the block of each one the wallet sent, so the sweep reads
-only the other blocks the logs name.
+sent is nothing of the wallet's. A leg's time is its block's: the search
+for the wallet's transactions has already read the block of each one the
+wallet sent, so the sweep reads only the other blocks the logs name.
 
 Every address the sweep keeps, on a leg, a Summ row or the owner's lists,
 is held in EIP-55's mixed case, as LP Ranger holds them: ethers'
@@ -561,12 +557,15 @@ history's flows of PLS rather than token legs.
 
 A chain leg matches a Summ leg of the same transaction, direction and
 token whose amount holds the leg's amount, one leg to one first, then the
-chain's legs of one token added up against one Summ leg. A token is known
-in Summ by its contract's symbol in capitals, or, where Summ's symbol for
-it differs, by the symbols the owner's settings list for it. A token
-whose contract gave no decimals matches nothing, since its amount cannot
-be read as a figure, and neither does one whose contract gave no symbol
-and that the settings leave out. What is left on each
+chain's legs of one token added up against one Summ leg. An NFT is a leg
+of 1: Summ prints one NFT's quantity as 1 or as 0, either of which
+matches it, and the NFTs of one collection that a transaction moved as
+one amount, their count, which their legs match once added up. A token
+is known in Summ by its contract's symbol in capitals, or, where Summ's
+symbol for it differs, by the symbols the owner's settings list for it.
+A token whose contract gave no decimals matches nothing, since its
+amount cannot be read as a figure, and neither does one whose contract
+gave no symbol and that the settings leave out. What is left on each
 side is a gap: a chain leg Summ lacks, or a Summ leg the chain does not
 show.
 
@@ -747,8 +746,12 @@ a transfer from the wallet to itself, a coin of a collect the sweep could not sp
 a coin the position manager paid that no collect in the transaction
 accounts for, and a swap's token whose legs Summ lacks, in and out, add
 up to nothing.
-The legs of one token, one direction and one NFT id make one row, and the
-row says how many legs it adds up.
+The legs of one token and one direction make one row, and the row says
+how many legs it adds up. The NFTs of one collection that the
+transaction moved in one direction, to or from one address, make one
+row, or one question, of their count, as Summ holds such a batch as one
+amount; a 9mm V3 position's NFT stays alone, by its id, as each is a
+position of its own.
 
 #### What Every Row of a Transaction Shares
 

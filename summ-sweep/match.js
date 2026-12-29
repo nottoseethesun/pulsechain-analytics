@@ -25,8 +25,10 @@
  * and only the wallet's side is its. Within a transaction and a direction, each leg is
  * matched to one of Summ's amounts first; then the legs of one token left
  * over are added up and matched to one amount, as Summ holds a swap
- * routed through more than one pool as one amount. Summ prints an NFT's
- * quantity as 1 or as 0, and either matches it. PLS, which moves without
+ * routed through more than one pool as one amount. An NFT is a leg of 1:
+ * Summ prints one NFT's quantity as 1 or as 0, and either matches it, and
+ * the NFTs of one collection that a transaction moved as one amount, their
+ * count, which their legs match once added up. PLS, which moves without
  * a log, is left out on both sides. A Summ leg matches one leg, or one
  * sum, only: each match returns the Summ legs it used, and a later match
  * of other legs takes them, so it leaves them out.
@@ -163,7 +165,7 @@ function matchGroup(legs, pool, symbolsOf, used) {
   }
   const paired = new Set(pairs.map(([leg]) => leg));
   const left = groupBy(
-    legs.filter((leg) => !paired.has(leg) && leg.nftId === undefined),
+    legs.filter((leg) => !paired.has(leg)),
     (leg) => leg.token,
   );
   for (const group of left.values()) {
