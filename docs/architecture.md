@@ -518,7 +518,14 @@ decimals may be an ERC-20 that puts its amount in a topic, so it gives no
 leg, nor does a Transfer log of any other shape, as a contract that
 follows neither standard can emit: the sweep reports each among its
 problems, with its transaction and why, since the history then holds a
-move it cannot read. A
+move it cannot read. A Transfer of 0 tokens, or a wrap or unwrap of 0,
+moves nothing, so it gives no leg and nothing is reported: a transaction
+the wallet sent with no other leg is then one that moved no token, whose
+gas is a Fee row when Summ holds nothing of it, and one another wallet
+sent is nothing of the wallet's. On 2026-12-28 a sweep of a year of one
+wallet read an eICSA transfer of 0 tokens, sent it by another of the
+owner's wallets, as a leg Summ lacked, and the Summ csv utility refused
+the row of 0 booked for it, so the run wrote nothing. A
 leg's time is its block's: the search for the wallet's transactions has
 already read the block of each one the wallet sent, so the sweep reads
 only the other blocks the logs name.

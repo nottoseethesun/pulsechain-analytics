@@ -6,6 +6,7 @@
  * tool and the sorting of the withdrawals' splits,
  * `summ-sweep-positions.test.js` the split itself,
  * `summ-sweep-by-hand.test.js` the rows entered by hand,
+ * `summ-sweep-zero-transfers.test.js` the transfers of 0 tokens,
  * `summ-sweep-run.test.js` the whole sweep, and
  * `summ-sweep-command.test.js` its command line.
  * @module test/summ-sweep.test
