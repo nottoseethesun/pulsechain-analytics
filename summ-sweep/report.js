@@ -3,8 +3,13 @@
  * @module summ-sweep/report
  *
  * What: the report lists what a sweep found, for Claude to act on: the
- * splits to fix in Summ, the legs and parts Summ lacks, the questions for
- * the owner, Summ's legs no chain leg matched, the tokens the bridge from
+ * splits to fix in Summ, the legs of V2 pools, farms and the calls the
+ * object of farms and staking pools books that Summ books in the wrong
+ * category, each with the category to set (`summ-sweep/categories.js`),
+ * the errors, each call that paid the wallet what the object does not
+ * book, with its transactions, for the owner's log journal to be read for
+ * (`summ-sweep/farms-and-staking-pools.js`), the legs and parts Summ lacks, the
+ * questions for the owner, Summ's legs no chain leg matched, the tokens the bridge from
  * Ethereum brought the wallet, each paired with Summ's Bridge row of it
  * (`summ-sweep/bridges.js`), the rows entered by hand,
  * each with the transaction it stands for and each leg's Ignore In or
@@ -68,6 +73,11 @@ function reportOf(result, range) {
       ...fix,
       summ: summ(summLeg),
     })),
+    categoryFixes: result.categoryFixes.map(({ summLeg, ...fix }) => ({
+      ...fix,
+      summ: summ(summLeg),
+    })),
+    errors: result.errors,
     unmatched: result.unmatched.map(({ split: _split, ...leg }) => leg),
     questions: result.questions,
     summUnmatched: result.summUnmatched.map((leg) => ({

@@ -360,14 +360,19 @@ describe("walletSentTransactions", () => {
     standInWalletChain({
       latest: 1000,
       blocks: {
-        10: { transactions: [transaction(0), transaction(1, { value: 5n })] },
+        10: {
+          transactions: [
+            transaction(0),
+            transaction(1, { value: 5n, data: "0xE2BBB158000000000000" }),
+          ],
+        },
         500: { transactions: [transaction(2, { status: 0 })] },
         600: { transactions: [transaction(9, { from: OTHER })] },
         777: { transactions: [transaction(3, { to: WALLET })] },
       },
     });
 
-  it("finds every transaction the wallet sent, those that moved nothing included", async () => {
+  it("finds every transaction the wallet sent, those that moved nothing included, each with the selector of the function it called", async () => {
     const sent = await walletSentTransactions(
       unpaced(chain()),
       WALLET,
@@ -391,7 +396,9 @@ describe("walletSentTransactions", () => {
       nonce: 1,
       to: POOL,
       value: 5n,
+      selector: "0xe2bbb158",
     });
+    assert.equal(sent[0].selector, null);
   });
 
   it("reads no block of a span whose counts are the same at both ends", async () => {

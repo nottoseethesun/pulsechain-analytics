@@ -17,7 +17,11 @@
  * (`rowsEnteredByHand`, `summ-sweep/match.js`). Each token the bridge from
  * Ethereum brought the wallet is paired with Summ's Bridge row of it,
  * which Summ holds under the Ethereum transaction's hash
- * (`summ-sweep/bridges.js`). The legs and parts Summ
+ * (`summ-sweep/bridges.js`). Each leg of a deposit into a V2 pool or a
+ * withdrawal from one, or of a farm's, gets the role it is booked by
+ * (`summ-sweep/pool-roles.js`), and each such leg Summ holds is checked
+ * for the category its role takes (`summ-sweep/categories.js`). The legs
+ * and parts Summ
  * lacks become rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
  * missing price are listed (`summ-sweep/missing-prices.js`), and the
  * rows whose matched legs are of a token Summ prints alike with another
@@ -26,7 +30,8 @@
  * the rows for the csv (the fixes' income rows and the gaps' rows), the
  * questions for the owner, Summ's legs no leg matched, the bridges paired,
  * the rows entered by
- * hand, the rows with a missing price, the rows with a leg Summ holds as
+ * hand, the legs of pools and farms Summ books in the wrong category, the
+ * rows with a missing price, the rows with a leg Summ holds as
  * the wrong token and
  * those whose legs only `inspect_transaction` can tell apart, and every
  * problem it found. A withdrawal
@@ -67,6 +72,11 @@ import { walletCoinInflows } from "../wallet-history/coin-inflows.js";
 import { traceLane } from "../wallet-history/trace-lane.js";
 import { decimalText } from "./amounts.js";
 import { pairBridges } from "./bridges.js";
+import { checkCategories } from "./categories.js";
+import {
+  callErrors,
+  farmsAndStakingPoolsBookings,
+} from "./farms-and-staking-pools.js";
 import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
 import { liquidityRecords } from "./liquidity-events.js";
@@ -74,6 +84,7 @@ import { matchLegs, rowsEnteredByHand, summLegsOf } from "./match.js";
 import { missingPrices } from "./missing-prices.js";
 import { csvSymbolOf, ownerLists } from "./owner-lists.js";
 import { owedWhenRangeBegan } from "./owed.js";
+import { poolRoles } from "./pool-roles.js";
 import { collectedNftIds, splitCollects } from "./positions.js";
 import { QUIET } from "./progress.js";
 import { PLS_DECIMALS } from "./rows.js";
@@ -261,8 +272,14 @@ function receivedIn(history, chain) {
  *   that its Bridge row in Summ may be made, `spanBlocks`, `batchSize`,
  *   `traceSpacingMs`
  * @param {object} sweep.owner - The owner's settings, which
- *   `summ-sweep/owner-lists.js` reads: his own wallets, his spam and
+ *   `summ-sweep/owner-lists.js` reads: the owner's own wallets, spam and
  *   income tokens, and each token's symbols in Summ and in a csv
+ * @param {Object} sweep.farmsAndStakingPools - The object of farms and
+ *   staking pools, built from the owner's log journal: the booking,
+ *   `income` or `createdProperty`, of what each call paid the wallet, by
+ *   contract, then by selector (`summ-sweep/farms-and-staking-pools.js`);
+ *   `{}` books no call. Without it, or with a problem its schema finds,
+ *   the sweep throws before it reads the chain
  * @param {object[]} sweep.summRows - Summ's rows for the wallet, from
  *   `parseSummResults`
  * @param {Map<string, Set<string>>} [sweep.byToken] - The rows each
@@ -282,11 +299,17 @@ function receivedIn(history, chain) {
  *   with the leg of Summ's Bridge row it pairs with, as `{leg, summLeg}`;
  *   `enteredByHand`, the rows entered by hand, each with the hash of the
  *   transaction it stands for, or null; `fixes`,
- *   the splits to fix in Summ; `rows`, for the csv; `questions`, for the
+ *   the splits to fix in Summ; `categoryFixes`, the legs of V2 pools and
+ *   farms and of the calls the object of farms and staking pools books
+ *   that Summ books in the wrong category, from `checkCategories`;
+ *   `errors`, each call that paid the wallet what the object does not
+ *   book, from `callErrors` (`summ-sweep/farms-and-staking-pools.js`);
+ *   `rows`, for the csv; `questions`, for the
  *   owner; `missingPrices`, the rows Summ marks with a missing price;
  *   `tokenFixes` and `tokenUnsettled`, from `checkTokens`; and `problems`
  */
 export async function sweepWallet(paced, sweep) {
+  const bookings = farmsAndStakingPoolsBookings(sweep.farmsAndStakingPools);
   const wallet = getAddress(sweep.wallet);
   const chain = {
     ...sweep.chain,
@@ -307,6 +330,8 @@ export async function sweepWallet(paced, sweep) {
   const summRows = sweep.summRows.filter((row) => !enteredByHand(row));
   const summLegs = summLegsOf(summRows, wallet);
   const whole = matchLegs(history.legs, summLegs, lists.summSymbols);
+  const roles = poolRoles(history, wallet, bookings);
+  const categories = checkCategories({ roles, matches: whole.matches });
   const order = history.sent
     .filter((one) => sameAddress(one.to, chain.positionManager))
     .map((one) => one.hash.toLowerCase());
@@ -375,6 +400,7 @@ export async function sweepWallet(paced, sweep) {
     splits,
     problems,
     records,
+    roles,
     summRows,
     byHand,
     syncedTo: sweep.syncedTo,
@@ -390,6 +416,8 @@ export async function sweepWallet(paced, sweep) {
     bridges: bridges.pairs,
     enteredByHand: byHand,
     fixes: sorted.fixes,
+    categoryFixes: categories.categoryFixes,
+    errors: callErrors(roles, gaps.questions),
     rows: sortRows([...sorted.rows, ...gaps.rows]),
     questions: gaps.questions,
     missingPrices: missingPrices(summRows, history.own),
@@ -401,6 +429,7 @@ export async function sweepWallet(paced, sweep) {
       ...history.oddLogs.map(oddLogProblem),
       ...tokens.problems,
       ...bridges.problems,
+      ...categories.problems,
     ],
   };
 }

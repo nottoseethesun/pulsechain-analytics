@@ -42,6 +42,7 @@ describe("sweepWallet", () => {
     const chain = sweepChain();
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      farmsAndStakingPools: {},
       wallet: WALLET.toLowerCase(),
       fromBlock: 1,
       toBlock: 100,
@@ -147,6 +148,7 @@ describe("sweepWallet", () => {
     });
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      farmsAndStakingPools: {},
       wallet: WALLET,
       fromBlock: 1,
       toBlock: 100,
@@ -219,6 +221,7 @@ describe("sweepWallet", () => {
     });
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      farmsAndStakingPools: {},
       wallet: WALLET,
       fromBlock: 1,
       toBlock: 100,
@@ -265,6 +268,7 @@ describe("sweepWallet", () => {
     const chain = sweepChain({ 9: [ONE, 0n] }, records);
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      farmsAndStakingPools: {},
       wallet: WALLET,
       fromBlock: 1,
       toBlock: 100,
@@ -311,6 +315,7 @@ describe("sweepWallet", () => {
     });
 
     const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      farmsAndStakingPools: {},
       wallet: WALLET,
       fromBlock: 1,
       toBlock: 100,
@@ -339,6 +344,7 @@ describe("sweepWallet", () => {
 
     await assert.rejects(
       sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+        farmsAndStakingPools: {},
         wallet: WALLET,
         fromBlock: 1,
         toBlock: 100,
@@ -349,5 +355,35 @@ describe("sweepWallet", () => {
       }),
       /changed in a way no payment explains, in blocks 50/,
     );
+  });
+
+  it("throws before it asks the chain anything when it is given no object of farms and staking pools, or one that fails its check", async () => {
+    const asked = [];
+    const paced = {
+      ask: (method) => {
+        asked.push(method);
+        throw new Error("the chain was asked");
+      },
+    };
+    const sweep = (farmsAndStakingPools) =>
+      sweepWallet(paced, {
+        farmsAndStakingPools,
+        wallet: WALLET,
+        fromBlock: 1,
+        toBlock: 100,
+        chain: CHAIN,
+        owner: { summSymbols: {}, csvSymbols: {} },
+        summRows: [],
+        syncedTo: SYNCED_TO,
+      });
+
+    await assert.rejects(sweep(undefined), {
+      message:
+        "The sweep needs farmsAndStakingPools, the object built from the owner's log journal that books what each call of a staking pool, a farm or a mint paid the wallet, as income or createdProperty: {} books none.",
+    });
+    await assert.rejects(sweep({ [TKN]: { "0xe2bbb158": "Income" } }), {
+      message: `farmsAndStakingPools → ${TKN}.0xe2bbb158 must be income or createdProperty; it is "Income"`,
+    });
+    assert.deepEqual(asked, []);
   });
 });

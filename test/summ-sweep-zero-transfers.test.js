@@ -67,6 +67,7 @@ function sweepOne(sent) {
     blocks: { 10: { transactions: [sent] } },
   });
   return sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+    farmsAndStakingPools: {},
     wallet: WALLET,
     fromBlock: 1,
     toBlock: 100,

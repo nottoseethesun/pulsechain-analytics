@@ -34,6 +34,7 @@ Two companion references sit alongside this one:
     - [Amounts as Summ Prints Them](#amounts-as-summ-prints-them)
     - [Tokens Summ Prints Alike](#tokens-summ-prints-alike)
   - [Withdrawals from Positions](#withdrawals-from-positions)
+  - [V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)
   - [Rows for What Summ Lacks](#rows-for-what-summ-lacks)
     - [The Rules](#the-rules)
     - [What Every Row of a Transaction Shares](#what-every-row-of-a-transaction-shares)
@@ -283,7 +284,8 @@ keeps:
    such as one that only sent PLS, which moves without a log (item 3), or
    only approved, whose Approval log item 1 does not read; one that
    reverted; and one that cancelled another by sending nothing to the
-   wallet itself.
+   wallet itself. Each keeps the selector of the function it called, the
+   first 4 bytes of its data, which the block read holds.
 3. **PLS of the wallet's own transactions, from receipts and traces**
    (`receipts.js`, `coin-flows.js`). PLS moves without a log. A
    transaction's receipt gives its gas, and its value is the PLS it sent;
@@ -401,7 +403,9 @@ wallets' transactions itself. Its record of a wallet can lack moves the
 chain holds. And it holds a withdrawal from a 9mm V3 position in one of
 two ways: as two legs per coin, the principal and the fees apart, or as
 one leg per coin, the principal and the fees together, which books the
-fees as liquidity removed rather than as income. `summ-sweep/` compares a
+fees as liquidity removed rather than as income. It can hold every leg
+of a deposit into a V2 pool, or of a farm's, under a category the owner
+does not book it in. `summ-sweep/` compares a
 wallet's history, read from the chain alone
 ([A Wallet's History](#a-wallets-history)), with Summ's rows of the
 wallet. It says what to fix in Summ, writes rows for
@@ -443,7 +447,7 @@ are saved to files, in the examples in `summ-sweep/input/`
 ([Files on Disk](engineering.md#files-on-disk) lists the sweep's folders
 and what git keeps of them). The sweep takes every row the pages hold
 as Summ's, the rows Summ hides among them, so the pages are saved with
-the hidden rows ([summ-sweep.js](../README.md#summ-sweepjs-1) says
+the hidden rows ([summ-sweep.js](../summ-sweep/README.md#run) says
 why). The page tool checks a set
 of saved pages and copies it into `summ-sweep/input/`
 ([The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)),
@@ -469,14 +473,14 @@ since each compares counts, not rows: a row the change moved off both
 pages is then missing from the set, and its legs would be booked again as
 ones Summ lacks. So the wallet is neither synced in Summ nor its rows
 edited from the first page saved until the sweep has run
-([summ-sweep.js](../README.md#summ-sweepjs-1)).
+([summ-sweep.js](../summ-sweep/README.md#run)).
 The range runs from the start of its first day to the start of the day
 after its last, both in the range's time zone, which the run says, with
 the span in UTC; its blocks run from the first block of the first day to
 the last block of the last. The sweep takes every row of the saved pages
 as one of the range, and checks no row's time against it, so the pages
 must hold the span's rows and no others
-([summ-sweep.js](../README.md#summ-sweepjs-1) says how to save them): a
+([summ-sweep.js](../summ-sweep/README.md#run) says how to save them): a
 row from outside it matches no leg, and is listed among Summ's legs no
 chain leg matched, or, one entered by hand, among the rows entered by
 hand, standing for no transaction, while a transaction of the span the pages lack is
@@ -744,6 +748,123 @@ counted as WPLS, places the coins on their sides, but it has no token
 leg to match, so the sweep reports it as a problem, whether it holds
 principal or fees alone.
 
+### V2 Pools, Farms and Yields
+
+A V2 pool, such as 9mm's V2 pools or PulseX's, holds two coins, and its
+share is an ERC-20 token of the pool's own, its LP token
+([docs/glossary.md](glossary.md)). A deposit sends the pool both coins,
+and the pool mints LP tokens to the depositor; a withdrawal hands the
+pool back its LP tokens, which it burns, and it pays out its coins. A
+farm takes a token, often a pool's LP token, and pays rewards in another
+for the time it holds it, and a staking pool or a mint pays a yield of
+its own. The owner books each leg of them, by the owner's log journal and
+answers, as the table gives, with the type of its row in a
+csv and Summ's category of it, the value its connector sets as a leg's
+`trade`:
+
+| What the leg did | Its row | Summ's category |
+| --- | --- | --- |
+| A coin sent to a V2 pool | Add Liquidity | `addLiquidity` |
+| The LP token the pool mints to the wallet | Receive LP Token | `receivingLiquidityProviderToken` |
+| The LP token handed back to the pool | Return LP Token | `returningLiquidityProviderToken` |
+| A coin the pool pays out | Remove Liquidity | `removeLiquidity` |
+| A token sent to a farm | Staking Deposit | `stakingDeposit` |
+| The token a farm hands back | Staking Withdrawal | `stakingWithdrawal` |
+| A yield, such as a farm's rewards, as Income | Income | `income` |
+| A yield, as Created Property | Staking Withdrawal | `stakingWithdrawal` |
+| A token sent in a call that pays a yield | Staking Deposit | `stakingDeposit` |
+
+A V2 pool pays its fees within the coins it pays out, so all of a
+withdrawal's coins are Remove Liquidity, and none is split out as
+Income, as a 9mm V3 position's fees are
+([Withdrawals from Positions](#withdrawals-from-positions)).
+
+A yield, such as a farm's rewards, the end of a stake or a mint off one,
+is Income, taxed as the wallet receives it, or Created Property, taxed
+only when it is disposed of, which the owner books as Staking
+Withdrawal, as Summ holds the end of a HEX stake, its yield within the
+stake handed back. Neither the chain nor the token can say which: one
+token can be either, as HDRN minted off a HEX stake is Created Property
+while HDRN's staking pays Income. Nor can Summ's categories, as every
+staking pool, farm and mint works its own way. The owner's Crypto
+Transaction Log Journal, a document kept by hand, marks which,
+transaction by transaction. A yield is paid in a call of a contract's,
+the function the wallet's transaction called, which the first 4 bytes of
+the transaction's data name, its selector, so the journal's mark of one
+transaction holds for each of that contract's transactions of that call.
+
+The object of farms and staking pools holds the marks
+(`farms-and-staking-pools.js`): each contract, and the booking of what
+each of its calls pays the wallet, `income` or `createdProperty`, by the
+call's selector, which Claude builds from the journal and keeps up to
+date (the owner's decision of 2026-12-30). The sweep is given it as a
+json file, by `--farms-and-staking-pools`, or, from a program, as
+`sweepWallet`'s `farmsAndStakingPools`, and cannot run without it:
+without it, or with one that fails its check, the sweep stops before it
+reads the chain. `{}`, which books no call, will do. In a transaction the
+wallet sent whose call the object books, each token leg that no pool or
+farm gave a role is the call's: a leg in is booked as the object books
+the call, and a leg out is a Staking Deposit, so no such transaction is
+a swap. A token the wallet received in a call the object does not book,
+that no other rule books, is a question, and the call an error: the
+report lists each such call once (`errors`), with its transactions, for
+the journal to be read for, and the run prints each as a warning.
+
+1. `pool-events.js` reads the events of V2 pools and farms from the
+   receipt of each transaction the wallet sent, a receipt the history
+   read already, so no endpoint is asked again. Each event is known by
+   its first topic, the keccak256 of its signature, and by its shape: the
+   number of its topics and of the 32-byte words of its data. A pool logs
+   Mint for a deposit and Burn for a withdrawal, and with each, Sync,
+   which states the coins it holds after it; a Mint or a Burn counts only
+   when the same contract logs a Sync too, as every V2 pool does. A Burn
+   names the receiver of the coins: the wallet, or a router that passes
+   them on, as one does that unwraps the pool's WPLS into PLS, so its
+   record names the tokens the pool paid that receiver too. A farm in the
+   manner of SushiSwap's MasterChef, which most farms copy, logs Deposit,
+   Withdraw, EmergencyWithdraw, which hands the token back and pays no
+   rewards, or Harvest, each naming the user, the farm's pool and the
+   amount; only those that name the wallet count.
+2. `pool-roles.js` gives each of the wallet's legs in such a transaction
+   its role. A pool that logged a Mint and minted its LP token to the
+   wallet took a deposit: that leg is Receive LP Token, and each leg out
+   to the pool is Add Liquidity. A pool that logged a Burn, and to which
+   the wallet sent its LP token, paid a withdrawal: that leg is Return LP
+   Token, and each leg in from the pool, or from the Burn's receiver of a
+   token the pool paid it, is Remove Liquidity. In a transaction the
+   wallet sent to a farm that logged an event naming the wallet, each leg
+   out to the farm is a Staking Deposit, when the farm logged a Deposit of
+   more than 0; the leg in from the farm of the amount a Withdraw or an
+   EmergencyWithdraw states is a Staking Withdrawal; and every other leg
+   in from the farm is its rewards, booked as the object of farms and
+   staking pools books the farm's call, or a question, and the call an
+   error, when it does not list the call.
+   When no leg in holds a
+   withdrawal's amount, as when a farm keeps a fee of it, the withdrawal
+   cannot be told from the rewards, so each leg in from the farm is a
+   question. The PLS a router wraps for a deposit, or unwraps and pays out
+   for a withdrawal, and any PLS a farm pays, moves without a log, so the
+   rows give its amount in their descriptions, and the csv holds no row
+   for it. A leg of an NFT, and any leg none of these fits, has no role,
+   and goes to the other rules ([The Rules](#the-rules)).
+3. `categories.js` checks the category of each leg with a role that Summ
+   holds. The match pairs a leg with Summ's leg of the same token,
+   direction and amount, whatever Summ's category, so Summ's sync can hold
+   every leg of a farm's deposit and book it as a trade of the LP token
+   for the reward. Summ's pages print one category for a row, its Action
+   Category, and Summ makes a row of the legs of one category, or of a
+   group of its own, which its connector lists with the categories:
+   `provide-liquidity-trade`, of a deposit's coins and its LP token,
+   `remove-liquidity-trade`, of a withdrawal's, and `stake-deposit-group`
+   and `stake-withdrawal-group`, of staking. So a role passes its own
+   category and its group's. A leg Summ books in any other category is a
+   fix (`categoryFixes`), with the category to set, which Claude makes
+   through Summ's connector, on the owner's yes. A leg Summ ignores, as
+   Ignore In or Ignore Out, is left alone, as ignoring a leg is the
+   owner's choice, and so is a leg the sweep asks about. One of Summ's
+   legs that holds the sum of legs of two roles, which no one category
+   books, is reported as a problem.
+
 ### Rows for What Summ Lacks
 
 What Summ lacks, once the match and the splits are done, is the legs and
@@ -776,31 +897,47 @@ that fits a leg books it:
    The PLS a deposit paid the position manager, less what the manager
    handed back, moves without a log, so the deposit's rows give its amount
    in their descriptions, and the csv holds no row for it.
-3. **Wrapping PLS**: the WPLS in is Swap in; unwrapping, the WPLS out is
+3. **A leg of a V2 pool, a farm, or a call that pays a yield**, in a
+   transaction the wallet sent: the booking of its role
+   ([V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)), Add
+   Liquidity and Receive LP Token for a deposit into a V2 pool, Return LP
+   Token and Remove Liquidity for a withdrawal from one, Staking Deposit
+   and Staking Withdrawal for a farm's, and, for a yield, such as a farm's
+   rewards, a stake's end or a mint, Income, or Created Property, as
+   Staking Withdrawal, as the object of farms and staking pools books the
+   call that paid it, with a Staking Deposit for a token sent in the
+   call.
+4. **Wrapping PLS**: the WPLS in is Swap in; unwrapping, the WPLS out is
    Swap out. The PLS side moves without a log, so it has no row.
-4. **A swap**: a transaction the wallet sent in which one asset, a token
+5. **A swap**: a transaction the wallet sent in which one asset, a token
    or PLS, went out and one other came in, counting every leg the wallet
    has in it, matched or not, and the PLS it sent and was handed back.
    Each token's legs Summ lacks are added up, in less out: a Buy row when
    more came in, a Sell row when more went out. A transaction with more
    than one asset on a side, such as adding liquidity to a pool of two
    tokens, is no swap here, and its legs go to the other rules.
-5. **A token on the owner's list of spam**, coming in: Spam.
-6. **A token the bridge from Ethereum brought the wallet** that no
+6. **A token on the owner's list of spam**, coming in: Spam.
+7. **A token the bridge from Ethereum brought the wallet** that no
    Bridge row of Summ's pairs with
    ([Bridges from Ethereum](#bridges-from-ethereum)): Bridge In, from
    the zero address for a token the mediator minted, or from the
    mediator for one it handed back, whose description says to check the
    wallet's Ethereum account in Summ for the Bridge Out of it.
-7. **A token from or to one of the owner's other wallets**: Receive or
+8. **A token from or to one of the owner's other wallets**: Receive or
    Send, with the wallet's name in the description.
-8. **A token on the owner's list of income tokens**, coming in: Income.
+9. **A token the wallet received in a transaction it sent, whose call
+   the object of farms and staking pools does not book**: a question,
+   with the call, and the call an error, as only the owner's log journal
+   says whether a yield is Income or Created Property.
+10. **A token on the owner's list of income tokens**, coming in: Income.
+   Rule 9 takes every such token of a transaction the wallet sent, so
+   this rule books only those of transactions it did not send.
 
 The swap rule looks at the whole transaction, every leg the wallet has
 in it, so it is tried on a transaction before the other rules are tried
 on its legs. It takes no transaction to the position manager, none with
-an NFT and none that wraps or unwraps PLS, so rules 1 to 3 come first in
-effect, and a token on the spam list that comes in as a swap's other side
+a leg of a V2 pool or a farm, none with an NFT and none that wraps or
+unwraps PLS, so rules 1 to 4 come first in effect, and a token on the spam list that comes in as a swap's other side
 is booked as a Buy, as the owner's skill books the incoming side of a
 swap. Nor does it take a transaction with a leg whose token lacks its
 decimals or a symbol a csv can carry: that leg is a question, and the
@@ -809,13 +946,18 @@ spam list that came in is booked as Spam.
 
 Every other leg is a question: a token or an NFT sent to or received
 from an address on none of the owner's lists, a token or an NFT burned
-or minted outside a transaction the wallet sent to the position manager,
-a transfer from the wallet to itself, a coin of a collect the sweep could not split,
-a coin the position manager paid that no collect in the transaction
-accounts for, and a swap's token whose legs Summ lacks, in and out, add
-up to nothing.
+or minted outside a transaction the wallet sent to the position manager
+or a V2 pool's deposit, a transfer from the wallet to itself, a coin of
+a collect the sweep could not split, a coin the position manager paid
+that no collect in the transaction accounts for, a token a farm paid
+when the sweep cannot tell its withdrawal from its rewards, a farm's
+rewards or any token received in a call the object of farms and staking
+pools does not book, and a swap's token whose legs Summ lacks, in and
+out, add up to nothing.
 The legs of one token and one direction make one row, and the row says
-how many legs it adds up. The NFTs of one collection that the
+how many legs it adds up; the legs of a pool or a farm are kept apart by
+their roles, so a farm's withdrawal and its rewards of one token make
+two rows. The NFTs of one collection that the
 transaction moved in one direction, to or from one address, make one
 row, or one question, of their count, as Summ holds such a batch as one
 amount; a 9mm V3 position's NFT stays alone, by its id, as each is a
@@ -890,7 +1032,16 @@ in a third, in the system's temp folder:
   `--replace`, removes the csv already at its path, whose rows, of the
   run before, may already be in Summ.
 - **The report**, as json, written by `report.js`: the fixes, each with
-  the ids Summ gave its leg; the legs and parts Summ lacks; the
+  the ids Summ gave its leg; the legs of V2 pools and farms Summ books in
+  the wrong category, and of the calls the object of farms and staking
+  pools books (`categoryFixes`), each with its leg, the category
+  to set (`trade`), its name in Summ's app (`label`), the description a
+  row of it would carry (`booking`) and Summ's leg
+  ([V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)); the errors
+  (`errors`), each call that paid the wallet what the object of farms and
+  staking pools does not book, with what is wrong (`message`), the
+  contract, the call's selector and the hashes of its transactions, by
+  time; the legs and parts Summ lacks; the
   questions, each with its legs and the reason no rule books them; Summ's
   legs no chain leg matched; the bridges from Ethereum (`bridges`), each
   a token the bridge brought the wallet, with its hash, time, token,
@@ -972,7 +1123,7 @@ crypto-price-fetchers, and run the same options through its own command,
 with the absolute paths of this run, each in single quotes, a quote in it
 written as `'\''`, so the shell takes it whole. The run ends with exit
 code 0, since its work is kept and the steps finish it.
-[Rows the Csv Utility Refuses](../README.md#rows-the-csv-utility-refuses)
+[Rows the Csv Utility Refuses](../summ-sweep/README.md#rows-the-csv-utility-refuses)
 gives the steps in full: how to keep the saved rows through a restart,
 find a refused row in them and fix it.
 
@@ -1095,7 +1246,7 @@ jobs a run:
   sweep (`connectorQueryOf`): the filter, its order and page size, and
   the hidden rows included, as the owner's skill for missing transactions
   asks and the sweep needs
-  ([summ-sweep.js](../README.md#summ-sweepjs-1) says why).
+  ([summ-sweep.js](../summ-sweep/README.md#run) says why).
 - **`--encode`** writes the link that shows a filter (`encodeLink`), with
   the order, page size and page `--sort`, `--count` and `--page` give,
   each written only when given, by name in the order the app writes them.
@@ -1150,7 +1301,9 @@ address in any letter case, a mixed case whose checksum fails among
 them. An object of settings refuses a key its schema does not name; the
 Summ sweep's `ownWallets`, `summSymbols` and `csvSymbols`, keyed by
 addresses, take any address as a key and refuse any other, and one
-address named twice in different letter cases. A file that is not JSON,
+address named twice in different letter cases. The sweep checks the
+object of farms and staking pools, keyed by contracts, the same way
+([V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)). A file that is not JSON,
 a key refused, or a value of the wrong kind stops the run, with every
 problem listed, one line each, as the ratio chart prints them for a
 `config.json` that sets `maxCandles` to 0 and a key it does not read,

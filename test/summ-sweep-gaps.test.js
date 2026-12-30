@@ -211,7 +211,10 @@ describe("swaps", () => {
         ],
         [hashOf(1), "sent to an address on none of the owner's lists"],
         [hashOf(1), "sent to an address on none of the owner's lists"],
-        [hashOf(1), "received from an address on none of the owner's lists"],
+        [
+          hashOf(1),
+          `the wallet received it in the call with no data of ${ROUTER}, which farms-and-staking-pools does not list: the owner's log journal says whether it is Income or Created Property`,
+        ],
       ],
     );
   });
@@ -220,7 +223,7 @@ describe("swaps", () => {
 describe("what all the rows of a transaction share", () => {
   it("says how much of it Summ holds, and puts gas only where Summ holds nothing", () => {
     const legs = [0, 1].map((n) => gapLeg({ n, counterparty: OTHER }));
-    const owner = { incomeTokens: [TKN] };
+    const owner = { ownWallets: { [OTHER]: "Savings" } };
 
     const { rows } = runGaps({
       legs,
@@ -249,7 +252,7 @@ describe("what all the rows of a transaction share", () => {
       summRows: [summRowOf(20, "trade")],
       // 2023-11-14 00:00:00 UTC, the start of the day of every transaction here
       syncedTo: TIME - 80_000,
-      owner: { incomeTokens: [TKN] },
+      owner: { ownWallets: { [OTHER]: "Savings" } },
     });
 
     assert.equal(rows.length, 1);
@@ -272,14 +275,14 @@ describe("what all the rows of a transaction share", () => {
         sentBy(10, { timestamp: start, succeeded: false }),
       ],
       syncedTo: start,
-      owner: { incomeTokens: [TKN] },
+      owner: { ownWallets: { [OTHER]: "Savings" } },
     });
 
     assert.deepEqual(questions, []);
     assert.deepEqual(
       rows.map((row) => [row.id, row.type]),
       [
-        [hashOf(9), "income"],
+        [hashOf(9), "receive"],
         [hashOf(10), "fee"],
       ],
     );

@@ -24,9 +24,15 @@
  * Ranger cannot change, so this is a second copy of that search rather
  * than an import.
  *
+ * Each transaction keeps the selector of the function it calls, the first
+ * 4 bytes of its data, which the block read holds, so no endpoint is asked
+ * for it.
+ *
  * Fit: a sweep of a wallet reads the gas each of these transactions paid
  * and the PLS it sent, and traces each for PLS handed back to the wallet
- * (`ownCoinFlows`, in `wallet-history/coin-flows.js`).
+ * (`ownCoinFlows`, in `wallet-history/coin-flows.js`); the Summ sweep
+ * books a farm's rewards by the call it was paid in
+ * (`summ-sweep/pool-roles.js`).
  */
 
 /**
@@ -42,6 +48,18 @@ export function sameAddress(a, b) {
     typeof b === "string" &&
     a.toLowerCase() === b.toLowerCase()
   );
+}
+
+/**
+ * The selector of the function a transaction calls: the first 4 bytes of
+ * its data, which name the function and the kinds of its arguments.
+ *
+ * @param {string} data - The transaction's data, as hex text
+ * @returns {string|null} The selector, `0x` and 8 hex digits in small
+ *   letters; `null` when the data is shorter, as a payment of PLS's is
+ */
+function selectorOf(data) {
+  return data.length >= 10 ? data.slice(0, 10).toLowerCase() : null;
 }
 
 /**
@@ -63,6 +81,7 @@ async function sentInBlock(paced, wallet, number) {
       nonce: transaction.nonce,
       to: transaction.to,
       value: transaction.value,
+      selector: selectorOf(transaction.data),
     }));
 }
 
@@ -105,7 +124,8 @@ async function halves(paced, wallet, { low, high, before, after }) {
  * @param {number} toBlock - The range's last block
  * @returns {Promise<Array<{hash: string, blockNumber: number,
  *   timestamp: number, nonce: number, to: (string|null),
- *   value: bigint}>>} The transactions
+ *   value: bigint, selector: (string|null)}>>} The transactions, each
+ *   with the selector of the function it calls
  */
 export async function walletSentTransactions(
   paced,

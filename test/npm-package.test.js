@@ -61,11 +61,21 @@ const READ_AT_RUN = Object.freeze([
   "summ-sweep/config-example.json",
 ]);
 
+/**
+ * The files a command's help names for its user to read: the shipped
+ * example of the object of farms and staking pools, which the Summ
+ * sweep's help names.
+ */
+const NAMED_BY_HELP = Object.freeze([
+  "summ-sweep/farms-and-staking-pools-example.json",
+]);
+
 /** The docs the package ships beside its README: each tool's README, and every file of docs/. */
 const TOOL_READMES = Object.freeze([
   "chart-price-ratio/README.md",
   "check-token-balance/README.md",
   "src/for-google-apps/check-token-balance/README.md",
+  "summ-sweep/README.md",
 ]);
 
 /** The scripts npm runs as it installs or packs a package. */
@@ -293,6 +303,7 @@ describe("the package on npm", () => {
           .map((file) => path.posix.normalize(file)),
       ]),
       ...READ_AT_RUN,
+      ...NAMED_BY_HELP,
       ...TOOL_READMES,
       ...keptFiles("docs"),
     ]);

@@ -6,14 +6,15 @@
  * What: `rowsForGaps` takes what the sweep has read by the time the match
  * is done: the wallet's legs, the transactions it sent and their PLS, the
  * legs and parts Summ lacks, the coins of collects, the records of the
- * transactions to the position manager, and Summ's rows. These builders make each from the values a test sets,
+ * transactions to the position manager, the roles of the legs in V2 pools
+ * and farms, and Summ's rows. These builders make each from the values a test sets,
  * with made-up wallets, tokens and hashes, every address in EIP-55's
  * mixed case, and `runGaps` fills in what a test leaves out: no Summ
  * rows, no collects, empty owner's lists, and, as the point Summ's sync
  * has read up to, a time after every transaction.
  *
- * Fit: `test/summ-sweep-gap-rules.test.js` and `test/summ-sweep-gaps.test.js`
- * use it.
+ * Fit: `test/summ-sweep-gap-rules.test.js`, `test/summ-sweep-gaps.test.js`
+ * and `test/summ-sweep-pools.test.js` use it.
  */
 
 import { ZeroAddress, getAddress } from "ethers";
@@ -97,10 +98,11 @@ export function gapLeg({ n = 0, ...changes }) {
  *
  * @param {number} n - The number of its hash, and of its second after
  *   `TIME`
- * @param {object} [changes] - `to`, and the values of its PLS to set
+ * @param {object} [changes] - `to`; `selector`, that of the function it
+ *   called, `null` unless set; and the values of its PLS to set
  * @returns {{sent: object, flow: object}} The transaction and its PLS
  */
-export function sentBy(n, { to = ROUTER, ...flow } = {}) {
+export function sentBy(n, { to = ROUTER, selector = null, ...flow } = {}) {
   return {
     sent: {
       hash: hashOf(n),
@@ -109,6 +111,7 @@ export function sentBy(n, { to = ROUTER, ...flow } = {}) {
       nonce: n,
       to,
       value: 0n,
+      selector,
     },
     flow: {
       hash: hashOf(n),
@@ -142,9 +145,10 @@ export function summRowOf(n, category) {
  * @param {object} input - `legs`, the wallet's; `gaps`, those Summ lacks,
  *   or else all the legs; `txs`, from `sentBy`; and, when set, `splits`,
  *   `problems`, `records`, `summRows`, `syncedTo`, the point Summ's sync
- *   has read up to, `owner`, the owner's settings, and `bridged`, the legs
+ *   has read up to, `owner`, the owner's settings, `bridged`, the legs
  *   the bridge from Ethereum brought that no Bridge row of Summ's pairs
- *   with
+ *   with, and `roles`, the roles of the legs in V2 pools and farms, by
+ *   hash, from `poolRoles`
  * @returns {{rows: object[], questions: object[]}} What it gives
  */
 export function runGaps(input) {
@@ -161,6 +165,7 @@ export function runGaps(input) {
     splits: input.splits ?? [],
     problems: input.problems ?? [],
     records: input.records ?? new Map(),
+    roles: input.roles ?? new Map(),
     summRows: input.summRows ?? [],
     syncedTo: input.syncedTo ?? SYNCED_TO,
     lists: ownerLists(input.owner ?? {}),

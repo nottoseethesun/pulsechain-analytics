@@ -258,6 +258,10 @@ party's.
   times what it paid for each unit above the block's **base fee**.
 - **Nonce**: the count of transactions an account has sent, which rises
   with each one it sends.
+- **Selector**: the first 4 bytes of the data of a transaction that calls
+  a contract, the start of the keccak256 of the signature of the function
+  it calls, such as `0xe2bbb158` for `deposit(uint256,uint256)`, by which
+  the contract knows the function.
 - **Receipt**: what the chain keeps of a transaction once it is in a
   block: whether it succeeded or **reverted**, stopped with every change
   it made undone and its gas still paid; the gas it used; and its
@@ -312,7 +316,14 @@ party's.
   9mm's V3 pools, as in Uniswap's, liquidity is held in
   **positions**, each an NFT that its **position manager**, a contract,
   mints; the position manager pays out what a position is owed, its fees
-  and the coins withdrawn from it, when its owner collects them. A
+  and the coins withdrawn from it, when its owner collects them. In a
+  **V2 pool**, as in Uniswap's version 2, such as 9mm's V2 pools and
+  **PulseX**'s, another exchange on PulseChain, the shares are an ERC-20
+  token of the pool's own, its **LP token** (the token of a liquidity
+  provider), which the pool mints to a depositor, and burns when the
+  depositor hands it back for the pool's coins. A **farm** is a contract
+  that takes a token, often a pool's LP token, and pays rewards in
+  another for the time it holds it. A
   service that lists pools, such as GeckoTerminal or Moralis, calls one
   of a pool's two tokens its **base token** and the other its **quote
   token**.
