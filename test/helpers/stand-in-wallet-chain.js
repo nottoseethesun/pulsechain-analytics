@@ -244,7 +244,12 @@ export function standInWalletChain(description) {
         number,
         timestamp: timeOf(number),
         prefetchedTransactions:
-          prefetch === true ? blockAt(number).transactions : [],
+          prefetch === true
+            ? blockAt(number).transactions.map((one) => ({
+                data: "0x",
+                ...one,
+              }))
+            : [],
       };
     },
     async getLogs(filter) {

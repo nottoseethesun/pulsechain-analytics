@@ -64,6 +64,7 @@ export function repo(owner = true) {
     path.join(top, "page-1.txt"),
     summPage({ page: 1, pages: 1, rows: summRows() }),
   );
+  fs.writeFileSync(path.join(top, "farms-and-staking-pools.json"), "{}");
   return top;
 }
 
@@ -170,6 +171,7 @@ export function argsFor(top, changes = {}) {
     "--end-date": "2023-11-14",
     "--summ-synced-to": "2023-11-15",
     "--summ-results": path.join(top, "page-1.txt"),
+    "--farms-and-staking-pools": path.join(top, "farms-and-staking-pools.json"),
     "--out": path.join(top, "rows.csv"),
     "--report": path.join(top, "report.json"),
     ...changes,

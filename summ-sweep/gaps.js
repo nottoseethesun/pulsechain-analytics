@@ -95,6 +95,25 @@ function feeRow(sent, flow, wallet, description) {
 }
 
 /**
+ * The call of a transaction the wallet sent, which the gap rules book a
+ * token received in it by (`summ-sweep/gap-rules.js`).
+ *
+ * @param {object|undefined} sent - The transaction, as the wallet sent it,
+ *   or `undefined` when the wallet did not send it
+ * @returns {{contract: (string|null), selector: (string|null)}|undefined}
+ *   Its contract, in EIP-55's mixed case, or `null` when it created one,
+ *   and the selector of the function it called; `undefined` when the
+ *   wallet did not send it
+ */
+function callOf(sent) {
+  if (sent === undefined) return undefined;
+  return {
+    contract: sent.to === null ? null : getAddress(sent.to),
+    selector: sent.selector,
+  };
+}
+
+/**
  * The rows or question of a transaction the wallet sent that moved no
  * token and that Summ holds nothing of.
  *
@@ -221,6 +240,9 @@ function byHash(items, hashOf) {
  * @param {Map<string, object>} gaps.records - The liquidity events of
  *   each transaction the wallet sent to the position manager
  *   (`summ-sweep/liquidity-events.js`), by hash
+ * @param {Map<string, Map<object, object>>} [gaps.roles] - The roles of
+ *   the legs of each transaction the wallet sent in V2 pools and farms,
+ *   by hash (`poolRoles`, `summ-sweep/pool-roles.js`); none by default
  * @param {object[]} gaps.summRows - Summ's rows of the wallet, the rows
  *   entered by hand left out
  * @param {Array<{row: object, hash: ?string}>} [gaps.byHand] - The rows
@@ -271,6 +293,8 @@ export function rowsForGaps(gaps) {
         record: gaps.records.get(hash),
         splits: splitsByHash.get(hash) ?? [],
         problem: problemByHash.get(hash)?.[0].problem,
+        roles: gaps.roles?.get(hash) ?? new Map(),
+        call: callOf(sent),
       },
       env,
     );

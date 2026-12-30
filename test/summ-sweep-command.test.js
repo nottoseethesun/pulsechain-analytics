@@ -16,6 +16,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  farmsAndStakingPoolsBookings,
+  readFarmsAndStakingPools,
+} from "../summ-sweep/farms-and-staking-pools.js";
+import {
   readChainSettings,
   readSweepSettings,
 } from "../summ-sweep/settings.js";
@@ -59,7 +63,7 @@ describe("runSummSweep", () => {
     assert.equal(run.code, 0);
     assert.match(
       run.out,
-      /3 legs and parts Summ lacks, 1 splits to fix in Summ, 1 questions, 0 bridges from Ethereum paired with Summ's Bridge rows, 0 rows with a missing price, 0 rows holding a leg as the wrong token, 0 rows to check with inspect_transaction, 0 problems\.\nWrote 4 rows to /,
+      /3 legs and parts Summ lacks, 1 splits to fix in Summ, 0 legs of pools and farms Summ books in the wrong category, 0 calls not in farms-and-staking-pools, 1 questions, 0 bridges from Ethereum paired with Summ's Bridge rows, 0 rows with a missing price, 0 rows holding a leg as the wrong token, 0 rows to check with inspect_transaction, 0 problems\.\nWrote 4 rows to /,
     );
     const csv = fs.readFileSync(path.join(top, "rows.csv"), "utf8").split("\n");
     assert.match(csv[1], /^2023-11-14 22:15:00,income,HEX,1,/);
@@ -278,6 +282,79 @@ describe("runSummSweep", () => {
     assert.deepEqual(read.incomeTokens, [WPLS]);
   });
 
+  it("takes the object of farms and staking pools, a contract in any letter case and a selector in either, from a file or a program, and refuses a selector that is no 0x and 8 hex digits, a booking but income and createdProperty, and a contract with no calls, every problem listed", () => {
+    const top = repo();
+    const file = path.join(top, "farms-and-staking-pools.json");
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        [WPLS.toLowerCase()]: { "0xE2BBB158": "income" },
+        [TKN]: { "0x441a3e70": "createdProperty" },
+      }),
+    );
+    const bad = {
+      [WPLS]: { "0xe2bbb15": "income", "0x441a3e70": "Income" },
+      [TKN]: {},
+    };
+    const problems = (name) =>
+      [
+        `${name} → ${WPLS} has the key "0xe2bbb15", which must be a function's selector: 0x and 8 hex digits, in any letter case`,
+        `${name} → ${WPLS}.0x441a3e70 must be income or createdProperty; it is "Income"`,
+        `${name} → ${TKN} must be the booking of what one or more of the contract's calls paid the wallet, by the selector of each call's function; it is {}`,
+      ].join("\n");
+
+    const bookings = farmsAndStakingPoolsBookings(
+      readFarmsAndStakingPools(file),
+    );
+
+    assert.deepEqual(
+      [...bookings].map(([contract, calls]) => [contract, [...calls]]),
+      [
+        [WPLS, [["0xe2bbb158", "income"]]],
+        [TKN, [["0x441a3e70", "createdProperty"]]],
+      ],
+    );
+    assert.throws(() => farmsAndStakingPoolsBookings(bad), {
+      message: problems("farmsAndStakingPools"),
+    });
+    fs.writeFileSync(file, JSON.stringify(bad));
+    assert.throws(() => readFarmsAndStakingPools(file), {
+      message: problems(file),
+    });
+    assert.throws(() => farmsAndStakingPoolsBookings(undefined), {
+      message:
+        "The sweep needs farmsAndStakingPools, the object built from the owner's log journal that books what each call of a staking pool, a farm or a mint paid the wallet, as income or createdProperty: {} books none.",
+    });
+  });
+
+  it("refuses a run without --farms-and-staking-pools, or with a file of it that fails its check, before it asks the chain anything, writing neither file", async () => {
+    const top = repo();
+    const args = argsFor(top);
+    const at = args.indexOf("--farms-and-staking-pools");
+    const bad = path.join(top, "bad.json");
+    fs.writeFileSync(bad, JSON.stringify({ [WPLS]: {} }));
+
+    const without = await runOn(top, [
+      ...args.slice(0, at),
+      ...args.slice(at + 2),
+    ]);
+    const failing = await runOn(
+      top,
+      argsFor(top, { "--farms-and-staking-pools": bad }),
+    );
+
+    assert.equal(without.code, 1);
+    assert.equal(
+      without.err,
+      "error: required option '--farms-and-staking-pools <file>' not specified\n",
+    );
+    assert.equal(failing.code, 1);
+    const lead = `error: option '--farms-and-staking-pools <file>' argument '${bad}' is invalid. ${bad} → ${WPLS} must be the booking`;
+    assert.equal(failing.err.slice(0, lead.length), lead);
+    for (const run of [without, failing]) assert.equal(run.chainMade, false);
+    assert.equal(fs.existsSync(path.join(top, "report.json")), false);
+  });
+
   it("refuses a token's empty list of symbols in Summ in words that ask for one or more", () => {
     const top = repo();
     const ownerFile = path.join(top, "summ-sweep", "config.json");
@@ -290,7 +367,7 @@ describe("runSummSweep", () => {
     });
   });
 
-  it("takes the committed top config-example.json and summ-sweep/config-example.json, which hold to their schemas", () => {
+  it("takes the committed top config-example.json, summ-sweep/config-example.json and summ-sweep/farms-and-staking-pools-example.json, which hold to their schemas", () => {
     const own = tempFolder("summ-sweep-committed-");
     fs.mkdirSync(path.join(own, "summ-sweep"));
     fs.copyFileSync(
@@ -300,6 +377,10 @@ describe("runSummSweep", () => {
     const { chain, owner } = readSweepSettings({ own });
     assert.equal(chain.chainId, 369);
     assert.ok(Object.keys(owner.csvSymbols).length > 0);
+    const example = readFarmsAndStakingPools(
+      path.join(REPO_TOP, "summ-sweep", "farms-and-staking-pools-example.json"),
+    );
+    assert.ok(Object.keys(example).length > 0);
   });
 
   it("refuses a mistake in an option as it parses it, naming the option, before it reads anything", async () => {

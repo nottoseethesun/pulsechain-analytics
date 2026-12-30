@@ -61,17 +61,17 @@ what each checks.
 These fields of `package.json` say what the package is, and how npm
 installs it:
 
-| Field | What it holds | Why |
-| ----- | ------------- | --- |
-| `name` | `pulsechain-analytics`, the repo's own name, which no package on npm had. `npm view <name>` answers 404 for a name no package has. | The name is the package's address on npm, and the one `npm install` and an import take. |
-| `version` | Its version, by semantic versioning, from `1.0.0`. | npm refuses a version it has already published ([A Version Taken Back](#a-version-taken-back)). |
-| `description`, `keywords` | What the package is, in a sentence, and the words npm's search finds it by. | npm's site shows them. |
-| `repository` | The repo on GitHub: `{"type": "git", "url": "git+https://github.com/nottoseethesun/pulsechain-analytics.git"}`. | npm's trust in the workflow that stages a version ([The Setup on npm](#the-setup-on-npm)) takes the repository from it when no other is named, and npm checks a version's provenance against it. |
-| `license` | `Apache-2.0`, the repo's licence, as SPDX names it. | npm's site shows it. |
-| `engines` | `>=24`, the oldest major version of Node the repo supports. | npm warns at an install on a Node it does not name. |
-| `bin` | Each command, by its name, and the start file in `bin/end-user/` it runs, such as `"pca-summ-sweep": "bin/end-user/summ-sweep.js"`; `lib/key-manager-command.js` names the key manager's, which the key store's messages name. | npm links each into the folder of commands on the user's path, at an install with `--global`, or into a project's `node_modules/.bin`. |
-| `exports` | Each module a program imports, by a name under the package's, such as `pulsechain-analytics/wallet-history/blocks` for `wallet-history/blocks.js`, and `package.json`. | Node lets a program import only those, so the package's other files, such as `summ-sweep/settings.js`, can change from one version to the next without breaking a program. |
-| `files` | What the package ships ([What It Ships](#what-it-ships)). | Without it, npm ships every file in the repo's folder that the `.gitignore` does not ignore: the tests, the workflows, the tools of the repo's development, and any file git does not keep yet. |
+| Field                     | What it holds                                                                                                                                                                                                                  | Why                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`                    | `pulsechain-analytics`, the repo's own name, which no package on npm had. `npm view <name>` answers 404 for a name no package has.                                                                                             | The name is the package's address on npm, and the one `npm install` and an import take.                                                                                                          |
+| `version`                 | Its version, by semantic versioning, from `1.0.0`.                                                                                                                                                                             | npm refuses a version it has already published ([A Version Taken Back](#a-version-taken-back)).                                                                                                  |
+| `description`, `keywords` | What the package is, in a sentence, and the words npm's search finds it by.                                                                                                                                                    | npm's site shows them.                                                                                                                                                                           |
+| `repository`              | The repo on GitHub: `{"type": "git", "url": "git+https://github.com/nottoseethesun/pulsechain-analytics.git"}`.                                                                                                                | npm's trust in the workflow that stages a version ([The Setup on npm](#the-setup-on-npm)) takes the repository from it when no other is named, and npm checks a version's provenance against it. |
+| `license`                 | `Apache-2.0`, the repo's licence, as SPDX names it.                                                                                                                                                                            | npm's site shows it.                                                                                                                                                                             |
+| `engines`                 | `>=24`, the oldest major version of Node the repo supports.                                                                                                                                                                    | npm warns at an install on a Node it does not name.                                                                                                                                              |
+| `bin`                     | Each command, by its name, and the start file in `bin/end-user/` it runs, such as `"pca-summ-sweep": "bin/end-user/summ-sweep.js"`; `lib/key-manager-command.js` names the key manager's, which the key store's messages name. | npm links each into the folder of commands on the user's path, at an install with `--global`, or into a project's `node_modules/.bin`.                                                           |
+| `exports`                 | Each module a program imports, by a name under the package's, such as `pulsechain-analytics/wallet-history/blocks` for `wallet-history/blocks.js`, and `package.json`.                                                         | Node lets a program import only those, so the package's other files, such as `summ-sweep/settings.js`, can change from one version to the next without breaking a program.                       |
+| `files`                   | What the package ships ([What It Ships](#what-it-ships)).                                                                                                                                                                      | Without it, npm ships every file in the repo's folder that the `.gitignore` does not ignore: the tests, the workflows, the tools of the repo's development, and any file git does not keep yet.  |
 
 The package has no `main`, since a program imports each module by its
 own name; and no `private`, a field
@@ -99,8 +99,11 @@ are:
   Node version runs, with `wrapper.gs` beside it; and
   `bin/unlock-api-keys.sh`, which a terminal sources by its path in the
   package ([The Unlock Script](engineering.md#the-unlock-script));
-- the docs: `docs/`, and the README of each tool and of the Sheets
-  scripts.
+- the file a command's help names for its user to read:
+  `summ-sweep/farms-and-staking-pools-example.json`, the shape of the
+  object of farms and staking pools, which the Summ sweep's help names;
+- the docs: `docs/`, and the README of each tool, the Summ sweep's among
+  them, and of the Sheets scripts.
 
 The migrate program, `bin/migrate-to-config-under-home-dir.js`, does not
 ship, since only a clone holds the files it moves

@@ -160,8 +160,6 @@ priority of their services ([Api Keys](#api-keys)).
   - [pulse-token-ratio.js](#pulse-token-ratiojs-1)
     - [Usage of pulse-token-ratio.js](#usage-of-pulse-token-ratiojs)
   - [summ-sweep.js](#summ-sweepjs-1)
-    - [Usage of summ-sweep.js](#usage-of-summ-sweepjs)
-    - [Rows the Csv Utility Refuses](#rows-the-csv-utility-refuses)
   - [summ-pages.js](#summ-pagesjs-1)
     - [Usage of summ-pages.js](#usage-of-summ-pagesjs)
   - [summ-link.js](#summ-linkjs-1)
@@ -679,243 +677,18 @@ node bin/end-user/pulse-token-ratio.js 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb3
 ### summ-sweep.js
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
 ```
 
 This sweeps a wallet's October 2026 against two saved pages of Summ's
 results: it writes a csv of rows for what Summ lacks and a report, as
-json, of what to fix. The Summ sweep reads its settings from the folder
-of your own files ([Configure](#configure)), and each file it is given
-from the folder it runs in, here the repo's top folder. Installed from
-npm, the command `pca-summ-sweep`, typed in any folder in place of
-`npm run summ-sweep --`, does the same, and takes the same flags as
-every example below, so the files it names are in that folder:
-
-```bash
-pca-summ-sweep --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-results-1.json summ-results-2.json --out missing.csv --report report.json
-```
-
-It needs three things:
-
-- the owner's settings in `summ-sweep/config.json`, in the folder of
-  your own files ([Configure](#configure));
-- Summ's rows of the wallet on PulseChain over the days the sweep reads,
-  and no others: from the start of the first to the end of the last, in
-  your time zone ([Your Time Zone](#your-time-zone)), a span given to
-  Summ's connector in its date rules, `after` and `before`, as times in
-  milliseconds since 1970. America/Chicago's October 2026 runs from
-  2026-10-01 05:00:00 UTC to 2026-11-01 04:59:59 UTC. Work the span out
-  before you save the pages, since the sweep says it only once it has
-  read them, and the days Summ shows, set to UTC, are UTC's days, not
-  your zone's. The sweep takes every row of the pages as one of the span:
-  a transaction of the span the pages lack is booked as missing from
-  Summ, which, imported, puts it in Summ a second time, and a row from
-  outside the span is listed in the report among Summ's legs no chain leg
-  matched, or, one you entered by hand, among the rows entered by hand,
-  standing for no transaction, and among the rows with a missing price, when Summ marks it
-  so, as one the wallet did not send. The page tool's summary gives the
-  earliest and latest rows' times, in UTC, to check against the span
-  ([summ-pages.js](#summ-pagesjs-1)). The pages are saved to files a page
-  at a time, in a clone in `summ-sweep/input/`, from Summ's connector.
-  **From the first page you save until the sweep has run, don't sync the
-  wallet in Summ, and don't edit its rows**: don't change one, add one,
-  merge some or delete one, by hand or through Summ's connector. Each page
-  is a query of its own, asked when it is saved, so a change between two
-  pages can shift a row onto a page already saved, and then no saved page
-  holds it. The sweep would find that transaction missing from Summ, and
-  book it in the csv or ask about it; imported, the csv would put it in
-  Summ a second time. The checks of the pages notice such a change only
-  when it changes how many rows Summ holds
-  ([What the Sweep Reads](docs/architecture.md#what-the-sweep-reads)).
-  A sync after the last page is saved brings transactions the pages lack:
-  given that sync's day in `--summ-synced-to`, the sweep would book them
-  as missing too.
-  The rows include those Summ hides, marked spam, ignored or dust, which
-  the connector leaves out unless asked (`includeHidden`): a leg Summ
-  holds in a hidden row that the pages leave out is booked again, as one
-  Summ lacks. [summ-pages.js](#summ-pagesjs-1) checks such a set of pages
-  and copies it into `summ-sweep/input/`;
-- the day of Summ's newest sync of the wallet, which `--summ-synced-to`
-  takes, in UTC, the time zone Summ must be set to
-  ([Summ's Time Zone](#summs-time-zone)). The list of syncs of Summ's
-  connector gives each sync of the wallet on PulseChain with its date,
-  newest first; the last sync its list of accounts gives an account can
-  be older than the newest sync of the account's wallet there, so the
-  day is read from the list of syncs.
-  The sweep takes the sync to have read the wallet's transactions up to
-  the start of that day, 00:00:00 UTC
-  ([What Every Row of a Transaction Shares](docs/architecture.md#what-every-row-of-a-transaction-shares)
-  says why): a transaction after it counts as not yet read, so its rows
-  carry no gas, for Summ's sync to bring, and one Summ lacks that moved
-  no token, such as a failed one, gets no row and no question. A span
-  read in a zone behind UTC ends in the next UTC day: America/Chicago's
-  October 2026 ends at 2026-11-01 04:59:59 UTC, after the start of
-  1 November, so all of October counts as read only with a sync of
-  2 November or later, as the examples give.
-
-Summ prints some tokens alike: PulseChain's HEX and the HEX bridged from
-Ethereum are both `HEX` on its pages. For each token whose symbol in Summ
-`summ-sweep/config.json` gives another token too, the sweep also takes
-the same query's rows saved again, filtered for that token's currency in
-Summ (`txCurrency`), with `--summ-token-results`: the token's contract,
-then the files of its pages. Without them, it checks those tokens' legs
-by symbol alone, and the report says so
-([Tokens Summ Prints Alike](docs/architecture.md#tokens-summ-prints-alike)).
-
-Summ holds a bridge from Ethereum as one Bridge row, under the hash of
-the transaction on Ethereum, while the token reaches the wallet on
-PulseChain in a transaction of the bridge's, under another hash. The
-sweep pairs each such token with Summ's Bridge row of it, made at most
-`bridgeWindowHours`, 24 as it ships, before it; it books a token with no
-such row as Bridge In, and the report names it, and a Bridge row with
-no such token, among its problems
-([Bridges from Ethereum](docs/architecture.md#bridges-from-ethereum)).
-
-It writes the csv in `summ-sweep/output/csv/` and the report in
-`summ-sweep/output/json/`, as the examples name them. The files hold your
-own data, and the repo is public, so git keeps nothing in those folders
-but the folders. A file already at either path stops the sweep before it
-reads the chain, unless you give `--replace`. While it reads the chain,
-which over a year can take hours, it prints on stderr a line as each step
-starts, and one of how far a long step has come once a minute, each led
-by the time since the run began
-([Progress](docs/architecture.md#progress)). As soon as it has its rows,
-it saves them in a file only you can open, in your computer's temp
-folder, and says where; the file stays until the computer clears that
-folder, as many Linux systems do at each start. As it ends, it prints
-its warnings, each line in bold Black on Road Sign Yellow, LP Ranger's
-colors of a warning, when its output goes to a terminal: that the last
-day ends after the chain's newest block, when it does, each problem the
-report lists, and the steps after a refused row.
-
-When crypto-price-fetchers' csv utility refuses a row, the sweep writes
-the report but no csv, and prints the steps that write the csv from the
-saved rows, without a new sweep:
-[Rows the Csv Utility Refuses](#rows-the-csv-utility-refuses) gives them
-in full.
-
-#### Usage of summ-sweep.js
-
-The same sweep run again after fixing a leg in Summ and saving Summ's
-results again, writing over the last run's files:
-
-```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
-```
-
-The same sweep with Summ's rows saved again for each HEX, so the sweep
-checks which HEX each of Summ's rows holds:
-
-```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
-```
-
-The first 23 days of November, when Summ's newest sync of the wallet
-ran on 22 November: the rows of the transactions after 00:00:00 UTC on
-that day carry no gas, for Summ's sync to bring:
-
-```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-11-23 --summ-synced-to 2026-11-22 --summ-results summ-sweep/input/summ-results-1.json --out summ-sweep/output/csv/missing-1-to-23.csv --report summ-sweep/output/json/report-1-to-23.json
-```
-
-[The Summ Sweep](docs/architecture.md#the-summ-sweep) explains its rules.
-
-#### Rows the Csv Utility Refuses
-
-crypto-price-fetchers' csv utility checks every row against Summ's rules
-before it writes the csv, and writes none while a row breaks one
-([The rules](https://github.com/nottoseethesun/crypto-price-fetchers/blob/main/summ-csv/README.md#the-rules)).
-A row it refuses means a bug: in the sweep, which made the row, or in the
-utility, which refused it wrongly. The sweep then writes the report but
-no csv, ends with exit code 0, since its work is kept, and prints the
-steps that write the csv from the rows it saved, without a new sweep,
-each command complete with your paths
-([Rows the Utility Refuses](docs/architecture.md#rows-the-utility-refuses)),
-such as:
-
-```text
-Warning: the csv utility refused 1 of the 4 rows, so no csv was written. The report is written, and every row is saved in /tmp/summ-sweep-Ab12Cd/rows.json.
-To write the csv, correct each refused row in /tmp/summ-sweep-Ab12Cd/rows.json, or remove it and add its transaction to Summ by hand, then run this command, in any folder:
-node '/home/you/pulsechain-analytics/node_modules/crypto-price-fetchers/bin/summ-csv.js' --rows '/tmp/summ-sweep-Ab12Cd/rows.json' --template '/home/you/summ-template.csv' --out '/home/you/pulsechain-analytics/summ-sweep/output/csv/missing.csv'
-If the csv utility refused a row wrongly, fix the utility in crypto-price-fetchers, then run this command in that repo's folder:
-npm run summ-csv -- --rows '/tmp/summ-sweep-Ab12Cd/rows.json' --template '/home/you/summ-template.csv' --out '/home/you/pulsechain-analytics/summ-sweep/output/csv/missing.csv'
-```
-
-To write the csv:
-
-1. **Keep the saved rows.** They are in your computer's temp folder,
-   which many Linux systems empty at each start. To keep them through a
-   restart, copy them into `summ-sweep/output/json/`, where git keeps
-   nothing, and put the copy's path in place of the saved file's in the
-   commands below:
-
-   ```bash
-   cp /tmp/summ-sweep-Ab12Cd/rows.json summ-sweep/output/json/rows-2026-10.json
-   ```
-
-2. **Find each refused row.** The report lists it among its problems,
-   under its transaction's hash, as
-   `the csv utility refused row 2 of /tmp/summ-sweep-Ab12Cd/rows.json, income of 0 TKN: <the utility's reason>`,
-   and the run prints the same as a warning. The saved file is a JSON list
-   of the rows, each an object whose keys are the csv's columns
-   ([The rows](https://github.com/nottoseethesun/crypto-price-fetchers/blob/main/summ-csv/README.md#the-rows)):
-   row 2 is the list's second object, counting from 1, and its `id` is
-   the hash the report gives. Such a row, whose amount of 0 the utility
-   refuses:
-
-   ```json
-   {
-     "timestamp": 1767225600,
-     "type": "income",
-     "baseCurrency": "TKN",
-     "baseAmount": {
-       "raw": "0",
-       "decimals": 8
-     },
-     "from": "<the address it came from>",
-     "to": "<your wallet>",
-     "blockchain": "pulsechain",
-     "id": "<the transaction's hash>",
-     "description": "<what the sweep says of it>",
-     "contractAddress": "<the token's contract>"
-   }
-   ```
-
-3. **Fix each refused row in the saved file**, in a text editor, by the
-   utility's reason and what the transaction did, which the rpc call reads
-   from the chain ([rpc-call.js](#rpc-calljs-1)):
-   - **A value is wrong:** correct it. An amount is the token's smallest
-     units, as digits in text, with the token's decimals: 2.5 TKN, of 8
-     decimals, is `"raw": "250000000"`, `"decimals": 8`. A time is whole
-     seconds since 1970, in UTC.
-   - **The row should not be there,** as for a transfer that moved
-     nothing: remove its object, with the comma that parts it from the
-     next one, or from the one before when it is the last, so the file
-     stays a JSON list.
-   - **The row cannot be corrected:** remove it the same way, and add its
-     transaction to Summ by hand. A row added by hand carries no
-     transaction's hash, only one Summ makes up, ending in `-manual`, so a
-     sweep counts it as missing
-     ([Legs and the Match](docs/architecture.md#legs-and-the-match)):
-     once the bug is fixed, the next sweep of those days books the
-     transaction in its csv, and its report lists your row, for each of
-     its legs to be set to Ignore In or Ignore Out once that csv is in
-     Summ.
-   - **The utility refused it wrongly:** leave the row as it is, and fix
-     the utility (step 5).
-4. **Write the csv** with the first command the run printed, typed in
-   any folder, which runs the copy of the utility the sweep installed on
-   the saved rows. When it still refuses a row, it says which, as
-   `row 2: <the reason>`, writes nothing and ends with exit code 1: fix
-   that row too, and run it again. It ends with exit code 0 once it has
-   written the csv. A csv already at its `--out` stops it, unless you add
-   `--replace`.
-5. **When the utility refused a row wrongly,** fix it in a clone of
-   crypto-price-fetchers, then run the second command the run printed, in
-   that clone's folder, which writes the csv with the fixed utility. The
-   sweep's own copy refuses such a row until it installs a release of
-   crypto-price-fetchers with the fix.
-6. **Import the csv into Summ.**
+json, of what to fix, booking each yield, of a staking pool, a farm or a
+mint, by the object of farms and staking pools that
+`--farms-and-staking-pools` names. Installed from npm, the command
+`pca-summ-sweep`, typed in any folder in place of `npm run summ-sweep --`,
+does the same. [summ-sweep/README.md](summ-sweep/README.md) gives what it
+needs, every use, what it writes, and the steps when the csv utility
+refuses a row.
 
 ### summ-pages.js
 
@@ -934,7 +707,7 @@ asked for by an option of its own, alone or together:
   missing or given twice, each holding the rows it says it returned, and
   all agreeing on Summ's total, which their rows add up to, though pages
   saved while Summ's rows changed can pass it
-  ([summ-sweep.js](#summ-sweepjs-1));
+  ([summ-sweep/README.md](summ-sweep/README.md#run));
 - `--summarize`: the number of rows, of the transactions on the chain
   they belong to and of the rows entered by hand, the earliest and latest
   of their times, and the count of each tag Summ writes after a row's
@@ -1120,7 +893,8 @@ the path its example has from the repo's top folder.
 | `chart-price-ratio/config.json`, optional | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json` |
 | `check-token-balance/config.json`, optional | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
-| `summ-sweep/config.json` | the Summ sweep | the path of the Summ csv template, the owner's other wallets with their names, the tokens to book as spam and as income, and the symbols Summ and a csv give each token whose symbol differs from its contract's; its example, `summ-sweep/config-example.json` in the repo, shows the shape |
+| `summ-sweep/config.json` | the Summ sweep | the path of the Summ csv template, the owner's other wallets with their names, the tokens to book as spam and as income, the symbols Summ and a csv give each token whose symbol differs from its contract's; its example, `summ-sweep/config-example.json` in the repo, shows the shape |
+| `summ-sweep/farms-and-staking-pools.json` | the Summ sweep, named by `--farms-and-staking-pools` | the object of farms and staking pools, which Claude builds from the owner's log journal: the booking, `income` or `createdProperty`, of what each call of a staking pool, a farm or a mint pays the wallet, by contract, then by selector; its example, `summ-sweep/farms-and-staking-pools-example.json` in the repo, shows the shape |
 | `summ-link/config.json`, optional | the link tool | `transactionsPage`, the address of Summ's transactions page, which every link it reads must be to and every link it writes is to, laid over the shipped default in `config-example.json` |
 
 Each `config.json` has a `config-example.json` in the repo, which git

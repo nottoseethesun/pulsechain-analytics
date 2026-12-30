@@ -72,6 +72,7 @@ function caseRows() {
  */
 function sweepCase(rows) {
   return sweepWallet(pacedProvider(sweepChain(), { spacingMs: 0 }), {
+    farmsAndStakingPools: {},
     wallet: WALLET,
     fromBlock: 1,
     toBlock: 100,
@@ -165,6 +166,8 @@ describe("the report's rows entered by hand", () => {
     });
     const result = {
       fixes: [],
+      categoryFixes: [],
+      errors: [],
       unmatched: [],
       questions: [],
       summUnmatched: [],

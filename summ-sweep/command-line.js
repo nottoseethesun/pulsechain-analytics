@@ -8,7 +8,10 @@
  * and writes two files: the csv of rows for Summ, through
  * crypto-price-fetchers' Summ csv utility, the one way such a file is
  * made, and a report, as json (`summ-sweep/report.js`), of the splits to
- * fix in Summ, the legs Summ lacks, the questions for the owner about the
+ * fix in Summ, the legs of V2 pools, farms and the calls the object of
+ * farms and staking pools books that Summ books in the wrong category,
+ * the errors, each call that paid the wallet what the object does not
+ * book, the legs Summ lacks, the questions for the owner about the
  * legs no rule books, Summ's legs no leg matched, the bridges from
  * Ethereum paired with Summ's Bridge rows, the rows entered by hand,
  * the rows with a missing
@@ -22,8 +25,10 @@
  * one named in full, such as America/Chicago, or UTC; each file of Summ's
  * pages
  * exists, and each of `--summ-token-results` comes after a token's
- * contract; and each file the sweep writes is no folder, in a folder that
- * exists and takes a new file. Then the options are checked against each
+ * contract; the object of farms and staking pools, read from the file
+ * `--farms-and-staking-pools` names, holds to its schema
+ * (`summ-sweep/farms-and-staking-pools.js`); and each file the sweep
+ * writes is no folder, in a folder that exists and takes a new file. Then the options are checked against each
  * other: `--out` and `--report` name two files, `--end-date` names
  * no day before `--start-date`'s, and `--summ-token-results` gives each
  * token's pages once, after its contract. A mistake there is
@@ -106,6 +111,10 @@ import {
   tokenPagesArgument,
   tokenPagesProblem,
 } from "./saved-page-argument.js";
+import {
+  errorLines,
+  readFarmsAndStakingPools,
+} from "./farms-and-staking-pools.js";
 import { ownerLists } from "./owner-lists.js";
 import { progressLines } from "./progress.js";
 import { reportText } from "./report.js";
@@ -139,7 +148,12 @@ The csv holds the rows for what Summ lacks, written by crypto-price-fetchers'
 Summ csv utility; the report, as json, lists the splits to fix in Summ (a
 leg holding a withdrawal's principal and fees together, its principal
 alone not booked as Remove liquidity, or its fees alone not booked as
-Income), the legs Summ lacks, the questions about the legs no rule books,
+Income), the legs of deposits into V2 pools, withdrawals from them and
+farms, and of calls --farms-and-staking-pools books, that Summ books in
+the wrong category, each with the category to set, the errors, each call
+that paid the wallet what --farms-and-staking-pools does not book, with
+its transactions, for the owner's log journal to be read for, the legs
+Summ lacks, the questions about the legs no rule books,
 Summ's legs no leg matched, the tokens the bridge from Ethereum brought the
 wallet, each paired with Summ's Bridge row of it, the rows entered by hand
 in Summ, each with the
@@ -151,6 +165,18 @@ apart, and the problems found. A file already at --out or --report is
 refused before the chain is read, unless --replace is given, and a run
 with --replace that writes no csv removes the csv already at --out, which
 would hold rows of the run before.
+
+--farms-and-staking-pools names a json file of the object Claude builds
+from the owner's log journal: each contract, each of its calls by the
+selector of its function, 0x and 8 hex digits, and income or
+createdProperty, such as {"0x…": {"0xe2bbb158": "createdProperty"}}, as
+the shipped summ-sweep/farms-and-staking-pools-example.json shows. A
+token the wallet received in a call the object books is booked so, as
+Income, or as Created Property, a Staking Withdrawal, and a token sent in
+it is a Staking Deposit. A token received in any other call the wallet
+sent, that no other rule books, is a question, and the call an error,
+printed as a warning. {} books no call. Without the option, or with a
+file that fails its check, the sweep stops before it reads the chain.
 
 As soon as the sweep has made its rows, it saves them, as rows.json, in a
 folder of its own in the system's temp folder, /tmp on Linux, which you
@@ -229,20 +255,37 @@ nothing in those folders but the folders.
 
 Examples:
   Sweep a wallet's October 2026 against two saved pages of Summ's results:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep it with the saved pages of Summ's results filtered for each HEX:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep the same October with its days read in America/Chicago, whatever
   zone this computer is set to:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Run it again after fixing a leg in Summ and saving Summ's results again,
   writing over the last run's files:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 
 Exit codes: 0 when the report was written, and with it the csv, when
 there were rows, or, when the csv utility refused a row, the steps that
 write the csv from the saved rows; 1 when the report was not written.
 `;
+
+/**
+ * Reads the object of farms and staking pools from the file its option
+ * names, once it holds to its schema.
+ *
+ * @param {string} value - The option's text: the file
+ * @returns {{file: string, object: Object}} The file, and the object
+ * @throws {InvalidArgumentError} When the file is missing, cannot be read,
+ *   is not JSON, or has a problem the schema finds, every problem listed
+ */
+function farmsAndStakingPoolsArgument(value) {
+  try {
+    return { file: value, object: readFarmsAndStakingPools(value) };
+  } catch (thrown) {
+    throw new InvalidArgumentError(messageOf(thrown));
+  }
+}
 
 /**
  * Reads the wallet's option: an address, in any case that ethers accepts.
@@ -455,7 +498,7 @@ function writeFiles(result, options, context, { range, cutShort }) {
     flag: replace ? "w" : "wx",
   });
   say(
-    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
+    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.categoryFixes.length} legs of pools and farms Summ books in the wrong category, ${result.errors.length} calls not in farms-and-staking-pools, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
   );
   const kept = {
     total: result.rows.length,
@@ -471,6 +514,8 @@ function writeFiles(result, options, context, { range, cutShort }) {
   if (cutShort !== null) warn(cutShort);
   for (const one of problems)
     warn(`Warning: ${one.hash ?? one.symbol}: ${one.problem}`);
+  for (const one of result.errors)
+    for (const line of errorLines(one)) warn(line);
   if (kept.refused === 0) return;
   const steps = finishSteps({
     saved,
@@ -504,6 +549,14 @@ async function sweepWith(options, context) {
   say(
     `The days ${options.startDate} to ${options.endDate}, in ${zone}, run from ${timeText(start)} UTC to ${timeText(end - 1)} UTC.`,
   );
+  const { file, object } = options.farmsAndStakingPools;
+  const calls = Object.values(object).reduce(
+    (sum, one) => sum + Object.keys(one).length,
+    0,
+  );
+  say(
+    `What each call paid the wallet is booked by ${file}: ${calls} calls of ${Object.keys(object).length} contracts.`,
+  );
   const paced = pacedProvider(makeProvider(chain), {
     spacingMs: chain.requestSpacingMs,
   });
@@ -530,6 +583,7 @@ async function sweepWith(options, context) {
     summRows,
     byToken,
     syncedTo: options.summSyncedTo,
+    farmsAndStakingPools: object,
     progress,
   });
   const range = {
@@ -590,6 +644,11 @@ function sweepCommand(stdout, stderr, readZoneSetting) {
       "--summ-token-results <contract-and-pages...>",
       "a token Summ prints alike with another: its contract, then the saved pages of Summ's results filtered for it; given once for each such token",
       tokenPagesArgument,
+    )
+    .requiredOption(
+      "--farms-and-staking-pools <file>",
+      "the object, as json, that books what each call of a staking pool, a farm or a mint paid the wallet, income or createdProperty, by contract, then by selector, built from the owner's log journal; {} books none (required)",
+      farmsAndStakingPoolsArgument,
     )
     .requiredOption(
       "--out <file>",

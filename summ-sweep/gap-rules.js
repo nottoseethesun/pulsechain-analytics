@@ -20,39 +20,59 @@
  *    in that a collect with no principal paid is
  *    Income, all of it fees. A deposit's rows name the PLS the
  *    transaction paid the position manager, which has no log.
- * 3. Wrapping PLS: the WPLS in is Swap in. Unwrapping: the WPLS out is
+ * 3. A leg of a deposit into a V2 pool or a withdrawal from one, of a
+ *    farm's, or of a call the object of farms and staking pools books, in
+ *    a transaction the wallet sent: the booking of its role
+ *    (`summ-sweep/pool-roles.js`), Add Liquidity and Receive LP Token,
+ *    Return LP Token and Remove Liquidity, Staking Deposit and Staking
+ *    Withdrawal, and, for a yield, such as a farm's rewards, a stake's end
+ *    or a mint, Income, or Created Property, booked as Staking Withdrawal,
+ *    as the object books the call that paid it.
+ * 4. Wrapping PLS: the WPLS in is Swap in. Unwrapping: the WPLS out is
  *    Swap out. The PLS side moves without a log, so it has no row here.
- * 4. A swap: a transaction the wallet sent in which one asset, a token
+ * 5. A swap: a transaction the wallet sent in which one asset, a token
  *    or PLS, went out and one other came in. Each token's legs Summ lacks
  *    are added up, in less out: a Buy row when more came in, a Sell row
  *    when more went out.
- * 5. A token on the owner's list of spam, coming in: Spam.
- * 6. A token the bridge from Ethereum brought the wallet that no Bridge
+ * 6. A token on the owner's list of spam, coming in: Spam.
+ * 7. A token the bridge from Ethereum brought the wallet that no Bridge
  *    row of Summ's pairs with (`summ-sweep/bridges.js`): Bridge In, whose
  *    description says to check the wallet's Ethereum account in Summ for
  *    the Bridge Out of it, which would hold it already.
- * 7. A token from or to one of the owner's other wallets: Receive or
+ * 8. A token from or to one of the owner's other wallets: Receive or
  *    Send.
- * 8. A token on the owner's list of income tokens, coming in: Income.
+ * 9. A token the wallet received in a transaction it sent, whose call the
+ *    object of farms and staking pools does not book: a question, with
+ *    the call, which the sweep lists as an error (`callErrors`,
+ *    `summ-sweep/farms-and-staking-pools.js`), as only the owner's log
+ *    journal says whether a yield is Income or Created Property.
+ * 10. A token on the owner's list of income tokens, coming in, which rule
+ *    9 leaves to the transactions the wallet did not send: Income.
  *
  * Any other leg is a question for the owner, never a guess: a token or an
  * NFT sent to or received from an address on none of his lists, a token
  * or an NFT burned or minted outside a transaction the wallet sent to the
- * position manager, a transfer from the wallet to itself, a coin of a
- * collect the sweep could not split, a coin the position manager paid
- * that no collect in the transaction accounts for, and a swap's token
- * whose legs Summ lacks, in and out, add up to nothing.
+ * position manager or a V2 pool's deposit, a transfer from the wallet to
+ * itself, a coin of a collect the sweep could not split, a coin the
+ * position manager paid that no collect in the transaction accounts for,
+ * a token a farm paid when the sweep cannot tell its withdrawal from its
+ * rewards, a farm's rewards or any token received in a call the object of
+ * farms and staking pools does not book, and a swap's token whose legs
+ * Summ lacks, in and out, add up to nothing.
  *
  * How: the swap rule runs first, on the whole transaction, since it needs
  * every leg the wallet has in it, matched or not, and the PLS it sent and
  * was handed back: an asset's side of the swap can be in Summ already. It
- * takes no transaction to the position manager, none with an NFT and none
- * that wraps, so rules 1 to 3 come first in effect, and none with a leg
- * of a token without its decimals or a symbol a csv can carry, whose other
- * legs go through the other rules.
+ * takes no transaction to the position manager, none with a leg of a V2
+ * pool or a farm, none with an NFT and none that wraps, so rules 1 to 4
+ * come first in effect, and none with a leg of a token without its
+ * decimals or a symbol a csv can carry, whose other legs go through the
+ * other rules.
  * The other legs Summ lacks are gathered token by token: the legs of one
  * token and one direction become one row, as the skill allows, and the
- * row says how many legs it adds up. The NFTs of one collection that the
+ * row says how many legs it adds up, the legs of a pool's or a farm's
+ * apart by their roles, so a farm's withdrawal and its rewards of one token
+ * make two rows. The NFTs of one collection that the
  * transaction moved in one direction, to or from one address, become one
  * row, or one question, of their count, as Summ holds such a batch as one
  * amount; a 9mm V3 position's NFT stays alone, by its id, as each is a
@@ -145,8 +165,9 @@ function hasFacts(leg, env) {
  * What a transaction the wallet sent swapped: the one asset that went
  * out and the one that came in, each a token or PLS, with its amount.
  *
- * A transaction with an NFT, a wrap, or a token without its facts is no
- * swap here: its legs go through the other rules.
+ * A transaction to the position manager, with a leg of a V2 pool or a
+ * farm, with an NFT, a wrap, or a token without its facts is no swap
+ * here: its legs go through the other rules.
  *
  * @param {object} transaction - The transaction
  * @param {object} env - The wallet, the owner's lists and the chain
@@ -156,7 +177,7 @@ function hasFacts(leg, env) {
 function swapOf(transaction, env) {
   const { legs, flow } = transaction;
   if (flow === undefined || !flow.succeeded) return null;
-  if (transaction.toPositionManager) return null;
+  if (transaction.toPositionManager || transaction.roles.size > 0) return null;
   const plain = (leg) =>
     leg.nftId === undefined && leg.wrap === undefined && hasFacts(leg, env);
   if (!legs.every(plain)) return null;
@@ -423,7 +444,24 @@ function positionRule(group, transaction, env) {
 }
 
 /**
- * Rule 3: wrapping or unwrapping PLS.
+ * Rule 3: a leg of a V2 pool's deposit or withdrawal, or of a farm's, by
+ * its role (`summ-sweep/pool-roles.js`).
+ *
+ * @param {object} group - The legs gathered
+ * @param {object} transaction - The transaction: `roles`, of its legs
+ * @returns {object|undefined} The booking, or `undefined` when the rule
+ *   does not fit
+ */
+function poolRule(group, transaction) {
+  const found = transaction.roles.get(group.first);
+  if (found === undefined) return undefined;
+  if (found.kind === "question")
+    return { question: found.question, call: found.call };
+  return { type: found.type, from: found.from, to: found.to, text: found.text };
+}
+
+/**
+ * Rule 4: wrapping or unwrapping PLS.
  *
  * @param {object} group - The legs gathered
  * @param {object} transaction - The transaction
@@ -453,7 +491,7 @@ function wrapRule(group, transaction, env) {
 }
 
 /**
- * Rule 5: a token on the owner's list of spam, coming in.
+ * Rule 6: a token on the owner's list of spam, coming in.
  *
  * @param {object} group - The legs gathered
  * @param {object} transaction - The transaction
@@ -474,7 +512,7 @@ function spamRule(group, transaction, env) {
 }
 
 /**
- * Rule 6: a token the bridge from Ethereum brought the wallet that no
+ * Rule 7: a token the bridge from Ethereum brought the wallet that no
  * Bridge row of Summ's pairs with (`summ-sweep/bridges.js`).
  *
  * @param {object} group - The legs gathered
@@ -500,7 +538,7 @@ function bridgeRule(group, transaction, env) {
 }
 
 /**
- * Rule 7: a token from or to one of the owner's other wallets.
+ * Rule 8: a token from or to one of the owner's other wallets.
  *
  * @param {object} group - The legs gathered
  * @param {object} transaction - The transaction
@@ -530,7 +568,29 @@ function ownWalletRule(group, transaction, env) {
 }
 
 /**
- * Rule 8: a token on the owner's list of income tokens, coming in.
+ * Rule 9: a token the wallet received in a transaction it sent, whose
+ * call the object of farms and staking pools does not book, since a call
+ * it books gave each token leg a role (rule 3).
+ *
+ * @param {object} group - The legs gathered
+ * @param {object} transaction - The transaction: `call`, when the wallet
+ *   sent it
+ * @returns {object|undefined} The question, with the call, or `undefined`
+ *   when the rule does not fit
+ */
+function unbookedCallRule(group, transaction) {
+  const leg = group.first;
+  const { call } = transaction;
+  if (call === undefined || call.contract === null) return undefined;
+  if (leg.direction !== "in" || leg.nftId !== undefined) return undefined;
+  return {
+    question: `the wallet received it in the call ${call.selector ?? "with no data"} of ${call.contract}, which farms-and-staking-pools does not list: the owner's log journal says whether it is Income or Created Property`,
+    call,
+  };
+}
+
+/**
+ * Rule 10: a token on the owner's list of income tokens, coming in.
  *
  * @param {object} group - The legs gathered
  * @param {object} transaction - The transaction
@@ -554,10 +614,12 @@ function incomeRule(group, transaction, env) {
 const RULES = Object.freeze([
   partRule,
   positionRule,
+  poolRule,
   wrapRule,
   spamRule,
   bridgeRule,
   ownWalletRule,
+  unbookedCallRule,
   incomeRule,
 ]);
 
@@ -594,14 +656,19 @@ function reasonOf(group) {
  * a split coin alone; a 9mm V3 position's NFT alone, by its id, as each is
  * a position of its own; any other NFT by its collection, direction and
  * counterparty, so the NFTs a transaction moved to or from one address are
- * one batch; and any other leg by its token and direction.
+ * one batch; a leg of a V2 pool or a farm by its role, token and
+ * direction; and any other leg by its token and direction.
  *
  * @param {object} leg - The leg
+ * @param {Map<object, object>} roles - The roles of the transaction's
+ *   legs in V2 pools and farms
  * @param {object} env - The wallet, the owner's lists and the chain
  * @returns {string} The key
  */
-function groupKey(leg, env) {
+function groupKey(leg, roles, env) {
   if (leg.part !== undefined) return `${leg.part} ${leg.token}`;
+  const found = roles.get(leg);
+  if (found !== undefined) return `${found.kind} ${leg.direction} ${leg.token}`;
   if (leg.nftId === undefined) return `${leg.direction} ${leg.token}`;
   return leg.token === env.chain.positionManager
     ? `${leg.direction} ${leg.token} #${leg.nftId}`
@@ -612,13 +679,15 @@ function groupKey(leg, env) {
  * Gathers legs Summ lacks into groups, by `groupKey`.
  *
  * @param {object[]} gaps - The legs
+ * @param {Map<object, object>} roles - The roles of the transaction's
+ *   legs in V2 pools and farms
  * @param {object} env - The wallet, the owner's lists and the chain
  * @returns {object[]} The groups: `first`, `legs` and `amount`
  */
-function gather(gaps, env) {
+function gather(gaps, roles, env) {
   const groups = new Map();
   for (const leg of gaps) {
-    const key = groupKey(leg, env);
+    const key = groupKey(leg, roles, env);
     const group = groups.get(key) ?? { first: leg, legs: [], amount: 0n };
     group.legs.push(leg);
     group.amount += leg.amount;
@@ -652,8 +721,11 @@ function bookGroup(group, transaction, env) {
   for (const rule of RULES) {
     const booked = rule(group, transaction, env);
     if (booked === undefined) continue;
-    if (booked.question !== undefined)
-      return { question: question(group.legs, booked.question, env) };
+    if (booked.question !== undefined) {
+      const asked = question(group.legs, booked.question, env);
+      if (booked.call !== undefined) asked.call = booked.call;
+      return { question: asked };
+    }
     const count = group.legs.length;
     const units = leg.nftId === undefined ? "legs" : "NFTs";
     const summed =
@@ -681,8 +753,13 @@ function bookGroup(group, transaction, env) {
  * @param {object} transaction - The transaction: `hash`; `legs`, every
  *   leg the wallet has in it; `gaps`, those Summ lacks; `flow`, its PLS,
  *   when the wallet sent it; `toPositionManager`; `record`, its liquidity
- *   events; `splits`, its coins of collects; and `problem`, why its
- *   collect could not be split, when it could not
+ *   events; `splits`, its coins of collects; `problem`, why its collect
+ *   could not be split, when it could not; `roles`, the roles of its legs
+ *   in V2 pools, farms and the calls the object of farms and staking pools
+ *   books, from `poolRoles` (`summ-sweep/pool-roles.js`), empty when it
+ *   has none; and `call`, when the wallet sent it, its `contract`, in
+ *   EIP-55's mixed case, or `null` when it created one, and the `selector`
+ *   of the function it called
  * @param {object} env - `wallet`; `lists`, the owner's lists; `chain`,
  *   the chain's facts, `positionManager` and `bridgeMediator` among them,
  *   every address in EIP-55's mixed case; and `bridged`, the legs the
@@ -699,7 +776,7 @@ export function transactionGaps(transaction, env) {
       : swapRows(transaction, swap, env);
   const rest = transaction.gaps.filter((leg) => !swapped.booked.has(leg));
   const result = { rows: swapped.rows, questions: swapped.questions };
-  for (const group of gather(rest, env)) {
+  for (const group of gather(rest, transaction.roles, env)) {
     const booked = bookGroup(group, transaction, env);
     if (booked.row !== undefined) result.rows.push(booked.row);
     else result.questions.push(booked.question);

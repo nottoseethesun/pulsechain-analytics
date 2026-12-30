@@ -12,7 +12,7 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 
 | Topic | Its home |
 | --- | --- |
-| What each tool does for its user: install, run, configure | [README.md](README.md), and each tool's README: [chart-price-ratio/](chart-price-ratio/README.md), [check-token-balance/](check-token-balance/README.md), [src/for-google-apps/check-token-balance/](src/for-google-apps/check-token-balance/README.md) |
+| What each tool does for its user: install, run, configure | [README.md](README.md), and each tool's README: [chart-price-ratio/](chart-price-ratio/README.md), [check-token-balance/](check-token-balance/README.md), [src/for-google-apps/check-token-balance/](src/for-google-apps/check-token-balance/README.md), [summ-sweep/](summ-sweep/README.md) |
 | How the parts work and fit | [docs/architecture.md](docs/architecture.md) |
 | How the ratio chart decides its prices | [docs/price-determination-rules.md](docs/price-determination-rules.md) |
 | The files, the trace queries, the gate, the tests and CI | [docs/engineering.md](docs/engineering.md) |
@@ -168,10 +168,21 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   utility**, as the sweep writes its csv, never by a script written for
   the occasion (the owner's rule;
   [What the Sweep Writes](docs/architecture.md#what-the-sweep-writes)).
-- The sweep's report lists the withdrawals to fix in Summ and the
-  questions for the legs no rule books: Claude makes the fixes through
-  Summ's connector, and puts the questions to the owner
+- The sweep's report lists the withdrawals to fix in Summ, the legs of
+  pools, farms and yields whose category to fix, the calls the object of
+  farms and staking pools lacks, and the questions for the legs
+  no rule books: Claude makes the fixes through Summ's connector, and
+  puts the questions to the owner
   ([The Summ Sweep](docs/architecture.md#the-summ-sweep)).
+- A yield, such as a farm's rewards, a stake's end or a mint, is Income
+  or Created Property, as the owner's Crypto Transaction Log Journal marks
+  it, never Income by default, and never decided by its token or by Summ's
+  categories (the owner's decision of 2026-12-30): the sweep books it by
+  the object of farms and staking pools, by the contract and the call that
+  paid it, which Claude builds from the journal. The sweep cannot run
+  without the object, and each call it meets that the object lacks is an
+  error, which Claude settles from the journal
+  ([V2 Pools, Farms and Yields](docs/architecture.md#v2-pools-farms-and-yields)).
 - A row the owner entered by hand in Summ, with no transaction hash,
   counts as missing (the owner's rule of 2026-12-22): the sweep books the
   legs of the transaction it stands for in the csv, and its report lists
@@ -180,7 +191,7 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   ([Legs and the Match](docs/architecture.md#legs-and-the-match)).
 - The day of Summ's newest sync of a wallet, which `--summ-synced-to`
   takes, is the user's to give: the user manages Summ's syncs, by the
-  steps of [summ-sweep.js](README.md#summ-sweepjs-1), and Claude does
+  steps of [summ-sweep.js](summ-sweep/README.md#run), and Claude does
   not look them up (the owner's decision of 2026-12-16).
 - A wallet's history is read from the chain alone, and an explorer is
   never asked ([A Wallet's History](docs/architecture.md#a-wallets-history)).

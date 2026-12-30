@@ -145,6 +145,7 @@ function sweep(blocks, summRows, owner = {}) {
     blocks,
   });
   return sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+    farmsAndStakingPools: {},
     wallet: WALLET,
     fromBlock: 1,
     toBlock: 100,
