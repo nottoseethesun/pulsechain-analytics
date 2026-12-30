@@ -1,7 +1,8 @@
 /**
  * A preload, for `node --import`, that makes a program a test starts take
  * its stdin and stderr, two pipes, for a terminal, so the ratio chart asks
- * its questions there, as at the owner's terminal.
+ * its questions there, as at the owner's terminal, and a program prints
+ * its warnings in their colors (`printWarning`, `lib/terminal-colors.js`).
  * @module test/helpers/stand-in-terminal-preload
  *
  * The chart asks which source to read only when stdin and stderr are a

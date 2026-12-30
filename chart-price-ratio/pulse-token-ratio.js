@@ -143,6 +143,7 @@
  *    prices, or a failed request.
  */
 
+import { printWarning } from "../lib/terminal-colors.js";
 import { keySaved, openKey, saveKeyHelp } from "./api-keys.js";
 import {
   ratioCommandFrom,
@@ -189,12 +190,16 @@ function shippedSettings() {
 /** Warns, as a run starts, when no DexTools api key is saved. */
 function warnWhenNoKeySaved() {
   if (keySaved("dextools")) return;
-  console.warn("\n⚠️  No DexTools API key is saved.");
-  console.warn(
-    "   → Fallback to current prices will not be available if the candles cannot be had.",
+  printWarning(
+    [
+      "",
+      "⚠️  No DexTools API key is saved.",
+      "   → Fallback to current prices will not be available if the candles cannot be had.",
+      `   → ${saveKeyHelp()}`,
+      "   → Get a key at: https://developers.dextools.io/",
+      "",
+    ].join("\n"),
   );
-  console.warn(`   → ${saveKeyHelp()}`);
-  console.warn("   → Get a key at: https://developers.dextools.io/\n");
 }
 
 /**

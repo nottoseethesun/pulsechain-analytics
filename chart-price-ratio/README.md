@@ -58,7 +58,10 @@ gives the details.
 - **CSV:** it writes the ratios to the CSV file `--csv-filename` names,
   when `--csv` asks.
 - **DexTools fallback:** it needs a saved DexTools key. Without one, the
-  chart says so, and charts from its source of candles alone.
+  chart says so in a warning, in bold Black on Road Sign Yellow, LP
+  Ranger's colors of a warning, at a terminal, as it prints each of its
+  warnings ([Colors](../docs/engineering.md#colors)), and charts from its
+  source of candles alone.
 
 ## Pre-requisites
 

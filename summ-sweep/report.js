@@ -31,13 +31,15 @@
 
 /**
  * A value of a report as json writes it: a BigInt as decimal text, a Map
- * as an object, a Set as a list.
+ * as an object, a Set as a list. `summ-sweep/saved-rows.js` writes the
+ * rows it saves with it too, so an amount's `raw` is the digits the csv
+ * utility reads.
  *
  * @param {string} _key - The key, unused
  * @param {*} value - The value
  * @returns {*} What json writes
  */
-function jsonValue(_key, value) {
+export function jsonValue(_key, value) {
   if (typeof value === "bigint") return value.toString();
   if (value instanceof Map) return Object.fromEntries(value);
   if (value instanceof Set) return [...value];

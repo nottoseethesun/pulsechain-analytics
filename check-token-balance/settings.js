@@ -31,6 +31,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ownFile } from "../lib/own-folder.js";
+import { printWarning } from "../lib/terminal-colors.js";
 import {
   laySettings,
   readOwnSettings,
@@ -72,14 +73,14 @@ export function readShippedSettings(file = SHIPPED_FILE) {
  *
  * @param {{defaultRpc: string}} shipped - The shipped defaults (`readShippedSettings`)
  * @param {string} [file] - The settings file: `check-token-balance/config.json` in the folder of the user's own files, unless a test names another
- * @param {function(string): void} [warn] - Prints the notice that there is no settings file: the console's warning, unless a test reads it
+ * @param {function(string): void} [warn] - Prints the notice that there is no settings file: as a warning on stderr (`printWarning`), unless a test reads it
  * @returns {string} The endpoint's url
  * @throws {Error} When the file cannot be read, is not JSON, or has a problem the schema finds, every problem listed
  */
 export function defaultRpcFrom(
   shipped,
   file = ownFile("check-token-balance/config.json"),
-  warn = (notice) => console.warn(notice),
+  warn = (notice) => printWarning(notice),
 ) {
   if (!fs.existsSync(file)) {
     warn(`No ${file}: --rpc defaults to the shipped default.`);

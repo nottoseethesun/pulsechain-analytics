@@ -92,12 +92,16 @@ function spanFilters(walletTopic, wrappedCoin, span) {
  * @param {number} search.toBlock - The range's last block
  * @param {number} search.spanBlocks - The widest span one search may ask
  *   for
+ * @param {function({block: number, found: number}): void}
+ *   [search.onProgress] - Told after each span: the span's last block,
+ *   and how many logs have been found so far; by default, nothing is
+ *   told
  * @returns {Promise<object[]>} The logs, each once, ordered by block and
  *   by place in the block
  */
 export async function walletTransferLogs(
   paced,
-  { wallet, wrappedCoin, fromBlock, toBlock, spanBlocks },
+  { wallet, wrappedCoin, fromBlock, toBlock, spanBlocks, onProgress },
 ) {
   const walletTopic = addressTopic(wallet);
   const found = new Map();
@@ -108,6 +112,7 @@ export async function walletTransferLogs(
     );
     for (const log of answers.flat())
       found.set(`${log.transactionHash} ${log.index}`, log);
+    onProgress?.({ block: span.toBlock, found: found.size });
   }
   return [...found.values()].sort((a, b) => {
     const byBlock = a.blockNumber - b.blockNumber;

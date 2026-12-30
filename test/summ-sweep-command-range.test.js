@@ -159,26 +159,27 @@ describe("the Summ sweep's command line, on a range past the chain's newest bloc
     );
   });
 
-  it("says so when the range's last day ends after the chain's newest block, sweeping up to it", async () => {
+  it("warns as it ends when the range's last day ends after the chain's newest block, sweeping up to it", async () => {
     const top = repo();
     const run = await runOn(top, argsFor(top, { "--end-date": "2026-11-30" }));
     assert.equal(run.code, 0, run.err);
     assert.match(
-      run.out,
-      /--end-date's day, 2026-11-30, ends after the chain's newest block, 1000, made at .* UTC: the sweep stops at that block/,
+      run.err,
+      /^Warning: --end-date's day, 2026-11-30, ends after the chain's newest block, 1000, made at .* UTC: the sweep stops at that block, and a run once the day has ended sweeps the rest\.$/m,
     );
+    assert.doesNotMatch(run.out, /--end-date's day/);
     assert.match(run.out, /Blocks 0 to 1000: /);
   });
 
-  it("says the range's last day ends after the chain's newest block, sweeping up to the block it read first", async () => {
+  it("warns that the range's last day ends after the chain's newest block, sweeping up to the block it read first", async () => {
     const top = repo();
     const run = await runOn(top, argsFor(top, { "--end-date": "2026-11-30" }), {
       makeChain: growingChain,
     });
     assert.equal(run.code, 0, run.err);
     assert.match(
-      run.out,
-      /--end-date's day, 2026-11-30, ends after the chain's newest block, 1000, made at .* UTC: the sweep stops at that block/,
+      run.err,
+      /^Warning: --end-date's day, 2026-11-30, ends after the chain's newest block, 1000, made at .* UTC: the sweep stops at that block/m,
     );
     assert.match(run.out, /Blocks 0 to 1000: /);
   });

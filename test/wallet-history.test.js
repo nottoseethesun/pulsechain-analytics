@@ -322,6 +322,25 @@ describe("walletTransferLogs", () => {
     assert.equal(stand.requests.getLogs, 9);
   });
 
+  it("tells its progress after each span: the span's last block and the logs found so far", async () => {
+    const told = [];
+
+    await walletTransferLogs(unpaced(chain()), {
+      wallet: WALLET,
+      wrappedCoin: WPLS,
+      fromBlock: 1,
+      toBlock: 20010,
+      spanBlocks: 9000,
+      onProgress: (one) => told.push(one),
+    });
+
+    assert.deepEqual(told, [
+      { block: 9000, found: 5 },
+      { block: 18000, found: 5 },
+      { block: 20010, found: 6 },
+    ]);
+  });
+
   it("passes on an endpoint's refusal of a span wider than it takes", async () => {
     await assert.rejects(
       walletTransferLogs(unpaced(chain()), {

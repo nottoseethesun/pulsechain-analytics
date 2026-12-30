@@ -4,12 +4,15 @@
  * both for the folder of the shipped defaults and for the folder of the
  * user's own files, since each of the user's files there has the path its
  * shipped defaults have in the repo, with the stand-in chain of
- * `summ-sweep-case.js` and Summ's page written by `summ-pages.js`.
+ * `summ-sweep-case.js` and Summ's page written by `summ-pages.js`; and
+ * `buggyCsvText`, a stand-in for the csv utility with a bug, which refuses
+ * a row the rules pass.
  * @module test/helpers/summ-sweep-command-run
  */
 
 import fs from "node:fs";
 import path from "node:path";
+import { summCsvText } from "crypto-price-fetchers/summ-csv";
 import { runSummSweep } from "../../summ-sweep/command-line.js";
 import { summPage } from "./summ-pages.js";
 import {
@@ -76,30 +79,81 @@ export function foldersOf(top) {
 }
 
 /**
- * Runs the command line on a repo top, with the stand-ins.
+ * The csv utility with a bug: it refuses the second row, which the rules
+ * pass, as the utility refuses a row of no amount.
+ *
+ * @param {object[]} rows - The rows
+ * @param {string} header - The template's header
+ * @returns {string} The csv's text, which it never gives
+ */
+export function buggyCsvText(rows, header) {
+  return summCsvText(
+    rows.map((row, at) =>
+      at === 1 ? { ...row, baseAmount: { raw: 0n, decimals: 8 } } : row,
+    ),
+    header,
+  );
+}
+
+/**
+ * A line of a run's progress, which the run leads with the time since it
+ * began (`summ-sweep/progress.js`).
+ */
+const PROGRESS_LINE = /^\d+:\d\d:\d\d /;
+
+/**
+ * Runs the command line on a repo top, with the stand-ins: the rows it
+ * saves for the csv utility go to the repo top, which stands in for the
+ * system's temp folder, and its clock stands still, so each line of its
+ * progress begins `0:00:00`.
  *
  * @param {string} top - The repo top
  * @param {string[]} args - The command line's arguments
- * @param {{makeChain: function(): Object}} [stand] - What makes the chain's provider: the case's chain, unless a test gives another
+ * @param {object} [stand] - The stand-ins a test gives
+ * @param {function(): Object} [stand.makeChain] - What makes the chain's
+ *   provider: the case's chain, unless a test gives another
+ * @param {function(object[], string): string} [stand.csvText] - The csv
+ *   utility's check of the rows, `summCsvText`, unless a test gives
+ *   another
+ * @param {boolean} [stand.terminal] - Whether its stderr stands in for a
+ *   terminal (`isTTY`), where its warnings show in their colors
  * @returns {Promise<{code: number, out: string, err: string,
- *   chainMade: boolean}>} What it returned and printed, and whether it
- *   went as far as making the chain's provider
+ *   progress: string[], chainMade: boolean}>} What it returned; what it
+ *   printed on stdout, and on stderr, less the lines of its progress,
+ *   which `progress` holds; and whether it went as far as making the
+ *   chain's provider
  */
-export async function runOn(top, args, { makeChain = sweepChain } = {}) {
+export async function runOn(
+  top,
+  args,
+  { makeChain = sweepChain, csvText, terminal = false } = {},
+) {
   const output = { out: "", err: "", chainMade: false };
   const code = await runSummSweep(
     ["node", "bin/end-user/summ-sweep.js", ...args],
     {
       settingsFolders: foldersOf(top),
       stdout: { write: (text) => (output.out += text) },
-      stderr: { write: (text) => (output.err += text) },
+      stderr: { write: (text) => (output.err += text), isTTY: terminal },
       makeProvider: () => {
         output.chainMade = true;
         return makeChain();
       },
+      tmpdir: top,
+      now: () => 0,
+      csvText,
     },
   );
-  return { code, ...output };
+  const lines = output.err.split(/(?<=\n)/);
+  return {
+    code,
+    out: output.out,
+    err: lines.filter((line) => !PROGRESS_LINE.test(line)).join(""),
+    progress: lines
+      .filter((line) => PROGRESS_LINE.test(line))
+      .map((line) => line.trimEnd()),
+    chainMade: output.chainMade,
+  };
 }
 
 /**

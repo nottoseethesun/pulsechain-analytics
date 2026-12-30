@@ -58,7 +58,12 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   [Files on Disk](docs/engineering.md#files-on-disk)). A tool writes a
   file only where an option names it, since
   installed from npm its own folder is one npm empties at each update
-  (the owner's decision of 2026-12-16). The user's settings files and
+  (the owner's decision of 2026-12-16), but for the Summ sweep's saved
+  rows, which it writes in the system's temp folder, so a csv the csv
+  utility refused can be written without a new sweep (the owner's
+  decision of 2026-12-29;
+  [What the Sweep Writes](docs/architecture.md#what-the-sweep-writes)).
+  The user's settings files and
   api keys are in the folder of the user's own files, for a clone and a
   package installed from npm alike, never in the repo's folders
   ([Settings Files](docs/architecture.md#settings-files)). Intermediate
@@ -78,6 +83,10 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   terminal's colors are constants named for them, each with its code in
   the comment beside it, from which every escape is built, in
   `lib/terminal-colors.js` ([Colors](docs/engineering.md#colors)).
+- Every warning a program prints goes through `printWarning`, which
+  prints it at a terminal in LP Ranger's colors of a warning, bold Black
+  on Road Sign Yellow, never with `console.warn` (the owner's rule of
+  2026-12-29; [Colors](docs/engineering.md#colors)).
 
 ## Dependencies
 
