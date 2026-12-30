@@ -84,12 +84,14 @@ function transaction(n, changes = {}) {
  * @param {number} toBlock - The range's last block
  * @param {object} [tracing] - The trace lane; one that waits for nothing
  *   unless the test gives its own
+ * @param {function(object): void} [onProgress] - Told of the progress
  * @returns {Promise<object[]>} The flows
  */
 async function ownFlows(
   paced,
   toBlock,
   tracing = traceLane(paced, { spacingMs: 0 }),
+  onProgress = undefined,
 ) {
   const sent = await walletSentTransactions(paced, WALLET, 1, toBlock);
   const receipts = await readReceipts(
@@ -97,7 +99,7 @@ async function ownFlows(
     sent.map((one) => one.hash),
     { batchSize: 2 },
   );
-  return ownCoinFlows(tracing, { wallet: WALLET, sent, receipts });
+  return ownCoinFlows(tracing, { wallet: WALLET, sent, receipts, onProgress });
 }
 
 /**
@@ -276,6 +278,18 @@ describe("ownCoinFlows", () => {
     );
   });
 
+  it("tells its progress after each transaction it traced: how many of how many", async () => {
+    const told = [];
+    const paced = pacedProvider(chain(), { spacingMs: 0 });
+
+    await ownFlows(paced, 100, undefined, (one) => told.push(one));
+
+    assert.deepEqual(
+      told,
+      [1, 2, 3, 4].map((done) => ({ done, of: 4 })),
+    );
+  });
+
   it("stops at a transaction whose receipt was not read, before asking for its trace", async () => {
     const endpoint = chain();
     const paced = pacedProvider(endpoint, { spacingMs: 0 });
@@ -382,10 +396,11 @@ describe("walletCoinInflows", () => {
    *
    * @param {object} description - The chain, less its latest block and
    *   the wallet's balance at block 0
+   * @param {function(object): void} [onProgress] - Told of the progress
    * @returns {Promise<object>} What `walletCoinInflows` found, with times
    *   counted from block 0's
    */
-  async function inflowsOf(description) {
+  async function inflowsOf(description, onProgress = undefined) {
     const paced = pacedProvider(
       standInWalletChain({
         latest: 100,
@@ -401,6 +416,7 @@ describe("walletCoinInflows", () => {
       toBlock: 100,
       own,
       tracing: traceLane(paced, { spacingMs: 0 }),
+      onProgress,
     });
     return {
       ...found,
@@ -440,6 +456,27 @@ describe("walletCoinInflows", () => {
         { kind: "tips", blockNumber: 45, timestamp: 450, amount: 200n },
       ],
       unexplained: [],
+    });
+  });
+
+  it("tells its progress as it settles each span, from the range's first block up: the span's last block and the payments found so far", async () => {
+    const told = [];
+
+    const found = await inflowsOf({ blocks }, (one) => told.push(one));
+
+    const reached = told.map((one) => one.block);
+    assert.ok(told.length > 2, `${told.length} told`);
+    assert.ok(
+      reached.every((block, at) => at === 0 || block > reached[at - 1]),
+      `${reached}`,
+    );
+    assert.ok(
+      told.every((one, at) => at === 0 || one.found >= told[at - 1].found),
+      JSON.stringify(told),
+    );
+    assert.deepEqual(told.at(-1), {
+      block: 100,
+      found: found.payments.length,
     });
   });
 

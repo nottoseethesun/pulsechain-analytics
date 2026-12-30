@@ -18,6 +18,7 @@ import {
   currentUsdPrice,
   dexToolsSettings,
 } from "crypto-price-fetchers/dex-prices/dextools";
+import { printWarning } from "../lib/terminal-colors.js";
 import { keySaved, saveKeyHelp } from "./api-keys.js";
 import { getClosesGecko, getTokenInfo } from "./gecko-terminal.js";
 import {
@@ -278,7 +279,7 @@ async function geckoSeries(run) {
       run.maxCandles,
     );
   } catch (e) {
-    console.warn(`GeckoTerminal pool discovery failed: ${e.message}`);
+    printWarning(`GeckoTerminal pool discovery failed: ${e.message}`);
     return namedFallback(run, names);
   }
   try {
@@ -289,7 +290,7 @@ async function geckoSeries(run) {
       source: "GeckoTerminal (USD-based historical)",
     };
   } catch (e) {
-    console.warn(`GeckoTerminal historical data failed: ${e.message}`);
+    printWarning(`GeckoTerminal historical data failed: ${e.message}`);
     return namedFallback(run, names);
   }
 }
@@ -313,7 +314,7 @@ async function moralisSeries(run) {
     pairA = await moralisPair(run.moralis, apiKey, run.tokenA);
     pairB = await moralisPair(run.moralis, apiKey, run.tokenB);
   } catch (e) {
-    console.warn(`Moralis pair discovery failed: ${e.message}`);
+    printWarning(`Moralis pair discovery failed: ${e.message}`);
     return namedFallback(run, ["Token A", "Token B"]);
   }
   const names = [pairA.name, pairB.name];
@@ -321,7 +322,7 @@ async function moralisSeries(run) {
     const closes = await moralisCloses(run, apiKey, pairA, pairB);
     return { ...closes, names, source: "Moralis (USD-based historical)" };
   } catch (e) {
-    console.warn(`Moralis historical data failed: ${e.message}`);
+    printWarning(`Moralis historical data failed: ${e.message}`);
     return namedFallback(run, names);
   }
 }

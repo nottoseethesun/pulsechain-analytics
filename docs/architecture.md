@@ -39,6 +39,8 @@ Two companion references sit alongside this one:
     - [What Every Row of a Transaction Shares](#what-every-row-of-a-transaction-shares)
   - [Rows With a Missing Price](#rows-with-a-missing-price)
   - [What the Sweep Writes](#what-the-sweep-writes)
+    - [Rows the Utility Refuses](#rows-the-utility-refuses)
+    - [Progress](#progress)
 - [The Saved Pages of Summ's Results](#the-saved-pages-of-summs-results)
 - [Links to Summ's Transactions Page](#links-to-summs-transactions-page)
 - [Settings Files](#settings-files)
@@ -300,6 +302,20 @@ keeps:
    at. A block the endpoint could not trace stops the search, which throws
    the endpoint's error, since the PLS paid in it cannot be read.
 
+Over a validator's year, item 4 reads thousands of withdrawals, and can
+take hours, so the three searches that work through a range or a list,
+`walletTransferLogs`, `ownCoinFlows` and `walletCoinInflows`, each take an
+`onProgress` function, which they tell how far they have come:
+`walletTransferLogs` after each span, with the span's last block and the
+count of logs found so far; `ownCoinFlows` after each transaction, with
+how many of how many it has traced; and `walletCoinInflows` as it settles
+each span, with the span's last block and the count of payments found so
+far. `walletCoinInflows` searches a span's first half before its second,
+so it settles the spans in the order of their blocks, and the last block
+it settled tells how far through the range it has come. The Summ sweep
+prints what they tell, at most once a minute
+([What the Sweep Writes](#what-the-sweep-writes)).
+
 `readReceipts` reads each receipt once, and `tokenFacts` asks each token's
 contract once for its symbol and decimals. A contract refuses a call with
 a revert, or with an error of the EVM, such as an invalid opcode, which
@@ -466,8 +482,8 @@ chain leg matched, or, one entered by hand, among the rows entered by
 hand, standing for no transaction, while a transaction of the span the pages lack is
 booked as one Summ lacks. A range whose first day begins after the chain's
 newest block is refused, since the chain holds none of it yet; one whose
-last day ends after that block runs up to it, and the run says so, since
-a run once the day has ended sweeps the rest. A `--summ-synced-to` after
+last day ends after that block runs up to it, and the run warns of it as
+it ends, since a run once the day has ended sweeps the rest. A `--summ-synced-to` after
 today is refused, since Summ's sync cannot have run on a day still to
 come.
 
@@ -861,15 +877,18 @@ with the leg most likely unpriced:
 ### What the Sweep Writes
 
 A sweep writes two files, at the paths its command line names, and
-neither over a file already there without `--replace`:
+neither over a file already there without `--replace`, and saves its rows
+in a third, in the system's temp folder:
 
 - **The csv**, of the income rows of the fixes' fees and the rows for
   what Summ lacks, through crypto-price-fetchers' Summ csv utility, the
   one way a csv for Summ is written: it takes the header from the owner's
   template, checks every row against Summ's rules, and writes nothing
-  while a row breaks one. A sweep with no rows writes no csv, and with
-  `--replace` removes the csv already at its path, whose rows, of the run
-  before, may already be in Summ.
+  while a row breaks one. A sweep with no rows writes no csv, nor does one
+  with a row the utility refuses
+  ([Rows the Utility Refuses](#rows-the-utility-refuses)); either, with
+  `--replace`, removes the csv already at its path, whose rows, of the
+  run before, may already be in Summ.
 - **The report**, as json, written by `report.js`: the fixes, each with
   the ids Summ gave its leg; the legs and parts Summ lacks; the
   questions, each with its legs and the reason no rule books them; Summ's
@@ -886,32 +905,91 @@ neither over a file already there without `--replace`:
   (`tokenFixes`), and those whose legs only `inspect_transaction` can
   tell apart (`tokenUnsettled`), each with its legs, the tokens the chain
   moved and the tokens whose pages hold it; the problems, each with its
-  transaction's hash, or, for legs checked by symbol alone, their symbol;
-  and the start of the day the run was given for Summ's newest sync. The
+  transaction's hash, or, for legs checked by symbol alone, their symbol,
+  a row the csv utility refused among them; and the start of the day the
+  run was given for Summ's newest sync. The
   chain's amounts are written as decimal text of the token's smallest
   units, and a question's leg also gives its amount in whole tokens with
   its csv symbol, such as `2 TKN`, when the token's decimals and that
   symbol are known. A leg of Summ's, in a fix or among those no chain leg
   matched, gives its amount as Summ prints it, in whole tokens
   ([Amounts as Summ Prints Them](#amounts-as-summ-prints-them)).
+- **The saved rows**, `rows.json` (`saved-rows.js`), in a folder of its
+  own in the system's temp folder, `/tmp` on Linux, named `summ-sweep-`
+  and six letters and digits, which only the user can open: every row of
+  the run, saved as soon as the sweep has made them, before the utility
+  checks them, as json in the form the utility's own command reads with
+  `--rows`, each amount as `{raw, decimals}`, with `raw` as decimal text
+  of the token's smallest units. The run says where it saved them. A run
+  with no rows saves none. The file stays until the computer clears its
+  temp folder, as many Linux systems do at each start, so a file to keep
+  longer is copied elsewhere. It is the one file the repo's tools write
+  where no option names it, by the owner's decision of 2026-12-29: the
+  temp folder is the system's, never one npm empties at an update.
 
 Addresses are in EIP-55's mixed case in the report, and in the csv: the
 Summ csv utility writes each address in its canonical form.
 
-Before it asks the chain anything, the run checks that no report is in
-the way of a run without `--replace`, reads the template's header and
-parses Summ's pages. Before it writes either file, a run without
-`--replace` checks that neither path is taken, `--out` only for a run
-that has rows, and every run has the utility check the rows, so a path
-already taken or a row that breaks one of Summ's rules leaves both files
-unwritten. Once both are written, the run prints a summary of what it
-found, then each of the report's problems as a warning on stderr, a line
-of its own, so none is missed: in bold Black on Road Sign Yellow, LP
-Ranger's colors of a warning, when stderr is a terminal, and plain when
-it goes to a file or a pipe (`lib/terminal-colors.js`,
-[Colors](engineering.md#colors)). The run ends with exit code
-0 when the report was written, and the csv with it when there were rows;
-1 when they were not.
+Before it asks the chain anything, the run checks that neither path is
+taken, unless `--replace` is given, even for a run that turns out to have
+no rows, which only the sweep can tell, so a file in the way stops the
+run before its hours of reading, not after; and it reads the template's
+header and parses Summ's pages. So a mistake in an option, a setting or a
+page leaves both files unwritten. Once the report is written, the run
+prints a summary of what it found and where it saved the rows, then its
+warnings on stderr, so none is missed among the lines of its progress:
+that the range's last day ends after the chain's newest block, when it
+does; each of the report's problems, a line of its own; and, when the
+utility refused a row, the steps that follow. Each line of a warning is
+in bold Black on Road Sign Yellow, LP Ranger's colors of a warning, when
+stderr is a terminal, and plain when it goes to a file or a pipe
+(`printWarning`, `lib/terminal-colors.js`,
+[Colors](engineering.md#colors)).
+The run ends with exit code 0 when the report was written, and with it
+the csv, when there were rows, or, when the utility refused a row, the
+steps that write the csv from the saved rows; 1 when the report was not
+written.
+
+#### Rows the Utility Refuses
+
+The utility refuses a row that breaks one of Summ's rules, such as one
+with an amount of zero. A refusal means a bug: in the sweep, which made
+the row, or in the utility, which refused it wrongly. A sweep of a year
+can read the chain for hours before it has its rows, so a refused row
+costs none of that work: the run writes the
+report, with each refused row among its problems, by its number in the
+saved rows, its transaction's hash, its type, amount and token, and the
+utility's reason; it writes no csv, since a csv lacking a row would book
+the year without it; and it ends its warnings with one that says so and
+gives the steps that write the csv from the saved rows: correct each
+refused row in the saved rows, or remove it and add its transaction to
+Summ by hand, then run the utility on them with the first command, which
+runs the copy of the utility the sweep installs, typed in any folder,
+`node '<the sweep's copy of crypto-price-fetchers>/bin/summ-csv.js' --rows '<the saved rows>' --template '<the template>' --out '<the csv>'`;
+or, when the utility refused a row wrongly, fix the utility in a clone of
+crypto-price-fetchers, and run the same options through its own command,
+`npm run summ-csv -- …`, in that clone's folder. Each command is complete,
+with the absolute paths of this run, each in single quotes, a quote in it
+written as `'\''`, so the shell takes it whole. The run ends with exit
+code 0, since its work is kept and the steps finish it.
+[Rows the Csv Utility Refuses](../README.md#rows-the-csv-utility-refuses)
+gives the steps in full: how to keep the saved rows through a restart,
+find a refused row in them and fix it.
+
+#### Progress
+
+The run prints its progress on stderr, apart from its summary on stdout:
+a line as each step starts, and, in the three steps that can take hours,
+the search of the logs of the wallet's token transfers, the traces of the
+transactions the wallet sent and the search for PLS from elsewhere, a
+line of how far the step has come once a minute has passed since the
+last line (`progress.js`): the block the search has reached, its share
+of the range's blocks and what it has found so far, or how many of the
+transactions it has traced. Each line begins with the time since the run
+began, in hours, minutes and seconds, such as
+`1:02:05 Searching for PLS from elsewhere: at block 23440000, 40% of blocks 22000000 to 25600000, 1131 payments found so far.`
+The searches tell their progress through their `onProgress` functions
+([A Wallet's History](#a-wallets-history)).
 
 A change in the wallet's balance of PLS that no payment explains stops
 the sweep before it matches anything, since a history missing a payment
@@ -1099,7 +1177,7 @@ names it by its full path, as above.
 | File | Schema | Read by |
 | --- | --- | --- |
 | `chart-price-ratio/config.json`, laid over the shipped defaults, `chart-price-ratio/config-example.json` | `RATIO_SETTINGS_SCHEMA` (`chart-price-ratio/ratio-command.js`), every setting optional in `config.json` and held by the shipped defaults | `readShippedRatioSettings` and `readOwnRatioSettings`, before the command line is built (`ratioCommandFrom`) |
-| `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a notice |
+| `check-token-balance/config.json`, laid over the shipped defaults, `check-token-balance/config-example.json` | `SETTINGS_SCHEMA` (`check-token-balance/settings.js`): `defaultRpc`, an http or https url | `defaultRpcFrom`; without the file, `--rpc` defaults to the shipped default, PulseChain's own endpoint, with a warning ([Colors](engineering.md#colors)) |
 | The top `config-example.json`, the shipped defaults, and the owner's top `config.json`, or the file the environment variable `PROJECT_CONFIG_FILE_PATH` names in its place, laid over them | `CHAIN_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the chain's facts under `pulsechain`, each of which the shipped defaults must hold and `config.json` may set, `apiKeys`, and `timeZone`, a time zone named in full, or null, as the shipped defaults hold it, for the platform's own ([The Time Zone of the Days](#the-time-zone-of-the-days)) | The Summ sweep, the balance checker for `timeZone`, only for a run with `--date` and no `--time-zone`, and for its help (`readTopSettings`), `fetch-amount-of-token-transferred.js` on each call for the chain's id, `pulsechain.chainId`, and for its rpc endpoint, `pulsechain.rpcEndpoint`, when no caller names one (`readChainSettings`), the rpc call, for the chain's facts under `pulsechain`, in each run of its command and for a caller that gives none (`readChainSettings`), the endpoint taken only when neither a caller nor `--rpc` names one, and crypto-price-fetchers' key store for `apiKeys` |
 | `summ-sweep/config.json` | `OWNER_SETTINGS_SCHEMA` (`summ-sweep/settings.js`): the template's path, required, and the owner's lists | The Summ sweep |
 | `summ-link/config.json`, laid over the shipped defaults, `summ-link/config-example.json` | `LINK_SETTINGS_SCHEMA` (`summ-link/settings.js`): `transactionsPage`, the address of Summ's transactions page, an http or https url | `linkSettingsFrom`, before the link tool reads a link or writes one; without the file, the shipped address is used |

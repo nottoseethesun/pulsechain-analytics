@@ -51,36 +51,47 @@
  * first day to the last block of its last, both found among the blocks up
  * to the chain's newest, read once before either is looked up: a range
  * whose first day begins after that block is refused, and one whose last
- * day ends after it is swept up to it, as the run says. Before the chain
+ * day ends after it is swept up to it, as the run warns. Before the chain
  * is asked
- * anything, the sweep checks that no report is in the way of a run
- * without `--replace`, reads the template's header, reads Summ's pages,
- * refusing pages that are copies of a set `npm run summ-pages` holds
- * locked, being copied or left by a copy stopped before it finished, and
- * pages replaced while it read them (`readSavedPages`,
+ * anything, the sweep checks that no csv and no report is in the way of a
+ * run without `--replace`, reads the template's header, reads Summ's
+ * pages, refusing pages that are copies of a set `npm run summ-pages`
+ * holds locked, being copied or left by a copy stopped before it
+ * finished, and pages replaced while it read them (`readSavedPages`,
  * `summ-sweep/page-sets.js`), and parses them, refusing a token's page
  * with a row the main pages lack (`rowsByToken`,
- * `summ-sweep/token-check.js`). Before either
- * file is written, the rows are checked by the csv
- * utility, and both paths for files already there: a csv at `--out` is in
- * the way only of a run that has rows, which only the sweep can tell. So
- * a mistake these checks find, in an option, a setting, a page or a row,
- * writes neither file. Once both are written, the run prints each problem
- * the report lists as a warning on stderr, in LP Ranger's colors of a
- * warning when stderr is a terminal (`lib/terminal-colors.js`), so none
- * is missed.
+ * `summ-sweep/token-check.js`). So a mistake these checks find, in an
+ * option, a setting or a page, writes neither file, and costs no time
+ * reading the chain. The sweep can read the chain for hours, so it prints
+ * a line on stderr as each step starts, and one of how far a long step
+ * has come once a minute (`summ-sweep/progress.js`). As soon as it has
+ * its rows, they are saved, in a folder of their own in the system's temp
+ * folder, by the owner's decision of 2026-12-29, and checked by the csv
+ * utility (`summ-sweep/saved-rows.js`). When the utility refuses a row,
+ * the report is written, with each refused row among its problems, but no
+ * csv, and the run prints the steps that write the csv from the saved
+ * rows, each command whole, and ends with exit code 0, since the run has
+ * kept its work and said how to finish it. A run with `--replace` that
+ * writes no csv removes the csv already at `--out`, which would hold the
+ * rows of the run before. Once the report is written, the run prints its
+ * warnings on stderr, each line in LP Ranger's colors of a warning when
+ * stderr is a terminal (`printWarning`, `lib/terminal-colors.js`), so none
+ * is missed among the lines of its progress: that the range's last day
+ * ends after the chain's newest block, each problem the report lists, and
+ * the steps after a refused row.
  *
  * Fit: `bin/end-user/summ-sweep.js` runs `runSummSweep`. The tests
- * give it a stand-in chain.
+ * give it a stand-in chain, a temp folder of their own for the saved
+ * rows, and a clock.
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { Command, CommanderError, InvalidArgumentError } from "commander";
 import { getAddress, isAddress } from "ethers";
 import {
   readTemplateHeader,
-  summCsvText,
   writeSummCsv,
 } from "crypto-price-fetchers/summ-csv";
 import { messageOf } from "crypto-price-fetchers/lib/message-of";
@@ -96,7 +107,14 @@ import {
   tokenPagesProblem,
 } from "./saved-page-argument.js";
 import { ownerLists } from "./owner-lists.js";
+import { progressLines } from "./progress.js";
 import { reportText } from "./report.js";
+import {
+  finishSteps,
+  refusalProblems,
+  refusedRows,
+  saveRows,
+} from "./saved-rows.js";
 import { sweepWallet } from "./sweep.js";
 import { rowsByToken } from "./token-check.js";
 import {
@@ -108,7 +126,7 @@ import {
   timeZoneHelp,
   timeZoneOptionParser,
 } from "../lib/days-time-zone.js";
-import { warningText } from "../lib/terminal-colors.js";
+import { printWarning } from "../lib/terminal-colors.js";
 import { readSweepSettings, readTopSettings } from "./settings.js";
 import { timeText } from "./times.js";
 
@@ -129,15 +147,35 @@ transaction it stands for, whose legs the csv holds instead, the rows Summ
 marks with a missing price, the
 rows with a leg Summ holds as the wrong one of two tokens it prints alike,
 the rows whose legs of such tokens only Summ's inspect_transaction can tell
-apart, and the problems found. Neither is written over without --replace,
-and a run with --replace that has no rows removes the csv already at
---out, which would hold rows of the run before. Once both are written,
-the run prints each problem as a warning on stderr, a line of its own, in
-bold Black on Road Sign Yellow, LP Ranger's colors of a warning, when
-stderr is a terminal: a token the bridge from Ethereum brought the wallet
-that no Bridge row of Summ's pairs with, which the csv books as Bridge In,
-and a Bridge row with no such token in the window after it are among
-them.
+apart, and the problems found. A file already at --out or --report is
+refused before the chain is read, unless --replace is given, and a run
+with --replace that writes no csv removes the csv already at --out, which
+would hold rows of the run before.
+
+As soon as the sweep has made its rows, it saves them, as rows.json, in a
+folder of its own in the system's temp folder, /tmp on Linux, which you
+alone can read, and says where: the file the csv utility's own command
+reads with --rows, so the csv can be written again without a new sweep.
+The folder stays until the computer clears its temp folder. When the csv
+utility refuses a row, as only a bug in the sweep or in the utility can
+make it, the run writes the report and no csv, names each refused row
+among the problems, and prints the steps that write the csv from the
+saved rows, each command complete with your paths: correct each refused
+row in the file, or remove it and add its transaction to Summ by hand,
+then run the first command; after a fix to the utility in
+crypto-price-fetchers, run the second, in that repo's folder.
+
+Once the report is written, the run prints its warnings on stderr, each
+line in bold Black on Road Sign Yellow, LP Ranger's colors of a warning,
+when stderr is a terminal: that the range's last day ends after the
+chain's newest block; each problem, a line of its own, among them a
+token the bridge from Ethereum brought the wallet that no Bridge row of
+Summ's pairs with, which the csv books as Bridge In, and a Bridge row
+with no such token in the window after it; and the steps after a refused
+row. While it reads the chain, which can
+take hours, the run prints on stderr a line as each step starts, and,
+in the long steps, a line of how far it has come once a minute has
+passed, each line led by the time since the run began.
 
 --summ-token-results is given once for each token that shares its symbol in
 Summ with another, by summ-sweep/config.json's summSymbols, as PulseChain's
@@ -169,7 +207,8 @@ in a zone behind UTC ends in the next UTC day, so America/Chicago's
 October 2026 counts as read in full only with a sync of 2026-11-02 or
 later. A day after today is refused, as is a range whose
 first day begins after the chain's newest block; a range whose last day
-ends after that block is swept up to it, and the run says so.
+ends after that block is swept up to it, and the run warns of it as it
+ends.
 
 The chain's facts and the time zone come from the shipped
 config-example.json, with your config.json laid over them, and your
@@ -200,8 +239,9 @@ Examples:
   writing over the last run's files:
     $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 
-Exit codes: 0 when the report was written, and the csv with it when there
-were rows; 1 when they were not.
+Exit codes: 0 when the report was written, and with it the csv, when
+there were rows, or, when the csv utility refused a row, the steps that
+write the csv from the saved rows; 1 when the report was not written.
 `;
 
 /**
@@ -290,14 +330,13 @@ function tokenRowsOf(tokens) {
 
 /**
  * Checks, before the chain is asked anything, what it can check without
- * it: that no report is in the way of a run without `--replace`, that
- * the template's header can be read, that no page is a copy of a locked
- * set nor was replaced while it was read, and Summ's pages, which it
- * parses, each token's pages among them, whose rows must be rows of the
- * main pages (`rowsByToken`).
- * A csv already at `--out` is in the way only of a run that has rows to
- * write, which only the sweep can tell, so `checkBeforeWriting` checks
- * it.
+ * it: that no csv and no report is in the way of a run without
+ * `--replace`, that the template's header can be read, that no page is a
+ * copy of a locked set nor was replaced while it was read, and Summ's
+ * pages, which it parses, each token's pages among them, whose rows must
+ * be rows of the main pages (`rowsByToken`). A csv at `--out` is refused
+ * even for a run that turns out to have no rows, which only the sweep can
+ * tell, so that no file in the way is found after hours of reading.
  *
  * @param {object} options - The parsed options
  * @param {object} owner - The owner's settings: `templatePath` and
@@ -307,16 +346,17 @@ function tokenRowsOf(tokens) {
  * @returns {{summRows: object[], byToken: Map<string, Set<string>>}}
  *   Summ's rows, from the main pages, and the rows each token's pages
  *   hold
- * @throws {Error} When the report is in the way, the template names no
- *   file, a page is a copy of a set that is locked or was replaced while
+ * @throws {Error} When the csv or the report is in the way, the template
+ *   names no file, a page is a copy of a set that is locked or was replaced while
  *   it was read (`readSavedPages`), a page is refused, or a token's pages
  *   are (`rowsByToken`)
  */
 function checkBeforeReading(options, owner, ownerFile) {
-  if (options.replace !== true && fs.existsSync(options.report))
-    throw new Error(
-      `${options.report} is already there: pass --replace to write over it`,
-    );
+  for (const file of [options.out, options.report])
+    if (options.replace !== true && fs.existsSync(file))
+      throw new Error(
+        `${file} is already there: pass --replace to write over it`,
+      );
   if (!fs.existsSync(owner.templatePath))
     throw new Error(
       `${ownerFile} → templatePath names no file: ${owner.templatePath}`,
@@ -332,24 +372,40 @@ function checkBeforeReading(options, owner, ownerFile) {
 }
 
 /**
- * Checks, before anything is written, that both files can be: the rows
- * pass the csv utility's rules, and no file is in the way of a run
- * without `--replace`.
+ * Saves the rows a sweep made for the csv utility, and checks them by its
+ * rules, before the csv is written.
  *
- * @param {object} result - What `sweepWallet` gave
- * @param {object} options - The parsed options
- * @param {object} owner - The owner's settings: `templatePath`
- * @throws {Error} When a row breaks a rule, or a file is in the way
+ * @param {object[]} rows - The rows
+ * @param {object} context - `owner`, the owner's settings, whose
+ *   `templatePath` names the template; `tmpdir`, the system's temp
+ *   folder; and `csvText`, the utility's check, unless a test gives none
+ * @returns {{saved: ?string, refused: object[]}} The file of the saved
+ *   rows, or null when there are none, and the rows the utility refuses,
+ *   from `refusedRows`
  */
-function checkBeforeWriting(result, options, owner) {
-  const writing = result.rows.length > 0;
-  if (writing) summCsvText(result.rows, readTemplateHeader(owner.templatePath));
-  if (options.replace === true) return;
-  for (const file of writing ? [options.out, options.report] : [options.report])
-    if (fs.existsSync(file))
-      throw new Error(
-        `${file} is already there: pass --replace to write over it`,
-      );
+function savedAndChecked(rows, { owner, tmpdir, csvText }) {
+  if (rows.length === 0) return { saved: null, refused: [] };
+  const saved = saveRows(rows, tmpdir);
+  const header = readTemplateHeader(owner.templatePath);
+  return { saved, refused: refusedRows(rows, header, csvText) };
+}
+
+/**
+ * What the run says of its csv.
+ *
+ * @param {object} kept - What happened to the rows
+ * @param {number} kept.total - How many rows the run made
+ * @param {number} kept.refused - How many the csv utility refused
+ * @param {boolean} kept.removed - Whether the last run's csv was removed
+ * @param {string} out - The csv, `--out`
+ * @returns {string} The line
+ */
+function csvLine({ total, refused, removed }, out) {
+  const gone = removed ? `, and the last run's csv at ${out} was removed` : "";
+  if (total === 0) return `No rows to write, so no csv was written${gone}.`;
+  if (refused > 0)
+    return `Wrote no csv: the csv utility refused ${refused} of the ${total} rows${gone}.`;
+  return `Wrote ${total} rows to ${out}.`;
 }
 
 /**
@@ -365,17 +421,83 @@ async function madeAt(paced, number) {
 }
 
 /**
+ * Writes the csv, unless the csv utility refused a row, and the report,
+ * and says what was written.
+ *
+ * @param {object} result - What `sweepWallet` gave
+ * @param {object} options - The parsed options
+ * @param {object} context - What `sweepWith` takes
+ * @param {object} found - What the run found besides: `range`, the
+ *   wallet, its blocks and the start of the day of Summ's newest sync, for
+ *   the report, and `cutShort`, the warning that the range's last day ends
+ *   after the chain's newest block, or null
+ * @returns {void}
+ */
+function writeFiles(result, options, context, { range, cutShort }) {
+  const { owner, say, warn } = context;
+  const { saved, refused } = savedAndChecked(result.rows, context);
+  const replace = options.replace === true;
+  const writing = saved !== null && refused.length === 0;
+  if (writing)
+    writeSummCsv({
+      rows: result.rows,
+      templatePath: owner.templatePath,
+      outPath: options.out,
+      replace,
+    });
+  // A csv a run with --replace leaves in place would hold the rows of the
+  // run before, maybe imported into Summ already, so a run that writes no
+  // csv removes it
+  const removed = !writing && replace && fs.existsSync(options.out);
+  if (removed) fs.rmSync(options.out);
+  const problems = [...result.problems, ...refusalProblems(refused, saved)];
+  fs.writeFileSync(options.report, reportText({ ...result, problems }, range), {
+    flag: replace ? "w" : "wx",
+  });
+  say(
+    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
+  );
+  const kept = {
+    total: result.rows.length,
+    refused: new Set(refused.map((one) => one.number)).size,
+    removed,
+  };
+  say(csvLine(kept, options.out));
+  say(`Wrote the report to ${options.report}.`);
+  if (saved !== null)
+    say(
+      `Saved the rows to ${saved}, which the csv utility reads with --rows, so the csv can be written again without a new sweep.`,
+    );
+  if (cutShort !== null) warn(cutShort);
+  for (const one of problems)
+    warn(`Warning: ${one.hash ?? one.symbol}: ${one.problem}`);
+  if (kept.refused === 0) return;
+  const steps = finishSteps({
+    saved,
+    refused: kept.refused,
+    total: kept.total,
+    template: owner.templatePath,
+    out: options.out,
+  });
+  for (const line of [steps.headline, ...steps.lines]) warn(line);
+}
+
+/**
  * Runs the sweep the options describe.
  *
  * @param {object} options - The parsed options
  * @param {object} context - The settings, the time zone the range's days
- *   are read in, the output, `say` for a line of stdout and `warn` for a
- *   warning on stderr, and what makes the chain's provider
- * @returns {Promise<void>} Settles once both files are written and every
- *   problem is printed as a warning
+ *   are read in, and the output: `say` for a line of stdout, `warn` for a
+ *   line of a warning on stderr, and `progress`, the lines of the run's
+ *   progress; `tmpdir`, where
+ *   the rows are saved; `csvText`, the csv utility's check, unless a test
+ *   gives none; and what makes the chain's provider
+ * @returns {Promise<void>} Settles once the report is written, with the
+ *   csv unless the csv utility refused a row, and every warning is printed
  */
 async function sweepWith(options, context) {
-  const { chain, zone, owner, ownerFile, say, warn, makeProvider } = context;
+  const { chain, zone, owner, ownerFile, say, progress, makeProvider } =
+    context;
   const { summRows, byToken } = checkBeforeReading(options, owner, ownerFile);
   const start = dayStartSeconds(options.startDate, zone);
   const end = nextDayStartSeconds(options.endDate, zone);
@@ -385,6 +507,7 @@ async function sweepWith(options, context) {
   const paced = pacedProvider(makeProvider(chain), {
     spacingMs: chain.requestSpacingMs,
   });
+  progress.step("Finding the first and last blocks of the days.");
   const newest = await paced.ask("getBlockNumber");
   const fromBlock = await blockAtOrAfter(paced, start, newest);
   if (fromBlock > newest)
@@ -392,10 +515,12 @@ async function sweepWith(options, context) {
       `--start-date's day, ${options.startDate}, begins after the chain's newest block, ${await madeAt(paced, newest)}: the chain holds none of the range yet.`,
     );
   const toBlock = (await blockAtOrAfter(paced, end, newest)) - 1;
-  if (toBlock === newest)
-    say(
-      `--end-date's day, ${options.endDate}, ends after the chain's newest block, ${await madeAt(paced, newest)}: the sweep stops at that block, and a run once the day has ended sweeps the rest.`,
-    );
+  // Said among the warnings as the run ends, where the hours of progress
+  // lines cannot scroll it away
+  const cutShort =
+    toBlock === newest
+      ? `Warning: --end-date's day, ${options.endDate}, ends after the chain's newest block, ${await madeAt(paced, newest)}: the sweep stops at that block, and a run once the day has ended sweeps the rest.`
+      : null;
   const result = await sweepWallet(paced, {
     wallet: options.wallet,
     fromBlock,
@@ -405,41 +530,15 @@ async function sweepWith(options, context) {
     summRows,
     byToken,
     syncedTo: options.summSyncedTo,
+    progress,
   });
-  checkBeforeWriting(result, options, owner);
-  const replace = options.replace === true;
-  if (result.rows.length > 0)
-    writeSummCsv({
-      rows: result.rows,
-      templatePath: owner.templatePath,
-      outPath: options.out,
-      replace,
-    });
-  // A csv a run with --replace leaves in place would hold rows already
-  // imported into Summ, so a run with none removes it
-  const removed =
-    result.rows.length === 0 && replace && fs.existsSync(options.out);
-  if (removed) fs.rmSync(options.out);
   const range = {
     wallet: options.wallet,
     fromBlock,
     toBlock,
     summSyncedTo: options.summSyncedTo,
   };
-  fs.writeFileSync(options.report, reportText(result, range), {
-    flag: replace ? "w" : "wx",
-  });
-  say(
-    `Blocks ${fromBlock} to ${toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${result.problems.length} problems.`,
-  );
-  say(
-    result.rows.length > 0
-      ? `Wrote ${result.rows.length} rows to ${options.out}.`
-      : `No rows to write, so no csv was written${removed ? `, and the last run's csv at ${options.out} was removed` : ""}.`,
-  );
-  say(`Wrote the report to ${options.report}.`);
-  for (const one of result.problems)
-    warn(`Warning: ${one.hash ?? one.symbol}: ${one.problem}`);
+  writeFiles(result, options, context, { range, cutShort });
 }
 
 /**
@@ -521,10 +620,15 @@ function sweepCommand(stdout, stderr, readZoneSetting) {
  * @param {string[]} argv - The arguments, as `process.argv` holds them
  * @param {object} [deps] - Stand-ins for the tests: `stdout`, `stderr`,
  *   `settingsFolders`, the folders the settings are read from in place of
- *   the real ones (`SettingsFolders`, `settings.js`), and `makeProvider`,
- *   which makes the chain's provider
- * @returns {Promise<number>} The exit code: 0 when the report was written,
- *   and the csv with it when there were rows; 1 when they were not
+ *   the real ones (`SettingsFolders`, `settings.js`), `makeProvider`,
+ *   which makes the chain's provider, `tmpdir`, the folder the rows are
+ *   saved in in place of the system's temp folder, `now`, the clock of
+ *   the progress lines, and `csvText`, the csv utility's check of the
+ *   rows, in place of `summCsvText`
+ * @returns {Promise<number>} The exit code: 0 when the report was
+ *   written, and with it the csv, when there were rows, or, when the csv
+ *   utility refused a row, the steps that write the csv from the saved
+ *   rows; 1 when the report was not written
  */
 export async function runSummSweep(argv, deps = {}) {
   const stdout = deps.stdout ?? process.stdout;
@@ -559,7 +663,13 @@ export async function runSummSweep(argv, deps = {}) {
       owner,
       ownerFile,
       say: (line) => stdout.write(`${line}\n`),
-      warn: (line) => stderr.write(`${warningText(line, stderr)}\n`),
+      warn: (line) => printWarning(line, stderr),
+      progress: progressLines(
+        (line) => stderr.write(`${line}\n`),
+        deps.now ?? Date.now,
+      ),
+      tmpdir: deps.tmpdir ?? os.tmpdir(),
+      csvText: deps.csvText,
       makeProvider: deps.makeProvider ?? chainProvider,
     });
   } catch (thrown) {

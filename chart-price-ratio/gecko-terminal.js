@@ -26,6 +26,7 @@ import {
   tokenInfo,
   tokenPools,
 } from "crypto-price-fetchers/dex-prices/geckoterminal";
+import { printWarning } from "../lib/terminal-colors.js";
 
 /** The name a token is given when GeckoTerminal gives none. */
 const UNKNOWN_NAME = "Unknown Token";
@@ -63,7 +64,7 @@ export async function getTokenInfo(network, tokenAddress) {
       symbol: textOr(info.symbol, UNKNOWN_SYMBOL),
     };
   } catch (e) {
-    console.warn(
+    printWarning(
       `Could not fetch token info for ${tokenAddress}: ${e.message}`,
     );
     return { name: UNKNOWN_NAME, symbol: UNKNOWN_SYMBOL };

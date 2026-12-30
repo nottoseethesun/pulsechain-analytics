@@ -47,7 +47,10 @@
  * search for PLS cannot explain stops the sweep, since a history missing a
  * payment would be compared as if it were whole. Addresses are put in
  * EIP-55's mixed case where they come in: the wallet, the chain's
- * contracts and the owner's lists.
+ * contracts and the owner's lists. Each step prints a line of the run's
+ * progress as it starts, and the searches of the logs, the traces of the
+ * wallet's own transactions and the search for PLS, which can take hours,
+ * print how far they have come once a minute (`summ-sweep/progress.js`).
  *
  * Fit: `summ-sweep/command-line.js` runs it for `npm run summ-sweep`, and
  * writes its rows through crypto-price-fetchers' Summ csv utility and its
@@ -72,6 +75,7 @@ import { missingPrices } from "./missing-prices.js";
 import { csvSymbolOf, ownerLists } from "./owner-lists.js";
 import { owedWhenRangeBegan } from "./owed.js";
 import { collectedNftIds, splitCollects } from "./positions.js";
+import { QUIET } from "./progress.js";
 import { PLS_DECIMALS } from "./rows.js";
 import { sortSplits } from "./splits.js";
 import { enteredByHand } from "./summ-results.js";
@@ -114,7 +118,9 @@ function paidAsCoinProblem(split) {
  * (`wallet-history/trace-lane.js`).
  *
  * @param {object} paced - The paced provider
- * @param {object} range - The wallet, the range and the chain's facts
+ * @param {object} range - The wallet, the range, the chain's facts and
+ *   `progress`, the lines of the run's progress, printed as each step
+ *   starts and as the long ones go on
  * @returns {Promise<object>} `sent`, the wallet's transactions;
  *   `receipts`, the receipt of each transaction the history names, by
  *   hash in lower case; `own`, the PLS each transaction the wallet sent
@@ -122,38 +128,69 @@ function paidAsCoinProblem(split) {
  *   `oddLogs`, the Transfer logs from which no leg is read
  */
 async function readHistory(paced, range) {
-  const { wallet, fromBlock, toBlock, chain } = range;
+  const { wallet, fromBlock, toBlock, chain, progress } = range;
+  progress.step(
+    `Reading the logs of the wallet's token transfers in blocks ${fromBlock} to ${toBlock}.`,
+  );
   const logs = await walletTransferLogs(paced, {
     wallet,
     wrappedCoin: chain.wrappedCoin,
     fromBlock,
     toBlock,
     spanBlocks: chain.spanBlocks,
+    onProgress: progress.blocks(
+      "Reading the logs of the wallet's token transfers",
+      range,
+      "logs",
+    ),
   });
+  progress.step("Finding the transactions the wallet sent.");
   const sent = await walletSentTransactions(paced, wallet, fromBlock, toBlock);
+  progress.step("Reading the receipts of the transactions.");
   const receipts = await readReceipts(
     paced,
     [...sent.map((one) => one.hash), ...logs.map((log) => log.transactionHash)],
     { batchSize: chain.batchSize },
   );
   const tracing = traceLane(paced, { spacingMs: chain.traceSpacingMs });
-  const own = await ownCoinFlows(tracing, { wallet, sent, receipts });
+  progress.step(
+    `Tracing the PLS moved by the ${sent.length} transactions the wallet sent.`,
+  );
+  const own = await ownCoinFlows(tracing, {
+    wallet,
+    sent,
+    receipts,
+    onProgress: progress.count(
+      "Tracing the PLS moved by the transactions the wallet sent",
+      "transactions",
+    ),
+  });
+  progress.step(
+    `Searching blocks ${fromBlock} to ${toBlock} for PLS from elsewhere, such as validator withdrawals.`,
+  );
   const inflows = await walletCoinInflows(paced, {
     wallet,
     fromBlock,
     toBlock,
     own,
     tracing,
+    onProgress: progress.blocks(
+      "Searching for PLS from elsewhere",
+      range,
+      "payments",
+    ),
   });
   if (inflows.unexplained.length > 0)
     throw new Error(
       `The wallet's balance changed in a way no payment explains, in blocks ${inflows.unexplained.map((one) => one.blockNumber).join(", ")}, so the history is not whole`,
     );
+  progress.step("Reading the decimals and symbols of the tokens.");
   const tokens = await tokenFacts(
     paced,
     logs.map((log) => log.address),
   );
   const known = new Map(sent.map((one) => [one.blockNumber, one.timestamp]));
+  progress.step("Reading the times of the blocks.");
   const read = await blockTimes(
     paced,
     logs.map((log) => log.blockNumber).filter((number) => !known.has(number)),
@@ -234,6 +271,10 @@ function receivedIn(history, chain) {
  * @param {number} sweep.syncedTo - The start of the day of Summ's newest
  *   sync of the wallet, up to which the run takes the sync to have read
  *   its transactions, in seconds since 1970
+ * @param {object} [sweep.progress] - The lines of its progress, from
+ *   `progressLines` (`summ-sweep/progress.js`), which it prints as each
+ *   step starts and as its long searches go on; by default `QUIET`,
+ *   which prints nothing
  * @returns {Promise<object>} `history`; `records`, the liquidity events
  *   of each transaction the wallet sent to the position manager, by hash;
  *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`;
@@ -254,7 +295,14 @@ export async function sweepWallet(paced, sweep) {
     bridgeMediator: getAddress(sweep.chain.bridgeMediator),
   };
   const lists = ownerLists(sweep.owner);
-  const history = await readHistory(paced, { ...sweep, wallet, chain });
+  const progress = sweep.progress ?? QUIET;
+  const history = await readHistory(paced, {
+    ...sweep,
+    wallet,
+    chain,
+    progress,
+  });
+  progress.step("Matching the legs with Summ's rows.");
   const byHand = rowsEnteredByHand(sweep.summRows, history.legs);
   const summRows = sweep.summRows.filter((row) => !enteredByHand(row));
   const summLegs = summLegsOf(summRows, wallet);
@@ -278,6 +326,7 @@ export async function sweepWallet(paced, sweep) {
       )
       .map((leg) => String(leg.nftId)),
   );
+  progress.step("Reading what the positions were owed as the range began.");
   const owedAtStart = await owedWhenRangeBegan(paced, {
     positionManager: chain.positionManager,
     nftIds: collectedNftIds(order, records).filter((id) => !minted.has(id)),

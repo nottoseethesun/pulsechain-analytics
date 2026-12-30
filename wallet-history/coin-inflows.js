@@ -29,7 +29,11 @@
  * block's fee recipient, the tips of every transaction in it, each its
  * gas used times what it paid per unit above the block's base fee. A
  * block whose payments do not add up to its unexplained change is
- * reported with the difference.
+ * reported with the difference. A span's first half is searched before
+ * its second, so the spans are settled in the order of their blocks, and
+ * the last block of the span last settled tells how far through the
+ * range the search has come: what `onProgress` is told, for a search of
+ * hours to show it is moving.
  *
  * Fit: the Summ sweep uses the search to stop on a block whose balance
  * change no payment explains; it books no row from the payments. Balances and
@@ -139,15 +143,17 @@ async function paymentsIn(paced, search, number) {
  *
  * @param {{ask: function}} paced - The paced provider
  * @param {object} search - The search: `wallet`, `own`, `ownHashes`,
- *   `tracing`, the trace lane, and `found`, where payments and unexplained
- *   changes are gathered
+ *   `tracing`, the trace lane, `onProgress`, told of each span settled,
+ *   and `found`, where payments and unexplained changes are gathered
  * @param {{low: number, high: number, before: bigint, after: bigint}} span
  *   - The span's blocks, and the two balances
  * @returns {Promise<void>} Settles once the span is searched
  */
 async function searchSpan(paced, search, { low, high, before, after }) {
   const unexplained = after - before - ownChange(search.own, low, high);
-  if (unexplained === 0n) return;
+  const settled = () =>
+    search.onProgress?.({ block: high, found: search.found.payments.length });
+  if (unexplained === 0n) return settled();
   if (low === high) {
     const payments = await paymentsIn(paced, search, low);
     search.found.payments.push(...payments);
@@ -157,7 +163,7 @@ async function searchSpan(paced, search, { low, high, before, after }) {
         blockNumber: low,
         amount: unexplained - paid,
       });
-    return;
+    return settled();
   }
   const middle = Math.floor((low + high) / 2);
   const atMiddle = await paced.ask("getBalance", search.wallet, middle);
@@ -190,6 +196,10 @@ async function searchSpan(paced, search, { low, high, before, after }) {
  * @param {{trace: function}} range.tracing - The trace lane, from
  *   `traceLane` (`wallet-history/trace-lane.js`), which asks for each
  *   block's trace in its turn
+ * @param {function({block: number, found: number}): void}
+ *   [range.onProgress] - Told as each span is settled, from the range's
+ *   first block up: the span's last block, and how many payments have
+ *   been found so far; by default, nothing is told
  * @returns {Promise<{payments: object[], unexplained: Array<{blockNumber:
  *   number, amount: bigint}>}>} The payments, each with its `kind`
  *   (`call`, with the `hash` and the payer `from`; `withdrawal`, with its
@@ -198,12 +208,13 @@ async function searchSpan(paced, search, { low, high, before, after }) {
  */
 export async function walletCoinInflows(
   paced,
-  { wallet, fromBlock, toBlock, own, tracing },
+  { wallet, fromBlock, toBlock, own, tracing, onProgress },
 ) {
   const search = {
     wallet,
     own,
     tracing,
+    onProgress,
     ownHashes: new Set(own.map((flow) => flow.hash.toLowerCase())),
     found: { payments: [], unexplained: [] },
   };

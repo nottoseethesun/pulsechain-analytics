@@ -143,6 +143,11 @@ with `<wallet>` your own:
 node history.mjs <wallet> 2026-12-01 2026-12-02
 ```
 
+A search over a year can take hours, so `walletTransferLogs`,
+`ownCoinFlows` and `walletCoinInflows` each also take an `onProgress`
+function, which they tell how far they have come
+([A Wallet's History](architecture.md#a-wallets-history)).
+
 ---
 
 ## A Call to the Chain's Endpoint

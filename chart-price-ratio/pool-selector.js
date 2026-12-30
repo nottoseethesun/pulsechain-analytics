@@ -17,6 +17,7 @@
  * Fit: `ratio-series.js` asks it for each of the chart's two tokens.
  */
 
+import { printWarning } from "../lib/terminal-colors.js";
 import { getClosesGecko, getTokenPools } from "./gecko-terminal.js";
 
 /**
@@ -65,7 +66,7 @@ export async function getBestPoolWithHistory(
         `Pool ${entry.address.slice(0, 8)}... (${entry.name}): Liquidity ~$${entry.liquidity.toLocaleString()}, History: ${entry.historyDays} days`,
       );
     } catch {
-      console.warn(`Skipping pool ${pool.address}: no historical data`);
+      printWarning(`Skipping pool ${pool.address}: no historical data`);
     }
   }
 

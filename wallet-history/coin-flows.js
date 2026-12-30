@@ -171,12 +171,18 @@ function flowsOf(transaction, receipt, trace, wallet) {
  *   `walletSentTransactions`
  * @param {Map<string, object>} transactions.receipts - Their receipts, by
  *   hash in lower case, from `readReceipts`
+ * @param {function({done: number, of: number}): void}
+ *   [transactions.onProgress] - Told after each transaction is traced:
+ *   how many have been, of how many; by default, nothing is told
  * @returns {Promise<Array<{hash: string, blockNumber: number,
  *   timestamp: number, succeeded: boolean, gasPaid: bigint, sent: bigint,
  *   handedBack: Array<{from: string, amount: bigint}>,
  *   change: bigint}>>} Each transaction's flows, in the order given
  */
-export async function ownCoinFlows(tracing, { wallet, sent, receipts }) {
+export async function ownCoinFlows(
+  tracing,
+  { wallet, sent, receipts, onProgress },
+) {
   const flows = [];
   for (const transaction of sent) {
     const receipt = receipts.get(transaction.hash.toLowerCase());
@@ -186,6 +192,7 @@ export async function ownCoinFlows(tracing, { wallet, sent, receipts }) {
       );
     const trace = await tracing.trace("trace_transaction", [transaction.hash]);
     flows.push(flowsOf(transaction, receipt, trace, wallet));
+    onProgress?.({ done: flows.length, of: sent.length });
   }
   return flows;
 }

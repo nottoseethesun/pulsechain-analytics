@@ -161,6 +161,7 @@ priority of their services ([Api Keys](#api-keys)).
     - [Usage of pulse-token-ratio.js](#usage-of-pulse-token-ratiojs)
   - [summ-sweep.js](#summ-sweepjs-1)
     - [Usage of summ-sweep.js](#usage-of-summ-sweepjs)
+    - [Rows the Csv Utility Refuses](#rows-the-csv-utility-refuses)
   - [summ-pages.js](#summ-pagesjs-1)
     - [Usage of summ-pages.js](#usage-of-summ-pagesjs)
   - [summ-link.js](#summ-linkjs-1)
@@ -773,9 +774,25 @@ no such token, among its problems
 It writes the csv in `summ-sweep/output/csv/` and the report in
 `summ-sweep/output/json/`, as the examples name them. The files hold your
 own data, and the repo is public, so git keeps nothing in those folders
-but the folders. As it ends, it prints each problem the report lists as
-a warning, in bold Black on Road Sign Yellow, LP Ranger's colors of a
-warning, when its output goes to a terminal.
+but the folders. A file already at either path stops the sweep before it
+reads the chain, unless you give `--replace`. While it reads the chain,
+which over a year can take hours, it prints on stderr a line as each step
+starts, and one of how far a long step has come once a minute, each led
+by the time since the run began
+([Progress](docs/architecture.md#progress)). As soon as it has its rows,
+it saves them in a file only you can open, in your computer's temp
+folder, and says where; the file stays until the computer clears that
+folder, as many Linux systems do at each start. As it ends, it prints
+its warnings, each line in bold Black on Road Sign Yellow, LP Ranger's
+colors of a warning, when its output goes to a terminal: that the last
+day ends after the chain's newest block, when it does, each problem the
+report lists, and the steps after a refused row.
+
+When crypto-price-fetchers' csv utility refuses a row, the sweep writes
+the report but no csv, and prints the steps that write the csv from the
+saved rows, without a new sweep:
+[Rows the Csv Utility Refuses](#rows-the-csv-utility-refuses) gives them
+in full.
 
 #### Usage of summ-sweep.js
 
@@ -802,6 +819,103 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-
 ```
 
 [The Summ Sweep](docs/architecture.md#the-summ-sweep) explains its rules.
+
+#### Rows the Csv Utility Refuses
+
+crypto-price-fetchers' csv utility checks every row against Summ's rules
+before it writes the csv, and writes none while a row breaks one
+([The rules](https://github.com/nottoseethesun/crypto-price-fetchers/blob/main/summ-csv/README.md#the-rules)).
+A row it refuses means a bug: in the sweep, which made the row, or in the
+utility, which refused it wrongly. The sweep then writes the report but
+no csv, ends with exit code 0, since its work is kept, and prints the
+steps that write the csv from the rows it saved, without a new sweep,
+each command complete with your paths
+([Rows the Utility Refuses](docs/architecture.md#rows-the-utility-refuses)),
+such as:
+
+```text
+Warning: the csv utility refused 1 of the 4 rows, so no csv was written. The report is written, and every row is saved in /tmp/summ-sweep-Ab12Cd/rows.json.
+To write the csv, correct each refused row in /tmp/summ-sweep-Ab12Cd/rows.json, or remove it and add its transaction to Summ by hand, then run this command, in any folder:
+node '/home/you/pulsechain-analytics/node_modules/crypto-price-fetchers/bin/summ-csv.js' --rows '/tmp/summ-sweep-Ab12Cd/rows.json' --template '/home/you/summ-template.csv' --out '/home/you/pulsechain-analytics/summ-sweep/output/csv/missing.csv'
+If the csv utility refused a row wrongly, fix the utility in crypto-price-fetchers, then run this command in that repo's folder:
+npm run summ-csv -- --rows '/tmp/summ-sweep-Ab12Cd/rows.json' --template '/home/you/summ-template.csv' --out '/home/you/pulsechain-analytics/summ-sweep/output/csv/missing.csv'
+```
+
+To write the csv:
+
+1. **Keep the saved rows.** They are in your computer's temp folder,
+   which many Linux systems empty at each start. To keep them through a
+   restart, copy them into `summ-sweep/output/json/`, where git keeps
+   nothing, and put the copy's path in place of the saved file's in the
+   commands below:
+
+   ```bash
+   cp /tmp/summ-sweep-Ab12Cd/rows.json summ-sweep/output/json/rows-2026-10.json
+   ```
+
+2. **Find each refused row.** The report lists it among its problems,
+   under its transaction's hash, as
+   `the csv utility refused row 2 of /tmp/summ-sweep-Ab12Cd/rows.json, income of 0 TKN: <the utility's reason>`,
+   and the run prints the same as a warning. The saved file is a JSON list
+   of the rows, each an object whose keys are the csv's columns
+   ([The rows](https://github.com/nottoseethesun/crypto-price-fetchers/blob/main/summ-csv/README.md#the-rows)):
+   row 2 is the list's second object, counting from 1, and its `id` is
+   the hash the report gives. Such a row, whose amount of 0 the utility
+   refuses:
+
+   ```json
+   {
+     "timestamp": 1767225600,
+     "type": "income",
+     "baseCurrency": "TKN",
+     "baseAmount": {
+       "raw": "0",
+       "decimals": 8
+     },
+     "from": "<the address it came from>",
+     "to": "<your wallet>",
+     "blockchain": "pulsechain",
+     "id": "<the transaction's hash>",
+     "description": "<what the sweep says of it>",
+     "contractAddress": "<the token's contract>"
+   }
+   ```
+
+3. **Fix each refused row in the saved file**, in a text editor, by the
+   utility's reason and what the transaction did, which the rpc call reads
+   from the chain ([rpc-call.js](#rpc-calljs-1)):
+   - **A value is wrong:** correct it. An amount is the token's smallest
+     units, as digits in text, with the token's decimals: 2.5 TKN, of 8
+     decimals, is `"raw": "250000000"`, `"decimals": 8`. A time is whole
+     seconds since 1970, in UTC.
+   - **The row should not be there,** as for a transfer that moved
+     nothing: remove its object, with the comma that parts it from the
+     next one, or from the one before when it is the last, so the file
+     stays a JSON list.
+   - **The row cannot be corrected:** remove it the same way, and add its
+     transaction to Summ by hand. A row added by hand carries no
+     transaction's hash, only one Summ makes up, ending in `-manual`, so a
+     sweep counts it as missing
+     ([Legs and the Match](docs/architecture.md#legs-and-the-match)):
+     once the bug is fixed, the next sweep of those days books the
+     transaction in its csv, and its report lists your row, for each of
+     its legs to be set to Ignore In or Ignore Out once that csv is in
+     Summ.
+   - **The utility refused it wrongly:** leave the row as it is, and fix
+     the utility (step 5).
+4. **Write the csv** with the first command the run printed, typed in
+   any folder, which runs the copy of the utility the sweep installed on
+   the saved rows. When it still refuses a row, it says which, as
+   `row 2: <the reason>`, writes nothing and ends with exit code 1: fix
+   that row too, and run it again. It ends with exit code 0 once it has
+   written the csv. A csv already at its `--out` stops it, unless you add
+   `--replace`.
+5. **When the utility refused a row wrongly,** fix it in a clone of
+   crypto-price-fetchers, then run the second command the run printed, in
+   that clone's folder, which writes the csv with the fixed utility. The
+   sweep's own copy refuses such a row until it installs a release of
+   crypto-price-fetchers with the fix.
+6. **Import the csv into Summ.**
 
 ### summ-pages.js
 
