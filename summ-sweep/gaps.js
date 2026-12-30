@@ -21,7 +21,8 @@
  * - A transaction the wallet sent, that Summ holds nothing of, and that
  *   moved no token and no PLS, is a Fee row of its gas: one that failed,
  *   or one such as an approval. One that moved PLS is a question, since
- *   the sweep writes no rows of PLS.
+ *   the sweep writes rows of PLS only for the calls the object of farms
+ *   and staking pools books, whose PLS is made into legs.
  * - A transaction later than the start of the day of Summ's newest sync
  *   of the wallet, which the run is given, is one the run takes that sync
  *   not to have read, since a date says no more. Its rows say so and
@@ -155,7 +156,9 @@ function legless(sent, flow, wallet) {
         `Gas of a transaction that moved no token and no PLS, such as an approval. ${hold}`,
       ),
     };
-  return ask("it moved PLS and no token, and the sweep writes no rows of PLS");
+  return ask(
+    "it moved PLS and no token, and the sweep writes rows of PLS only for the calls farms-and-staking-pools books",
+  );
 }
 
 /**

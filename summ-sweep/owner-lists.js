@@ -95,16 +95,17 @@ export function symbolLack(symbol) {
 
 /**
  * The symbol a token takes in a csv: the owner's, or else its contract's,
- * when that can stand (`symbolLack`).
+ * when that can stand (`symbolLack`); PLS, the chain's own coin, which a
+ * leg names by `PLS` in place of a contract, takes `PLS`.
  *
  * @param {object} lists - The owner's lists
- * @param {string} token - The token's contract, in EIP-55's mixed case
+ * @param {string} token - The token's contract, in EIP-55's mixed case, or
+ *   `PLS` for the chain's own coin
  * @param {string|null} symbol - Its contract's symbol; `null` when the
  *   contract gave none
  * @returns {string|null} The symbol; `null` when neither gives one
  */
 export function csvSymbolOf(lists, token, symbol) {
-  return (
-    lists.csvSymbols.get(token) ?? (symbolLack(symbol) === null ? symbol : null)
-  );
+  const own = token === PLS ? PLS : lists.csvSymbols.get(token);
+  return own ?? (symbolLack(symbol) === null ? symbol : null);
 }

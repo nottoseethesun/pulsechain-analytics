@@ -42,6 +42,9 @@ const EHEX = "0x57fde0a71132198BBeC939B98976993d8D89D225";
 /** Summ's warning of a missing price, as a page writes it. */
 const MISSING_PRICE = { label: "Missing market price", code: "missingPrice" };
 
+/** A made-up distributor's token whose symbol is also `HEX`. */
+const DISTRIBUTOR = "0x7777777777777777777777777777777777777777";
+
 /** The owner's symbols in Summ: both HEX tokens as `HEX`. */
 const HEX_SYMBOLS = new Map([
   [HEX, ["HEX"]],
@@ -267,6 +270,43 @@ describe("checkTokens", () => {
       {
         symbol: "HEX",
         problem: `Summ prints ${HEX} and ${EHEX} alike, as HEX, and --summ-token-results gave no pages of Summ's rows for ${EHEX}, so 5 of the chain's legs matched to Summ's HEX legs were checked by symbol alone, not for which of the tokens Summ holds`,
+      },
+    ]);
+  });
+
+  it("passes a third token Summ prints alike unless a page holds its row, leaves a row of it and one of the symbol's tokens to inspect_transaction, and names it as a problem", () => {
+    const third = row(5, "income", ["t1"]);
+    const held = row(6, "income", ["t2"]);
+    const mixed = row(7, "trade", ["m1", "m2"]);
+    const byToken = new Map([
+      [HEX, new Set(["t2", "m1 m2"])],
+      [EHEX, new Set()],
+    ]);
+
+    const checked = checkTokens({
+      pairs: [
+        pair(third, "in", "11", DISTRIBUTOR),
+        pair(held, "in", "12", DISTRIBUTOR),
+        pair(mixed, "in", "13", DISTRIBUTOR),
+        pair(mixed, "out", "14", HEX),
+      ],
+      summSymbols: HEX_SYMBOLS,
+      byToken,
+    });
+
+    assert.deepEqual(
+      checked.tokenFixes.map((one) => [one.hash, one.summHolds]),
+      [[held.hash, [HEX]]],
+    );
+    assert.deepEqual(
+      checked.tokenUnsettled.map((one) => [one.hash, one.summHolds]),
+      [[mixed.hash, [HEX]]],
+    );
+    assert.deepEqual(checked.problems, [
+      {
+        symbol: "HEX",
+        token: DISTRIBUTOR,
+        problem: `the chain moved ${DISTRIBUTOR} in 3 of the legs matched to Summ's HEX legs, a token summ-sweep/config.json → summSymbols does not list under HEX, so its rows were checked only for not being held as ${HEX} or ${EHEX}: to check which token Summ holds, list it there under HEX, and give its pages with --summ-token-results`,
       },
     ]);
   });

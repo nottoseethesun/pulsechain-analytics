@@ -54,11 +54,16 @@
  * (`callErrors`). When no leg in holds a
  * withdrawal's amount, as when a farm keeps a fee of it, the withdrawal
  * cannot be told from the rewards, so each leg in from the farm is a
- * question. In a transaction whose call the object books, each token
- * leg that neither a pool nor a farm gave a role is the call's: a leg in
- * is booked as the object books the call, and a leg out is a Staking
- * Deposit. A leg of an NFT, and any leg none of these fits, gets no role,
- * and goes to the sweep's other rules.
+ * question. In a transaction whose call the object books, each leg of a
+ * token or of PLS that neither a pool nor a farm gave a role is the
+ * call's: a leg out is a Staking Deposit, and a leg in is booked as the
+ * object books the call. Of a leg in that the contract called paid, in a
+ * call booked as Income, the part that hands back what the owner's wallets
+ * put into the contract comes first (`summ-sweep/deposits.js`): all of it
+ * is a Staking Withdrawal, none of it leaves the leg Income, and a leg of
+ * both is split, its part handed back a Staking Withdrawal and the rest
+ * Income (`summ-sweep/splits.js`). A leg of an NFT, and any leg none of
+ * these fits, gets no role, and goes to the sweep's other rules.
  *
  * Fit: `summ-sweep/gap-rules.js` books the legs Summ lacks by their roles,
  * and `summ-sweep/categories.js` checks the category of each leg Summ
@@ -69,6 +74,7 @@ import { getAddress, ZeroAddress } from "ethers";
 import { sameAddress } from "../wallet-history/sent.js";
 import { decimalText } from "./amounts.js";
 import { groupBy } from "./group-by.js";
+import { paymentKey } from "./deposits.js";
 import { poolEvents } from "./pool-events.js";
 import { PLS, PLS_DECIMALS } from "./rows.js";
 
@@ -415,7 +421,10 @@ function farmRoles(legs, farms, context) {
       ),
     );
   }
-  const note = plsNote(handedBackBy(flow, farm), "received", " from it");
+  const plsLeg = ins.some((one) => one.token === PLS);
+  const note = plsLeg
+    ? ""
+    : plsNote(handedBackBy(flow, farm), "received", " from it");
   const paid = { ...context, farm, note };
   for (const leg of ins.filter((one) => !used.has(one)))
     roles.set(
@@ -431,24 +440,82 @@ function farmRoles(legs, farms, context) {
 }
 
 /**
- * The roles of a transaction's token legs in the call the object of farms
- * and staking pools books, each leg that a pool or a farm gave none: a
- * leg in as the object books the call, and a leg out a Staking Deposit.
+ * The role of a leg in that a call the object books as Income paid: by
+ * how much of it hands back what the owner's wallets put into the
+ * contract called.
+ *
+ * @param {object} leg - The leg
+ * @param {object} context - `wallet`, `sentTo`, `selector` and `call`, the
+ *   call's name
+ * @param {bigint} back - How much of the leg hands back what was put in
+ * @returns {object} The role: Income, Staking Withdrawal, or a split of
+ *   both, `kind` `split` with its `split`, as `sortSplits` takes it
+ */
+function incomeRole(leg, context, back) {
+  const { wallet, sentTo, selector, call } = context;
+  if (back === 0n)
+    return role(
+      "income",
+      leg.counterparty,
+      wallet,
+      `Income: paid in ${call}, which farms-and-staking-pools books as Income.`,
+    );
+  if (back === leg.amount)
+    return role(
+      "unstake",
+      leg.counterparty,
+      wallet,
+      `Staking withdrawal: paid in ${call}, which farms-and-staking-pools books as Income, all of it handing back what the owner's wallets put into ${sentTo}, which comes back first.`,
+    );
+  return {
+    kind: "split",
+    from: leg.counterparty,
+    to: wallet,
+    split: {
+      hash: leg.hash,
+      kind: "stake",
+      contract: sentTo,
+      selector,
+      token: leg.token,
+      received: leg.amount,
+      principal: back,
+      fee: leg.amount - back,
+      leg,
+    },
+  };
+}
+
+/**
+ * The roles of a transaction's legs of tokens and PLS in the call the
+ * object of farms and staking pools books, each leg that a pool or a farm
+ * gave none: a leg out a Staking Deposit, and a leg in as the object books
+ * the call, what it hands back of the owner's deposits first when the
+ * object books the call as Income.
  *
  * @param {object[]} legs - The transaction's legs, NFTs left out
  * @param {Map<object, object>} taken - The roles pools and farms gave
  * @param {object} context - `wallet`; `sentTo`, the transaction's
- *   receiver; `selector`, the selector of the function it called; and
- *   `bookings`, the object's bookings of calls
+ *   receiver; `selector`, the selector of the function it called;
+ *   `bookings`, the object's bookings of calls; and `handedBack`, what
+ *   each payment handed back of the owner's deposits, by `paymentKey`
  * @returns {Map<object, object>} Each leg's role; none when the object
  *   does not book the call
  */
 function callRoles(legs, taken, context) {
-  const { wallet, sentTo, selector, bookings } = context;
+  const { wallet, sentTo, selector, bookings, handedBack } = context;
   const roles = new Map();
   const booking = bookings.get(sentTo)?.get(selector);
   if (booking === undefined) return roles;
   const call = `the call ${selector} of ${sentTo}`;
+  const left = new Map();
+  const backOf = (leg) => {
+    if (leg.counterparty !== sentTo) return 0n;
+    const key = paymentKey(leg.hash, sentTo, leg.token);
+    const owed = left.get(key) ?? handedBack.get(key) ?? 0n;
+    const back = owed < leg.amount ? owed : leg.amount;
+    left.set(key, owed - back);
+    return back;
+  };
   for (const leg of legs.filter((one) => !taken.has(one))) {
     if (leg.direction === "out")
       roles.set(
@@ -461,15 +528,7 @@ function callRoles(legs, taken, context) {
         ),
       );
     else if (booking === "income")
-      roles.set(
-        leg,
-        role(
-          "income",
-          leg.counterparty,
-          wallet,
-          `Income: paid in ${call}, which farms-and-staking-pools books as Income.`,
-        ),
-      );
+      roles.set(leg, incomeRole(leg, { ...context, call }, backOf(leg)));
     else
       roles.set(
         leg,
@@ -495,15 +554,21 @@ function callRoles(legs, taken, context) {
  * @param {Map<string, Map<string, string>>} bookings - The bookings of what
  *   each call paid the wallet, by contract, then by selector, from
  *   `farmsAndStakingPoolsBookings` (`summ-sweep/farms-and-staking-pools.js`)
+ * @param {Map<string, bigint>} [handedBack] - What each payment of a call
+ *   booked as Income handed back of the owner's deposits, by `paymentKey`,
+ *   from `countDeposits` (`summ-sweep/deposits.js`); none by default, so
+ *   every such payment is Income
  * @returns {Map<string, Map<object, object>>} Each transaction's roles, by
  *   hash in lower case: each leg's role, `kind`, `type`, `trade`, `label`,
  *   `accepts`, `from`, `to` and `text`, or, for a leg the sweep cannot
  *   book, `kind` `question` and the `question`, with the `call`,
  *   `contract` and `selector`, when the object does not book a farm's
- *   call. Only the transactions the wallet sent with a leg that has a
- *   role are given
+ *   call, or, for a leg in part of which hands back the owner's deposits,
+ *   `kind` `split`, `from`, `to` and its `split`, as `sortSplits`
+ *   (`summ-sweep/splits.js`) takes it. Only the transactions the wallet
+ *   sent with a leg that has a role are given
  */
-export function poolRoles(history, wallet, bookings) {
+export function poolRoles(history, wallet, bookings, handedBack = new Map()) {
   const sentByHash = new Map(
     history.sent.map((one) => [one.hash.toLowerCase(), one]),
   );
@@ -525,6 +590,7 @@ export function poolRoles(history, wallet, bookings) {
       selector: sent.selector,
       flow: flowByHash.get(hash),
       bookings,
+      handedBack,
     };
     const legs = all.filter((leg) => leg.nftId === undefined);
     const found = new Map([

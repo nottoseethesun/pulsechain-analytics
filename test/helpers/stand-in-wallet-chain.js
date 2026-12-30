@@ -8,8 +8,8 @@
  * a wallet's history makes from that description, as an ethers provider
  * would: block numbers and blocks, log searches, counts of transactions
  * and balances at past blocks, receipts, traces as the `trace_` methods
- * give them, blocks and their receipts as json-rpc gives them, and
- * contract calls:
+ * give them, blocks and their receipts as json-rpc gives them, an
+ * address's code at a past block, and contract calls:
  * a token's `symbol()` and `decimals()`, and the position manager's
  * `positions(tokenId)`, whose coins owed a test gives.
  *
@@ -139,6 +139,10 @@ function topicsMatch(topics, wanted) {
  *   position manager's positions by NFT id, each the two coins it is owed,
  *   at any block; it refuses `positions` for an NFT id it does not name,
  *   as the position manager does for one not minted
+ * @param {Object<string, number>} [description.made] - The block in which
+ *   each contract was made, by address, in any case, before which it holds
+ *   no code; any other address holds code from block 0, since the stand-in
+ *   tells no wallet from a contract
  * @param {number} [description.spanLimit] - The widest log search taken
  * @returns {object} The stand-in, with an ethers provider's methods,
  *   `requests`, a count of the requests by method, and `callBlocks`, the
@@ -154,6 +158,7 @@ export function standInWalletChain(description) {
     );
   const balances = byLowerCase(description.balances);
   const contracts = byLowerCase(description.contracts);
+  const made = byLowerCase(description.made);
   const requests = {};
   const callBlocks = [];
   const count = (method) => {
@@ -285,6 +290,10 @@ export function standInWalletChain(description) {
       return transactions().filter(
         (one) => one.blockNumber <= number && isSame(one.from, address),
       ).length;
+    },
+    async getCode(address, number) {
+      count("getCode");
+      return number >= (made[address.toLowerCase()] ?? 0) ? "0x6080" : "0x";
     },
     async getBalance(address, number) {
       count("getBalance");

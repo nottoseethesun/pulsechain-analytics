@@ -31,8 +31,8 @@ export const PLS = "PLS";
 /**
  * A row for a leg, or a part of one.
  *
- * @param {object} leg - The leg: `timestamp`, `hash`, `token` and
- *   `decimals`
+ * @param {object} leg - The leg: `timestamp`, `hash`, `token`, `PLS` for
+ *   PLS, which has no contract, so its row names none, and `decimals`
  * @param {object} fields - The row's own values
  * @param {string} fields.type - Its Summ type, such as `income`
  * @param {string} fields.symbol - Its token's symbol in the csv
@@ -54,7 +54,7 @@ export function legRow(leg, { type, symbol, amount, from, to, description }) {
     blockchain: BLOCKCHAIN,
     id: leg.hash,
     description,
-    contractAddress: leg.token,
+    ...(leg.token === PLS ? {} : { contractAddress: leg.token }),
   };
 }
 

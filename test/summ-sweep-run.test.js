@@ -69,6 +69,7 @@ describe("sweepWallet", () => {
           received: 3n * ONE,
           principal: 2n * ONE,
           fee: ONE,
+          principalCategory: "removeLiquidity",
           decimals: 8,
           summ: "3",
         },
@@ -123,7 +124,7 @@ describe("sweepWallet", () => {
     assert.equal(chain.requests.getBlock, 4);
   });
 
-  it("places a withdrawal's PLS on its side, and reports it, since it matches token legs only", async () => {
+  it("places a withdrawal's PLS on its side, and reports it, since it matches PLS only in the calls the object of farms and staking pools books", async () => {
     /*- Position #11 holds HEX and WPLS. Its drain pays 2 HEX as a token,
      * and 3 PLS that the position manager unwraps from WPLS and pays
      * inside the transaction. */
@@ -176,7 +177,7 @@ describe("sweepWallet", () => {
       {
         hash: hashOf(0),
         problem:
-          "position #11 paid 3 PLS through the position manager, 1 of it fees, and the sweep matches token legs only, so its principal and fees are not checked against Summ",
+          "position #11 paid 3 PLS through the position manager, 1 of it fees, and the sweep matches PLS only in the calls farms-and-staking-pools books, so its principal and fees are not checked against Summ",
       },
     ]);
   });
@@ -248,6 +249,7 @@ describe("sweepWallet", () => {
           received: ONE,
           principal: 0n,
           fee: ONE,
+          principalCategory: "removeLiquidity",
           decimals: 8,
           summ: ["1", "removeLiquidity"],
         },

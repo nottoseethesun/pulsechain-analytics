@@ -29,7 +29,12 @@
  * Summ prints one NFT's quantity as 1 or as 0, and either matches it, and
  * the NFTs of one collection that a transaction moved as one amount, their
  * count, which their legs match once added up. PLS, which moves without
- * a log, is left out on both sides. A Summ leg matches one leg, or one
+ * a log, is left out on both sides but in the transactions whose call the
+ * object of farms and staking pools books, whose PLS the sweep reads from
+ * their traces. There Summ's outgoing leg of PLS that holds the
+ * transaction's gas is left out: Summ's pages print no fee on a row, but
+ * print the gas of a transaction they hold nothing else of as such a leg,
+ * on a row such as an approval or a fee. A Summ leg matches one leg, or one
  * sum, only: each match returns the Summ legs it used, and a later match
  * of other legs takes them, so it leaves them out.
  *
@@ -41,7 +46,7 @@
 import { getAddress } from "ethers";
 import { summHolds } from "./amounts.js";
 import { groupBy } from "./group-by.js";
-import { PLS } from "./rows.js";
+import { PLS, PLS_DECIMALS } from "./rows.js";
 import { enteredByHand } from "./summ-results.js";
 
 /**
@@ -58,7 +63,8 @@ import { enteredByHand } from "./summ-results.js";
  * or Ignore Out once the csv is imported.
  *
  * @param {object[]} rows - Summ's rows
- * @param {object[]} legs - The chain's token legs
+ * @param {object[]} legs - The chain's legs: of tokens, and of PLS in the
+ *   calls the object of farms and staking pools books
  * @returns {Array<{row: object, hash: ?string}>} Each row entered by
  *   hand, with the hash of the transaction it stands for, or null when no
  *   transaction is found
@@ -84,14 +90,36 @@ export function rowsEnteredByHand(rows, legs) {
 }
 
 /**
- * Summ's legs for the wallet, by transaction hash and direction.
+ * Whether the sweep leaves one of Summ's legs out: a leg of PLS, but in a
+ * transaction whose PLS it matches, where it leaves out only an outgoing
+ * leg that holds the transaction's gas.
+ *
+ * @param {{amount: string, symbol: string}} item - Summ's leg
+ * @param {string} direction - `in` or `out`
+ * @param {bigint|undefined} gas - The gas of the transaction, when the
+ *   sweep matches its PLS
+ * @returns {boolean} Whether the leg is left out
+ */
+function leftOut(item, direction, gas) {
+  if (item.symbol !== PLS) return false;
+  if (gas === undefined) return true;
+  return direction === "out" && summHolds(gas, PLS_DECIMALS, item.amount);
+}
+
+/**
+ * Summ's legs for the wallet, by transaction hash and direction. Its legs
+ * of PLS are left out, since the sweep matches PLS only in the
+ * transactions whose call the object of farms and staking pools books;
+ * in those, only its outgoing leg of PLS that holds the gas is left out.
  *
  * @param {object[]} rows - Summ's rows, from `parseSummResults`
  * @param {string} wallet - The wallet
+ * @param {Map<string, bigint>} [plsOf] - The gas of each transaction
+ *   whose legs of PLS are kept, by hash; none by default
  * @returns {Map<string, {in: object[], out: object[]}>} Each transaction's
  *   legs: `amount` as Summ prints it, `symbol`, and the `row`
  */
-export function summLegsOf(rows, wallet) {
+export function summLegsOf(rows, wallet, plsOf = new Map()) {
   const own = getAddress(wallet);
   const legs = new Map();
   for (const row of rows) {
@@ -108,14 +136,12 @@ export function summLegsOf(rows, wallet) {
       : fromWallet || row.from.address === null;
     const entry = legs.get(row.hash) ?? { in: [], out: [] };
     const leg = (item) => ({ ...item, row });
-    const withoutPls = (items) => items.filter((item) => item.symbol !== PLS);
+    const gas = plsOf.get(row.hash);
+    const kept = (items, direction) =>
+      items.filter((item) => !leftOut(item, direction, gas)).map(leg);
     legs.set(row.hash, {
-      in: takesIn
-        ? [...entry.in, ...withoutPls(row.incoming).map(leg)]
-        : entry.in,
-      out: takesOut
-        ? [...entry.out, ...withoutPls(row.outgoing).map(leg)]
-        : entry.out,
+      in: takesIn ? [...entry.in, ...kept(row.incoming, "in")] : entry.in,
+      out: takesOut ? [...entry.out, ...kept(row.outgoing, "out")] : entry.out,
     });
   }
   return legs;
@@ -198,7 +224,9 @@ function matchGroup(legs, pool, symbolsOf, used) {
 /**
  * Matches the chain's legs with Summ's.
  *
- * @param {object[]} legs - The chain's token legs, from `tokenLegs`
+ * @param {object[]} legs - The chain's legs: of tokens, from
+ *   `tokenLegs`, and of PLS in the calls the object of farms and staking
+ *   pools books
  * @param {Map<string, {in: object[], out: object[]}>} summLegs - Summ's
  *   legs, from `summLegsOf`
  * @param {Map<string, string[]>} summSymbols - The owner's list of each

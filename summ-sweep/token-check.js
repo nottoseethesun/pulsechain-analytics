@@ -16,15 +16,24 @@
  * How: a token's pages hold whole rows, every leg printed, so they tell
  * which of the tokens a row holds, not which leg is which. A row's tokens
  * of a symbol are those whose pages hold the row; the chain's are the
- * tokens of the legs matched to the row's legs of that symbol. The same
- * one token passes. The same two or more cannot show a row whose legs
- * are the wrong way round, so the row is listed for Claude to read each
- * leg's contract with Summ's `inspect_transaction` (`tokenUnsettled`).
- * Any other difference is a fix (`tokenFixes`): Summ holds a leg as a
- * token the chain did not move in it, or as one none of whose pages hold
- * the row, another token of the symbol. When one of a symbol's tokens has
- * no pages, its rows are checked by symbol alone, and the problems say
- * so. Rows are known across the pages by their Transaction IDs, which
+ * tokens of the legs matched to the row's legs of that symbol, of which
+ * the check compares those `summSymbols` lists under the symbol, the
+ * tokens with pages. A third token, one the chain moved that Summ prints
+ * alike but `summSymbols` does not list under the symbol, as a
+ * distributor's token whose symbol is `HEX`, is in none of those pages
+ * when Summ holds it rightly. The same tokens, with one token moved in
+ * all, pass: one of the symbol's tokens, or a third token no page holds.
+ * The same tokens with two or more moved, a third token among them or
+ * not, cannot show a row whose legs are the wrong way round, so the row
+ * is listed for Claude to read each leg's contract with Summ's
+ * `inspect_transaction` (`tokenUnsettled`). Any other difference is a fix
+ * (`tokenFixes`): Summ holds a leg as one of the symbol's tokens the
+ * chain did not move in it, or as a token none of whose pages hold the
+ * row. Each third token is named among the problems, with the count of
+ * its legs, since its rows are checked only for not being held as the
+ * symbol's tokens: listing it in `summSymbols` under the symbol, with its
+ * pages, checks it in full. When one of a symbol's tokens has no pages,
+ * its rows are checked by symbol alone, and the problems say so. Rows are known across the pages by their Transaction IDs, which
  * Summ never changes: a row of a token's pages that no row of the main
  * pages holds with the same ids means the pages were saved while Summ's
  * rows changed, and `rowsByToken` refuses it.
@@ -146,6 +155,69 @@ function uncheckedProblem(symbol, tokens, missing, count) {
 }
 
 /**
+ * The problem of a third token: one the chain moved in legs matched to
+ * Summ's legs of a symbol that `summSymbols` does not list it under.
+ *
+ * @param {{symbol: string, tokens: string[], token: string, count:
+ *   number}} third - The symbol, its tokens, the third token, and how
+ *   many of the chain's legs of it were matched
+ * @returns {{symbol: string, token: string, problem: string}} The problem
+ */
+function thirdProblem({ symbol, tokens, token, count }) {
+  return {
+    symbol,
+    token,
+    problem: `the chain moved ${token} in ${count} of the legs matched to Summ's ${symbol} legs, a token summ-sweep/config.json → summSymbols does not list under ${symbol}, so its rows were checked only for not being held as ${tokens.join(" or ")}: to check which token Summ holds, list it there under ${symbol}, and give its pages with --summ-token-results`,
+  };
+}
+
+/**
+ * Adds a row's legs of third tokens to the count of each.
+ *
+ * @param {Map<string, object>} thirds - The third tokens counted, by
+ *   symbol and token
+ * @param {object} entry - The row and symbol, from `rowsOfShared`
+ * @param {object[]} legs - Its legs
+ */
+function countThirds(thirds, entry, legs) {
+  for (const leg of legs) {
+    if (entry.tokens.includes(leg.token)) continue;
+    const key = `${entry.symbol} ${leg.token}`;
+    const before = thirds.get(key);
+    thirds.set(key, {
+      symbol: entry.symbol,
+      tokens: entry.tokens,
+      token: leg.token,
+      count: (before?.count ?? 0) + 1,
+    });
+  }
+}
+
+/**
+ * What the check finds of a row whose symbol's tokens all have pages:
+ * the tokens whose pages hold it, and whether it passes, is a fix, or
+ * holds legs the pages cannot tell apart.
+ *
+ * @param {object} entry - The row and symbol, from `rowsOfShared`
+ * @param {object[]} legs - Its legs
+ * @param {Map<string, Set<string>>} byToken - The keys of the rows each
+ *   token's pages hold
+ * @returns {{summHolds: string[], verdict: string}} The tokens whose
+ *   pages hold the row, and `pass`, `fix` or `unsettled`
+ */
+function verdictOf(entry, legs, byToken) {
+  const key = rowKey(entry.row);
+  const summHolds = entry.tokens.filter((token) => byToken.get(token).has(key));
+  const moved = new Set(legs.map((leg) => leg.token));
+  const checkable = entry.tokens.filter((token) => moved.has(token));
+  const same =
+    summHolds.length === checkable.length &&
+    summHolds.every((token) => moved.has(token));
+  if (!same) return { summHolds, verdict: "fix" };
+  return { summHolds, verdict: moved.size === 1 ? "pass" : "unsettled" };
+}
+
+/**
  * Checks which token Summ holds on its rows' legs of each symbol two
  * tokens share.
  *
@@ -158,9 +230,9 @@ function uncheckedProblem(symbol, tokens, missing, count) {
  *   each token's pages hold, from `rowsByToken`
  * @returns {{tokenFixes: object[], tokenUnsettled: object[],
  *   problems: object[]}} The rows with a leg Summ holds as the wrong
- *   token; those holding legs of two or more of a symbol's tokens, whose
- *   legs the pages cannot tell apart; and a problem for each symbol
- *   checked by symbol alone. Each row's entry gives its `hash`,
+ *   token; those holding legs of two or more tokens, whose legs the pages
+ *   cannot tell apart; and a problem for each symbol checked by symbol
+ *   alone, and for each third token. Each row's entry gives its `hash`,
  *   `timestamp`, `symbol`, `summ` (its `actionId`, `transactionIds` and
  *   `category`), `legs`, and `summHolds`, the tokens whose pages hold it,
  *   by time
@@ -169,6 +241,7 @@ export function checkTokens({ pairs, summSymbols, byToken }) {
   const tokenFixes = [];
   const tokenUnsettled = [];
   const unchecked = new Map();
+  const thirds = new Map();
   for (const entry of rowsOfShared(pairs, sharedSymbols(summSymbols))) {
     const legs = [...entry.legs.values()];
     const missing = entry.tokens.filter((token) => !byToken.has(token));
@@ -182,16 +255,10 @@ export function checkTokens({ pairs, summSymbols, byToken }) {
       });
       continue;
     }
-    const key = rowKey(entry.row);
-    const summHolds = entry.tokens.filter((token) =>
-      byToken.get(token).has(key),
-    );
-    const moved = new Set(legs.map((leg) => leg.token));
-    const same =
-      summHolds.length === moved.size &&
-      summHolds.every((token) => moved.has(token));
-    if (same && summHolds.length === 1) continue;
-    (same ? tokenUnsettled : tokenFixes).push({
+    countThirds(thirds, entry, legs);
+    const { summHolds, verdict } = verdictOf(entry, legs, byToken);
+    if (verdict === "pass") continue;
+    (verdict === "unsettled" ? tokenUnsettled : tokenFixes).push({
       hash: entry.row.hash,
       timestamp: entry.row.timestamp,
       symbol: entry.symbol,
@@ -208,8 +275,11 @@ export function checkTokens({ pairs, summSymbols, byToken }) {
   return {
     tokenFixes: tokenFixes.sort(byTime),
     tokenUnsettled: tokenUnsettled.sort(byTime),
-    problems: [...unchecked.values()].map((one) =>
-      uncheckedProblem(one.symbol, one.tokens, one.missing, one.count),
-    ),
+    problems: [
+      ...[...unchecked.values()].map((one) =>
+        uncheckedProblem(one.symbol, one.tokens, one.missing, one.count),
+      ),
+      ...[...thirds.values()].map(thirdProblem),
+    ],
   };
 }

@@ -303,6 +303,37 @@ describe("poolRoles", () => {
     );
   });
 
+  it("books the PLS a farm handed back in a call the object of farms and staking pools books by its leg, with no note of PLS the file holds no row for, and notes the PLS when it has no leg", () => {
+    const flow = { handedBack: [{ from: FARM, amount: 2n * PLS_ONE }] };
+    const plsLeg = gapLeg({
+      logIndex: 9,
+      token: "PLS",
+      symbol: "PLS",
+      decimals: 18,
+      amount: 2n * PLS_ONE,
+      counterparty: FARM,
+    });
+    const income = (note) =>
+      `Income: rewards the farm ${FARM} paid the wallet in its call ${DEPOSIT_CALL}, which farms-and-staking-pools books as Income.${note}`;
+
+    const [noted] = rolesOf(historyOf({ ...STAKE, flow }));
+    const [reward, , coin] = rolesOf(
+      historyOf({ ...STAKE, legs: [...STAKE.legs, plsLeg], flow }),
+    );
+
+    assert.equal(
+      noted.text,
+      income(
+        " The wallet also received 2 PLS from it, which moved without a log, so this file holds no row for it.",
+      ),
+    );
+    assert.equal(reward.text, income(""));
+    assert.deepEqual(
+      [coin.kind, coin.from, coin.to, coin.text],
+      ["income", FARM, WALLET, income("")],
+    );
+  });
+
   it("asks about the rewards of a farm's call the object of farms and staking pools does not book, naming the farm and the call", () => {
     const unbooked = new Map([[FARM, new Map([[WITHDRAW_CALL, "income"]])]]);
 

@@ -146,7 +146,18 @@ node history.mjs <wallet> 2026-12-01 2026-12-02
 A search over a year can take hours, so `walletTransferLogs`,
 `ownCoinFlows` and `walletCoinInflows` each also take an `onProgress`
 function, which they tell how far they have come
-([A Wallet's History](architecture.md#a-wallets-history)).
+([A Wallet's History](architecture.md#a-wallets-history)). A program
+that reads the same blocks again can keep what it read of final blocks
+in a local cache, a folder of json files that `chainCache(folder)` opens
+(`pulsechain-analytics/wallet-history/chain-cache`), and read through
+it: `cachedSentTransactions` and `cachedCoinFlows`
+(`pulsechain-analytics/wallet-history/cached-reads`) in place of
+`walletSentTransactions` and `ownCoinFlows`, and `creationBlock` and
+`contractTransfers`
+(`pulsechain-analytics/wallet-history/contract-history`) for the block
+that made a contract and its token transfers with a set of wallets.
+Each is given `finalBlock`, the newest block whose reads the cache may
+keep, 1000 below the chain's newest (`FINAL_DEPTH`) or older.
 
 ---
 

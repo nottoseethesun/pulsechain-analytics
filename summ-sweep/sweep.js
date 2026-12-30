@@ -20,7 +20,13 @@
  * (`summ-sweep/bridges.js`). Each leg of a deposit into a V2 pool or a
  * withdrawal from one, or of a farm's, gets the role it is booked by
  * (`summ-sweep/pool-roles.js`), and each such leg Summ holds is checked
- * for the category its role takes (`summ-sweep/categories.js`). The legs
+ * for the category its role takes (`summ-sweep/categories.js`). So does
+ * each leg of a call the object of farms and staking pools books, PLS
+ * among them: the PLS such a call sent and was handed back is made into
+ * legs (`coinLegs`), matched with Summ's legs of PLS in its transaction
+ * but the one that holds its gas (`gasOfCoins`), and a payment of a call booked as Income hands back first what the
+ * owner's wallets put into the contract (`summ-sweep/deposits.js`), split
+ * from the Income where it holds both (`summ-sweep/splits.js`). The legs
  * and parts Summ
  * lacks become rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
  * missing price are listed (`summ-sweep/missing-prices.js`), and the
@@ -36,7 +42,8 @@
  * those whose legs only `inspect_transaction` can tell apart, and every
  * problem it found. A withdrawal
  * the position manager paid as PLS is one of the problems, since the
- * sweep matches token legs only; so is a position's first collect in the
+ * sweep matches PLS only in the calls the object of farms and staking
+ * pools books; so is a position's first collect in the
  * range when the position was owed coins as the range began
  * (`summ-sweep/owed.js`), since part of it may be principal from before
  * the range; and so is a Transfer log from which `summ-sweep/legs.js`
@@ -46,7 +53,12 @@
  * How: the steps run in the order each needs the last: the logs and the
  * wallet's own transactions first, then their receipts, the PLS each moved
  * and the PLS from elsewhere, then the tokens' facts and the blocks'
- * times, and only then the match. A block the search for the wallet's
+ * times, then the deposits into the contracts whose calls the object books
+ * as Income, and only then the match. The wallet's transactions and the
+ * PLS each moved are read through the local cache
+ * (`wallet-history/cached-reads.js`), which keeps them in the folder
+ * `cache` names, so a later sweep of the same blocks reads only what the
+ * cache lacks. A block the search for the wallet's
  * transactions read already gives its time, so only the other blocks the
  * logs name are read for theirs. A change in the wallet's balance the
  * search for PLS cannot explain stops the sweep, since a history missing a
@@ -64,15 +76,20 @@
 
 import { getAddress, ZeroAddress } from "ethers";
 import { blockTimes } from "../wallet-history/blocks.js";
+import {
+  cachedCoinFlows,
+  cachedSentTransactions,
+} from "../wallet-history/cached-reads.js";
+import { FINAL_DEPTH, chainCache } from "../wallet-history/chain-cache.js";
 import { walletTransferLogs } from "../wallet-history/transfers.js";
-import { sameAddress, walletSentTransactions } from "../wallet-history/sent.js";
+import { sameAddress } from "../wallet-history/sent.js";
 import { readReceipts, tokenFacts } from "../wallet-history/receipts.js";
-import { ownCoinFlows } from "../wallet-history/coin-flows.js";
 import { walletCoinInflows } from "../wallet-history/coin-inflows.js";
 import { traceLane } from "../wallet-history/trace-lane.js";
 import { decimalText } from "./amounts.js";
 import { pairBridges } from "./bridges.js";
 import { checkCategories } from "./categories.js";
+import { countDeposits } from "./deposits.js";
 import {
   callErrors,
   farmsAndStakingPoolsBookings,
@@ -87,7 +104,7 @@ import { owedWhenRangeBegan } from "./owed.js";
 import { poolRoles } from "./pool-roles.js";
 import { collectedNftIds, splitCollects } from "./positions.js";
 import { QUIET } from "./progress.js";
-import { PLS_DECIMALS } from "./rows.js";
+import { PLS, PLS_DECIMALS } from "./rows.js";
 import { sortSplits } from "./splits.js";
 import { enteredByHand } from "./summ-results.js";
 import { checkTokens } from "./token-check.js";
@@ -117,7 +134,7 @@ function paidAsCoinProblem(split) {
   const fee = decimalText(split.fee, PLS_DECIMALS);
   return {
     hash: split.hash,
-    problem: `position #${split.nftId} paid ${received} PLS through the position manager, ${fee} of it fees, and the sweep matches token legs only, so its principal and fees are not checked against Summ`,
+    problem: `position #${split.nftId} paid ${received} PLS through the position manager, ${fee} of it fees, and the sweep matches PLS only in the calls farms-and-staking-pools books, so its principal and fees are not checked against Summ`,
   };
 }
 
@@ -129,9 +146,10 @@ function paidAsCoinProblem(split) {
  * (`wallet-history/trace-lane.js`).
  *
  * @param {object} paced - The paced provider
- * @param {object} range - The wallet, the range, the chain's facts and
+ * @param {object} range - The wallet, the range, the chain's facts,
  *   `progress`, the lines of the run's progress, printed as each step
- *   starts and as the long ones go on
+ *   starts and as the long ones go on, `cache`, the local cache, and
+ *   `finalBlock`, the newest block the cache may keep what it holds of
  * @returns {Promise<object>} `sent`, the wallet's transactions;
  *   `receipts`, the receipt of each transaction the history names, by
  *   hash in lower case; `own`, the PLS each transaction the wallet sent
@@ -140,6 +158,7 @@ function paidAsCoinProblem(split) {
  */
 async function readHistory(paced, range) {
   const { wallet, fromBlock, toBlock, chain, progress } = range;
+  const { cache, finalBlock } = range;
   progress.step(
     `Reading the logs of the wallet's token transfers in blocks ${fromBlock} to ${toBlock}.`,
   );
@@ -156,7 +175,12 @@ async function readHistory(paced, range) {
     ),
   });
   progress.step("Finding the transactions the wallet sent.");
-  const sent = await walletSentTransactions(paced, wallet, fromBlock, toBlock);
+  const sent = await cachedSentTransactions(paced, cache, {
+    wallet,
+    fromBlock,
+    toBlock,
+    finalBlock,
+  });
   progress.step("Reading the receipts of the transactions.");
   const receipts = await readReceipts(
     paced,
@@ -167,10 +191,11 @@ async function readHistory(paced, range) {
   progress.step(
     `Tracing the PLS moved by the ${sent.length} transactions the wallet sent.`,
   );
-  const own = await ownCoinFlows(tracing, {
+  const own = await cachedCoinFlows(tracing, cache, {
     wallet,
     sent,
-    receipts,
+    receiptsOf: async () => receipts,
+    finalBlock,
     onProgress: progress.count(
       "Tracing the PLS moved by the transactions the wallet sent",
       "transactions",
@@ -226,6 +251,77 @@ async function readHistory(paced, range) {
 }
 
 /**
+ * The gas of each transaction whose PLS the sweep matches, which Summ's
+ * pages can print as a leg of PLS that the match leaves out.
+ *
+ * @param {object} history - The history read: `own`, the PLS each
+ *   transaction the wallet sent moved, with its `gasPaid`
+ * @param {object[]} coins - The legs of PLS, from `coinLegs`
+ * @returns {Map<string, bigint>} The gas, by hash in lower case
+ */
+function gasOfCoins(history, coins) {
+  const gas = new Map(
+    history.own.map((one) => [one.hash.toLowerCase(), one.gasPaid]),
+  );
+  return new Map(coins.map((leg) => [leg.hash, gas.get(leg.hash)]));
+}
+
+/**
+ * The legs of PLS in the transactions whose call the object of farms and
+ * staking pools books: the PLS each sent to the contract it called, and
+ * each payment of PLS handed back to the wallet in it, which the sweep
+ * matches and books as it does the legs of tokens. The PLS of any other
+ * transaction gets no leg: its gas and its PLS are the history's flows
+ * of PLS, which Summ's sync books.
+ *
+ * @param {object} history - The history read: `sent` and `own`
+ * @param {Map<string, Map<string, string>>} bookings - The object's
+ *   bookings of calls, by contract, then by selector
+ * @returns {object[]} The legs, as `tokenLegs` gives them, with `PLS` for
+ *   the token, a sent leg sorting before the transaction's logs and a
+ *   payment after them
+ */
+function coinLegs(history, bookings) {
+  const flows = new Map(
+    history.own.map((one) => [one.hash.toLowerCase(), one]),
+  );
+  const legs = [];
+  for (const sent of history.sent) {
+    if (sent.to === null) continue;
+    const to = getAddress(sent.to);
+    if (bookings.get(to)?.get(sent.selector) === undefined) continue;
+    const flow = flows.get(sent.hash.toLowerCase());
+    if (flow === undefined || !flow.succeeded) continue;
+    const at = {
+      hash: sent.hash.toLowerCase(),
+      blockNumber: sent.blockNumber,
+      timestamp: sent.timestamp,
+      token: PLS,
+      symbol: PLS,
+      decimals: PLS_DECIMALS,
+    };
+    if (flow.sent > 0n)
+      legs.push({
+        ...at,
+        logIndex: -1,
+        direction: "out",
+        amount: flow.sent,
+        counterparty: to,
+      });
+    flow.handedBack.forEach((one, place) =>
+      legs.push({
+        ...at,
+        logIndex: Number.MAX_SAFE_INTEGER - flow.handedBack.length + place,
+        direction: "in",
+        amount: one.amount,
+        counterparty: getAddress(one.from),
+      }),
+    );
+  }
+  return legs;
+}
+
+/**
  * The coins the wallet received in each transaction: its token legs in,
  * NFTs aside, and the PLS the position manager handed back, as the wrapped
  * coin.
@@ -255,6 +351,22 @@ function receivedIn(history, chain) {
             add(wrapped, payment.amount);
     return coins;
   };
+}
+
+/**
+ * The splits of the payments of calls booked as Income that are part
+ * deposit handed back, from their roles.
+ *
+ * @param {Map<string, Map<object, object>>} roles - Each transaction's
+ *   roles, from `poolRoles`
+ * @returns {object[]} The splits, as `sortSplits` takes them
+ */
+function stakeSplits(roles) {
+  return [...roles.values()].flatMap((byLeg) =>
+    [...byLeg.values()]
+      .filter((one) => one.kind === "split")
+      .map((one) => one.split),
+  );
 }
 
 /**
@@ -288,6 +400,10 @@ function receivedIn(history, chain) {
  * @param {number} sweep.syncedTo - The start of the day of Summ's newest
  *   sync of the wallet, up to which the run takes the sync to have read
  *   its transactions, in seconds since 1970
+ * @param {string} [sweep.cache] - The folder of the local cache
+ *   (`wallet-history/chain-cache.js`), which keeps what the sweep reads of
+ *   blocks at least `FINAL_DEPTH` below the chain's newest, so a later
+ *   sweep reads only what it lacks; none keeps nothing past the run
  * @param {object} [sweep.progress] - The lines of its progress, from
  *   `progressLines` (`summ-sweep/progress.js`), which it prints as each
  *   step starts and as its long searches go on; by default `QUIET`,
@@ -319,18 +435,39 @@ export async function sweepWallet(paced, sweep) {
   };
   const lists = ownerLists(sweep.owner);
   const progress = sweep.progress ?? QUIET;
-  const history = await readHistory(paced, {
+  const cache = chainCache(sweep.cache);
+  const finalBlock =
+    sweep.cache === undefined
+      ? -1
+      : (await paced.ask("getBlockNumber")) - FINAL_DEPTH;
+  const read = await readHistory(paced, {
     ...sweep,
     wallet,
+    chain,
+    progress,
+    cache,
+    finalBlock,
+  });
+  const coins = coinLegs(read, bookings);
+  const history = { ...read, legs: [...read.legs, ...coins] };
+  const handedBack = await countDeposits(paced, {
+    cache,
+    wallet,
+    ownWallets: [...lists.ownWallets.keys()],
+    history,
+    bookings,
+    fromBlock: sweep.fromBlock,
+    toBlock: sweep.toBlock,
+    finalBlock,
     chain,
     progress,
   });
   progress.step("Matching the legs with Summ's rows.");
   const byHand = rowsEnteredByHand(sweep.summRows, history.legs);
   const summRows = sweep.summRows.filter((row) => !enteredByHand(row));
-  const summLegs = summLegsOf(summRows, wallet);
+  const summLegs = summLegsOf(summRows, wallet, gasOfCoins(read, coins));
   const whole = matchLegs(history.legs, summLegs, lists.summSymbols);
-  const roles = poolRoles(history, wallet, bookings);
+  const roles = poolRoles(history, wallet, bookings, handedBack);
   const categories = checkCategories({ roles, matches: whole.matches });
   const order = history.sent
     .filter((one) => sameAddress(one.to, chain.positionManager))
@@ -364,7 +501,7 @@ export async function sweepWallet(paced, sweep) {
     owedAtStart,
   });
   const sorted = sortSplits({
-    splits,
+    splits: [...stakeSplits(roles), ...splits],
     legs: history.legs,
     matches: whole.matches,
     wallet,

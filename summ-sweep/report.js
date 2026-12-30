@@ -69,7 +69,7 @@ function reportOf(result, range) {
   });
   return {
     ...range,
-    fixes: result.fixes.map(({ summLeg, ...fix }) => ({
+    fixes: result.fixes.map(({ summLeg, leg: _leg, ...fix }) => ({
       ...fix,
       summ: summ(summLeg),
     })),
