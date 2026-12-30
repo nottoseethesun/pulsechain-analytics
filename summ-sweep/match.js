@@ -122,6 +122,20 @@ export function summLegsOf(rows, wallet) {
 }
 
 /**
+ * A token's symbols in Summ: those the owner's settings list for its
+ * contract, else its contract's symbol in capitals, else none.
+ *
+ * @param {Map<string, string[]>} summSymbols - The owner's list of each
+ *   token's symbols in Summ, by contract
+ * @returns {function(string, (string|null)): string[]} A token's symbols
+ *   in Summ, from its contract and its contract's symbol
+ */
+export function symbolsInSumm(summSymbols) {
+  return (token, symbol) =>
+    summSymbols.get(token) ?? (symbol === null ? [] : [symbol.toUpperCase()]);
+}
+
+/**
  * Whether one of Summ's legs, not yet used, holds an amount of a token.
  *
  * @param {object} summLeg - Summ's leg
@@ -197,8 +211,7 @@ function matchGroup(legs, pool, symbolsOf, used) {
  *   Summ legs used, by this match and those before it
  */
 export function matchLegs(legs, summLegs, summSymbols, usedBefore = new Set()) {
-  const symbolsOf = (token, symbol) =>
-    summSymbols.get(token) ?? (symbol === null ? [] : [symbol.toUpperCase()]);
+  const symbolsOf = symbolsInSumm(summSymbols);
   const used = new Set(usedBefore);
   const matches = new Map();
   const groups = groupBy(legs, (leg) => `${leg.hash} ${leg.direction}`);

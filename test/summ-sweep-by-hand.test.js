@@ -168,6 +168,7 @@ describe("the report's rows entered by hand", () => {
       unmatched: [],
       questions: [],
       summUnmatched: [],
+      bridges: [],
       enteredByHand: [{ row, hash: hashOf(2) }],
       missingPrices: [],
       tokenFixes: [],

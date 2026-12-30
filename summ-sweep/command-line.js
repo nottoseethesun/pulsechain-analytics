@@ -9,7 +9,8 @@
  * crypto-price-fetchers' Summ csv utility, the one way such a file is
  * made, and a report, as json (`summ-sweep/report.js`), of the splits to
  * fix in Summ, the legs Summ lacks, the questions for the owner about the
- * legs no rule books, Summ's legs no leg matched, the rows entered by hand,
+ * legs no rule books, Summ's legs no leg matched, the bridges from
+ * Ethereum paired with Summ's Bridge rows, the rows entered by hand,
  * the rows with a missing
  * price, the rows with a leg Summ holds as the wrong one of two tokens it
  * prints alike, those whose legs only `inspect_transaction` can tell
@@ -27,8 +28,9 @@
  * no day before `--start-date`'s, and `--summ-token-results` gives each
  * token's pages once, after its contract. A mistake there is
  * refused before anything is read, with the option named. The chain's
- * facts (endpoint, chain id, position manager, wrapped coin, span of a
- * log search, spacing and size of requests) are in the top
+ * facts (endpoint, chain id, position manager, wrapped coin, the
+ * mediator of the bridge from Ethereum and the hours a bridge may take,
+ * span of a log search, spacing and size of requests) are in the top
  * `config-example.json`, which git keeps, with the user's `config.json`
  * laid over them; the user's own settings (the path of the Summ
  * template, the user's own wallets, spam and
@@ -63,7 +65,10 @@
  * utility, and both paths for files already there: a csv at `--out` is in
  * the way only of a run that has rows, which only the sweep can tell. So
  * a mistake these checks find, in an option, a setting, a page or a row,
- * writes neither file.
+ * writes neither file. Once both are written, the run prints each problem
+ * the report lists as a warning on stderr, in LP Ranger's colors of a
+ * warning when stderr is a terminal (`lib/terminal-colors.js`), so none
+ * is missed.
  *
  * Fit: `bin/end-user/summ-sweep.js` runs `runSummSweep`. The tests
  * give it a stand-in chain.
@@ -103,6 +108,7 @@ import {
   timeZoneHelp,
   timeZoneOptionParser,
 } from "../lib/days-time-zone.js";
+import { warningText } from "../lib/terminal-colors.js";
 import { readSweepSettings, readTopSettings } from "./settings.js";
 import { timeText } from "./times.js";
 
@@ -116,14 +122,22 @@ Summ csv utility; the report, as json, lists the splits to fix in Summ (a
 leg holding a withdrawal's principal and fees together, its principal
 alone not booked as Remove liquidity, or its fees alone not booked as
 Income), the legs Summ lacks, the questions about the legs no rule books,
-Summ's legs no leg matched, the rows entered by hand in Summ, each with the
+Summ's legs no leg matched, the tokens the bridge from Ethereum brought the
+wallet, each paired with Summ's Bridge row of it, the rows entered by hand
+in Summ, each with the
 transaction it stands for, whose legs the csv holds instead, the rows Summ
 marks with a missing price, the
 rows with a leg Summ holds as the wrong one of two tokens it prints alike,
 the rows whose legs of such tokens only Summ's inspect_transaction can tell
 apart, and the problems found. Neither is written over without --replace,
 and a run with --replace that has no rows removes the csv already at
---out, which would hold rows of the run before.
+--out, which would hold rows of the run before. Once both are written,
+the run prints each problem as a warning on stderr, a line of its own, in
+bold Black on Road Sign Yellow, LP Ranger's colors of a warning, when
+stderr is a terminal: a token the bridge from Ethereum brought the wallet
+that no Bridge row of Summ's pairs with, which the csv books as Bridge In,
+and a Bridge row with no such token in the window after it are among
+them.
 
 --summ-token-results is given once for each token that shares its symbol in
 Summ with another, by summ-sweep/config.json's summSymbols, as PulseChain's
@@ -355,11 +369,13 @@ async function madeAt(paced, number) {
  *
  * @param {object} options - The parsed options
  * @param {object} context - The settings, the time zone the range's days
- *   are read in, the output, and what makes the chain's provider
- * @returns {Promise<void>} Settles once both files are written
+ *   are read in, the output, `say` for a line of stdout and `warn` for a
+ *   warning on stderr, and what makes the chain's provider
+ * @returns {Promise<void>} Settles once both files are written and every
+ *   problem is printed as a warning
  */
 async function sweepWith(options, context) {
-  const { chain, zone, owner, ownerFile, say, makeProvider } = context;
+  const { chain, zone, owner, ownerFile, say, warn, makeProvider } = context;
   const { summRows, byToken } = checkBeforeReading(options, owner, ownerFile);
   const start = dayStartSeconds(options.startDate, zone);
   const end = nextDayStartSeconds(options.endDate, zone);
@@ -414,7 +430,7 @@ async function sweepWith(options, context) {
     flag: replace ? "w" : "wx",
   });
   say(
-    `Blocks ${fromBlock} to ${toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${result.problems.length} problems.`,
+    `Blocks ${fromBlock} to ${toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${result.problems.length} problems.`,
   );
   say(
     result.rows.length > 0
@@ -422,6 +438,8 @@ async function sweepWith(options, context) {
       : `No rows to write, so no csv was written${removed ? `, and the last run's csv at ${options.out} was removed` : ""}.`,
   );
   say(`Wrote the report to ${options.report}.`);
+  for (const one of result.problems)
+    warn(`Warning: ${one.hash ?? one.symbol}: ${one.problem}`);
 }
 
 /**
@@ -541,6 +559,7 @@ export async function runSummSweep(argv, deps = {}) {
       owner,
       ownerFile,
       say: (line) => stdout.write(`${line}\n`),
+      warn: (line) => stderr.write(`${warningText(line, stderr)}\n`),
       makeProvider: deps.makeProvider ?? chainProvider,
     });
   } catch (thrown) {

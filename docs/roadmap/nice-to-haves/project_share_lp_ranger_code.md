@@ -40,6 +40,10 @@ from LP Ranger is copied here, each a second copy:
   0.9.11.
 - `wallet-history/paced-provider.js` spaces the requests to an endpoint,
   as `pacedProvider` does in the same file, at the same release.
+- `lib/terminal-colors.js` holds the colors of a warning, bold Black on
+  Road Sign Yellow, as LP Ranger's `src/bot/rpc-endpoints-exhausted.js`
+  prints its warning, at release 1.0.1
+  ([Colors](../../engineering.md#colors)).
 
 A fix made to either copy, LP Ranger's or this repo's, does not reach the
 other.

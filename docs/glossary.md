@@ -277,6 +277,14 @@ party's.
   its id. Its standard, **ERC-721**, gives it no decimals. Its contract
   logs a Transfer event too, and an Approval event, each with the id as a
   third indexed value, the log's fourth topic.
+- **Bridge**: contracts on two chains that carry a token from one to the
+  other. PulseChain's bridge from Ethereum holds the token sent to it on
+  Ethereum, and on PulseChain its **mediator**, the contract that keeps
+  its books there, mints a token of its own for it, or hands back one of
+  PulseChain's own tokens that went to Ethereum, once the bridge's own
+  validators, accounts it trusts to report what happened on Ethereum,
+  have sent the transaction that says so
+  ([Bridges from Ethereum](architecture.md#bridges-from-ethereum)).
 - **Trace**: a transaction replayed call by call by an endpoint, which
   shows the PLS each call sent. Of the **trace methods**,
   `trace_transaction` asks for one transaction's trace, and `trace_block`

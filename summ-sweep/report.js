@@ -4,7 +4,9 @@
  *
  * What: the report lists what a sweep found, for Claude to act on: the
  * splits to fix in Summ, the legs and parts Summ lacks, the questions for
- * the owner, Summ's legs no chain leg matched, the rows entered by hand,
+ * the owner, Summ's legs no chain leg matched, the tokens the bridge from
+ * Ethereum brought the wallet, each paired with Summ's Bridge row of it
+ * (`summ-sweep/bridges.js`), the rows entered by hand,
  * each with the transaction it stands for and each leg's Ignore In or
  * Ignore Out, the rows Summ marks with a
  * missing price, the rows with a leg Summ holds as the wrong one of two
@@ -14,7 +16,9 @@
  * the wallet.
  *
  * How: a Summ leg is written as its row's ids and category, with its
- * amount and symbol as Summ prints them. A row entered by hand is written
+ * amount and symbol as Summ prints them. A bridge is written as its leg's
+ * hash, time, token, amount and decimals, and its Bridge row's hash, time
+ * and leg, times in seconds since 1970. A row entered by hand is written
  * with the hash of the transaction it stands for, or null, Summ's own hash
  * of it, its ids, its time in seconds since 1970 and its category, and
  * each of its legs with the `trade` it is to be set to: `ignoreIn` for a
@@ -68,6 +72,16 @@ function reportOf(result, range) {
       hash: leg.hash,
       direction: leg.direction,
       ...summ(leg),
+    })),
+    bridges: result.bridges.map(({ leg, summLeg }) => ({
+      hash: leg.hash,
+      timestamp: leg.timestamp,
+      token: leg.token,
+      amount: leg.amount,
+      decimals: leg.decimals,
+      summHash: summLeg.hash,
+      summTimestamp: summLeg.row.timestamp,
+      summ: summ(summLeg),
     })),
     enteredByHand: result.enteredByHand.map(({ row, hash }) => ({
       hash,

@@ -73,6 +73,11 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   which sends only methods that only read, never through a script
   written for the occasion (the owner's rule;
   [The Rpc Call](docs/architecture.md#the-rpc-call)).
+- A color is named, never given by its code (the owner's rule and LP
+  Ranger's): CSS uses CSS's named colors, or mixes of them, and a
+  terminal's colors are constants named for them, each with its code in
+  the comment beside it, from which every escape is built, in
+  `lib/terminal-colors.js` ([Colors](docs/engineering.md#colors)).
 
 ## Dependencies
 

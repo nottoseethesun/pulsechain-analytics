@@ -344,7 +344,7 @@ describe("the command line's --summ-token-results and the report's lists", () =>
     assert.equal(run.code, 0);
     assert.match(
       run.out,
-      /1 questions, 1 rows with a missing price, 1 rows holding a leg as the wrong token, 0 rows to check with inspect_transaction, 0 problems\./,
+      /1 questions, 0 bridges from Ethereum paired with Summ's Bridge rows, 1 rows with a missing price, 1 rows holding a leg as the wrong token, 0 rows to check with inspect_transaction, 0 problems\./,
     );
     const report = JSON.parse(
       fs.readFileSync(path.join(top, "report.json"), "utf8"),
@@ -361,7 +361,7 @@ describe("the command line's --summ-token-results and the report's lists", () =>
     assert.deepEqual(report.problems, []);
   });
 
-  it("names as a problem the legs it checked by symbol alone when no token's pages are given", async () => {
+  it("names as a problem the legs it checked by symbol alone when no token's pages are given, and prints it as a warning", async () => {
     const { top } = tokenRepo();
 
     const run = await runOn(top, argsFor(top));
@@ -375,6 +375,7 @@ describe("the command line's --summ-token-results and the report's lists", () =>
       report.problems.map((one) => one.symbol),
       ["HEX"],
     );
+    assert.equal(run.err, `Warning: HEX: ${report.problems[0].problem}\n`);
   });
 
   it("refuses a file named before a token's contract, a contract with no pages after it, and a token named twice, naming the option, before it reads anything", async () => {

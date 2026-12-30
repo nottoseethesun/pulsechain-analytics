@@ -21,6 +21,7 @@ import { rowsForGaps } from "../../summ-sweep/gaps.js";
 import { ownerLists } from "../../summ-sweep/owner-lists.js";
 import {
   HEX,
+  MEDIATOR,
   ONE,
   OTHER,
   PM,
@@ -31,7 +32,7 @@ import {
   hashOf,
 } from "./summ-sweep-case.js";
 
-export { HEX, ONE, OTHER, PM, POOL, TKN, WALLET, WPLS, hashOf };
+export { HEX, MEDIATOR, ONE, OTHER, PM, POOL, TKN, WALLET, WPLS, hashOf };
 
 /** A router: made up, in EIP-55's mixed case. */
 export const ROUTER = getAddress(`0x${"ee".repeat(20)}`);
@@ -141,7 +142,9 @@ export function summRowOf(n, category) {
  * @param {object} input - `legs`, the wallet's; `gaps`, those Summ lacks,
  *   or else all the legs; `txs`, from `sentBy`; and, when set, `splits`,
  *   `problems`, `records`, `summRows`, `syncedTo`, the point Summ's sync
- *   has read up to, and `owner`, the owner's settings
+ *   has read up to, `owner`, the owner's settings, and `bridged`, the legs
+ *   the bridge from Ethereum brought that no Bridge row of Summ's pairs
+ *   with
  * @returns {{rows: object[], questions: object[]}} What it gives
  */
 export function runGaps(input) {
@@ -161,7 +164,8 @@ export function runGaps(input) {
     summRows: input.summRows ?? [],
     syncedTo: input.syncedTo ?? SYNCED_TO,
     lists: ownerLists(input.owner ?? {}),
-    chain: { positionManager: PM },
+    chain: { positionManager: PM, bridgeMediator: MEDIATOR },
+    bridged: input.bridged ?? new Set(),
   });
 }
 
