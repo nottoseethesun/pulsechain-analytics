@@ -1,6 +1,7 @@
 /**
  * Reconciles the legs of each withdrawal from a 9mm V3 position with
- * Summ, where Summ holds its principal and fees together.
+ * Summ, where Summ holds its principal and fees together, and of each
+ * payment of a call booked as Income that is part deposit handed back.
  * @module summ-sweep/splits
  *
  * What: a collect pays the wallet a position's principal and its fees in
@@ -29,6 +30,14 @@
  * inside the transaction rather than a Transfer log, and Summ's legs of
  * PLS are not matched; such a coin is handed back apart.
  *
+ * A payment of a call the object of farms and staking pools books as
+ * Income, part of which hands back what the owner's wallets put into the
+ * contract (`summ-sweep/deposits.js`), is split the same way, as a split
+ * of `kind` `stake` that `poolRoles` gives with the leg it splits: its
+ * principal is the part handed back, booked as Staking Withdrawal, and its
+ * fee the rest, Income. Each split names the category its principal takes,
+ * `principalCategory`, for the fix to set.
+ *
  * Fit: the sweep lists the splits to fix in its report, for Claude to make
  * in Summ, and writes their income rows to the csv with the gap rows.
  */
@@ -41,11 +50,12 @@ import { legRow } from "./rows.js";
  * The legs of a collect's coin: the wallet's token legs in, in the
  * collect's transaction, of that coin.
  *
- * @param {object[]} legs - The chain's token legs
+ * @param {object[]} legs - The chain's legs
  * @param {{hash: string, token: string}} split - The coin of the collect
  * @returns {object[]} Its legs
  */
 function legsOfSplit(legs, split) {
+  if (split.leg !== undefined) return [split.leg];
   return legs.filter(
     (leg) =>
       leg.hash === split.hash &&
@@ -75,8 +85,20 @@ function legsOfSplit(legs, split) {
  */
 function needsFix(split, summLeg) {
   if (split.principal === 0n) return summLeg.row.category !== "income";
-  if (split.fee === 0n) return summLeg.row.category !== "removeLiquidity";
+  if (split.fee === 0n)
+    return summLeg.row.category !== principalCategoryOf(split);
   return true;
+}
+
+/**
+ * The category a split's principal takes in Summ.
+ *
+ * @param {object} split - The split
+ * @returns {string} `stakingWithdrawal` for a stake's, `removeLiquidity`
+ *   for a 9mm V3 position's
+ */
+function principalCategoryOf(split) {
+  return split.kind === "stake" ? "stakingWithdrawal" : "removeLiquidity";
 }
 
 /**
@@ -91,6 +113,15 @@ function needsFix(split, summLeg) {
 function feeRow(split, leg, wallet, symbol) {
   const received = decimalText(split.received, leg.decimals);
   const principal = decimalText(split.principal, leg.decimals);
+  if (split.kind === "stake")
+    return legRow(leg, {
+      type: "income",
+      symbol,
+      amount: split.fee,
+      from: leg.counterparty,
+      to: getAddress(wallet),
+      description: `Income: the ${received} ${symbol} paid in the call ${split.selector} of ${split.contract}, which farms-and-staking-pools books as Income, less the ${principal} of it that hands back what the owner's wallets put into the contract, which comes back first. Summ holds the whole ${received} on one leg, which is set to the ${principal}, as Staking Withdrawal.`,
+    });
   return legRow(leg, {
     type: "income",
     symbol,
@@ -108,9 +139,11 @@ function feeRow(split, leg, wallet, symbol) {
  * paid as PLS.
  *
  * @param {object} work - What to reconcile
- * @param {object[]} work.splits - Each coin of each collect, from
+ * @param {object[]} work.splits - Each payment of a call booked as Income
+ *   that is part deposit handed back, from `poolRoles`, and each coin of
+ *   each collect, from
  *   `splitCollects`
- * @param {object[]} work.legs - The chain's token legs
+ * @param {object[]} work.legs - The chain's legs
  * @param {Map<object, object>} work.matches - The legs matched whole, with
  *   Summ's legs, from `matchLegs`
  * @param {string} work.wallet - The wallet
@@ -118,8 +151,8 @@ function feeRow(split, leg, wallet, symbol) {
  *   symbol in the csv, from its contract and its own symbol
  * @returns {{fixes: object[], rows: object[], parts: object[],
  *   splitLegs: Set<object>, paidAsCoin: object[]}} The splits to fix in
- *   Summ, each with Summ's leg, a coin with no principal among them with a
- *   `principal` of 0; the income rows of the fees of those with principal;
+ *   Summ, each with Summ's leg and the `principalCategory` to set, a coin
+ *   with no principal among them with a `principal` of 0; the income rows of the fees of those with principal;
  *   the parts of the coins Summ did not hold whole, to be matched again,
  *   and the fees of those it did whose token has no symbol for the csv;
  *   every leg of a coin with principal, which the parts stand for where
@@ -141,7 +174,12 @@ export function sortSplits({ splits, legs, matches, wallet, csvSymbolOf }) {
     const [first] = coinLegs;
     const summLeg = matches.get(first);
     if (summLeg !== undefined && needsFix(split, summLeg))
-      fixes.push({ ...split, decimals: first.decimals, summLeg });
+      fixes.push({
+        ...split,
+        principalCategory: principalCategoryOf(split),
+        decimals: first.decimals,
+        summLeg,
+      });
     if (split.principal === 0n) continue;
     for (const leg of coinLegs) splitLegs.add(leg);
     if (summLeg !== undefined) {

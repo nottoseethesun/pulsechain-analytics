@@ -47,6 +47,8 @@ function heldWithRoles(roles, matches) {
   for (const [leg, summLeg] of matches) {
     const found = roles.get(leg.hash)?.get(leg);
     if (found === undefined || found.kind === "question") continue;
+    // A split leg's categories are set by its fix (`summ-sweep/splits.js`)
+    if (found.kind === "split") continue;
     bySumm.set(summLeg, [...(bySumm.get(summLeg) ?? []), { leg, role: found }]);
   }
   return bySumm;

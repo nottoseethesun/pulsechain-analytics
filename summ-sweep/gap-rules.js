@@ -11,7 +11,11 @@
  * leg books it:
  *
  * 1. A part of a withdrawal from a 9mm V3 position: the principal is
- *    Remove liquidity, and the fees are Income.
+ *    Remove liquidity, and the fees are Income. A part of a payment of a
+ *    call the object of farms and staking pools books as Income, part of
+ *    which hands back what the owner's wallets put into the contract
+ *    (`summ-sweep/deposits.js`): the part handed back is Staking
+ *    Withdrawal, and the rest Income.
  * 2. A transaction the wallet sent to the position manager: a token out
  *    is a deposit, Add liquidity, into the position its IncreaseLiquidity
  *    event names; the position's NFT the position manager mints to the
@@ -369,6 +373,22 @@ function partRule(group, transaction, env) {
   const received = amountOf(split.received, leg, symbol);
   const principal = amountOf(split.principal, leg, symbol);
   const from = leg.counterparty;
+  if (split.kind === "stake") {
+    const call = `the call ${split.selector} of ${split.contract}`;
+    return leg.part === "principal"
+      ? {
+          type: "staking-withdrawal",
+          from,
+          to: env.wallet,
+          text: `Staking withdrawal: of the ${received} paid in ${call}, the ${principal} that hands back what the owner's wallets put into the contract, which comes back first.`,
+        }
+      : {
+          type: "income",
+          from,
+          to: env.wallet,
+          text: `Income: the ${received} paid in ${call}, which farms-and-staking-pools books as Income, less the ${principal} that hands back what the owner's wallets put into the contract.`,
+        };
+  }
   return leg.part === "principal"
     ? {
         type: "remove-liquidity",

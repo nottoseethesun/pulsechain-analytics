@@ -396,34 +396,51 @@ describe("tokenLegs", () => {
 });
 
 describe("matchLegs", () => {
-  it("takes a transfer's side of the wallet's, and both sides of a trade, and leaves PLS out", () => {
-    const legs = summLegsOf(
-      [
-        summRow({
-          category: "transfer",
-          from: { name: "", address: OTHER },
-          incoming: [{ amount: "1", symbol: "HEX" }],
-          outgoing: [{ amount: "1", symbol: "HEX" }],
-        }),
-        summRow({
-          hash: `0x${"cd".repeat(32)}`,
-          incoming: [{ amount: "2", symbol: "HEX" }],
-          outgoing: [{ amount: "3", symbol: "PLS" }],
-        }),
-      ],
+  it("takes a transfer's side of the wallet's, and both sides of a trade, and leaves PLS out but for the transactions named, where it leaves out only the outgoing PLS that is the gas", () => {
+    const named = `0x${"cd".repeat(32)}`;
+    const rows = [
+      summRow({
+        category: "transfer",
+        from: { name: "", address: OTHER },
+        incoming: [{ amount: "1", symbol: "HEX" }],
+        outgoing: [{ amount: "1", symbol: "HEX" }],
+      }),
+      summRow({
+        hash: named,
+        incoming: [
+          { amount: "2", symbol: "HEX" },
+          { amount: "12.5", symbol: "PLS" },
+        ],
+        outgoing: [{ amount: "3", symbol: "PLS" }],
+      }),
+      summRow({
+        hash: named,
+        category: "approval",
+        to: { name: "", address: POOL },
+        outgoing: [{ amount: "12.5", symbol: "PLS" }],
+      }),
+    ];
+    const legs = summLegsOf(rows, WALLET);
+    const withPls = summLegsOf(
+      rows,
       WALLET,
+      new Map([[named, 12_500_000_000_000_000_000n]]),
     );
+    const sides = (entry) =>
+      ["in", "out"].map((direction) =>
+        entry[direction].map((one) => [one.amount, one.symbol]),
+      );
 
-    assert.deepEqual(
-      legs.get(HASH).in.map((one) => one.amount),
-      ["1"],
-    );
-    assert.deepEqual(legs.get(HASH).out, []);
-    assert.deepEqual(
-      legs.get(`0x${"cd".repeat(32)}`).in.map((one) => one.amount),
-      ["2"],
-    );
-    assert.deepEqual(legs.get(`0x${"cd".repeat(32)}`).out, []);
+    assert.deepEqual(sides(legs.get(HASH)), [[["1", "HEX"]], []]);
+    assert.deepEqual(sides(legs.get(named)), [[["2", "HEX"]], []]);
+    assert.deepEqual(sides(withPls.get(named)), [
+      [
+        ["2", "HEX"],
+        ["12.5", "PLS"],
+      ],
+      [["3", "PLS"]],
+    ]);
+    assert.deepEqual(withPls.get(HASH), legs.get(HASH));
   });
 
   it("matches leg by leg, then legs of one token added up, and lists what is left on both sides", () => {

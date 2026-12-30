@@ -318,6 +318,27 @@ it settled tells how far through the range it has come. The Summ sweep
 prints what they tell, at most once a minute
 ([What the Sweep Writes](#what-the-sweep-writes)).
 
+A block never changes once the chain has made it final, so the reads
+that take longest can keep what they read in a local cache
+(`chain-cache.js`), a folder of json files, for a later run to read in
+place of the chain. `cachedSentTransactions` and `cachedCoinFlows`
+(`cached-reads.js`) give a wallet's transactions and their PLS as
+`walletSentTransactions` and `ownCoinFlows` do, searching only the spans
+of blocks no file covers and tracing only the transactions no file
+holds. A file keeps only what blocks at least 1000 below the chain's
+newest hold, about 2 hours and 47 minutes of blocks, since a newer block
+can still be replaced; it is written whole beside its place, then renamed
+into it, so a run stopped midway leaves it as it was or as it is; and it
+holds the version of the cache's files that wrote it, so a change in what
+a file holds makes the next run read the chain again. With no folder,
+the cache keeps them in memory for one run. Through the same cache,
+`creationBlock` (`contract-history.js`) finds the block that made a
+contract, by halving the blocks up to one in which it holds code, some 25
+requests for its code at past blocks, and `contractTransfers` the
+Transfer logs of tokens between a contract and a set of wallets, either
+way, from a block on, which the Summ sweep counts the owner's deposits by
+([V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)).
+
 `readReceipts` reads each receipt once, and `tokenFacts` asks each token's
 contract once for its symbol and decimals. A contract refuses a call with
 a revert, or with an error of the EVM, such as an invalid opcode, which
@@ -436,7 +457,11 @@ checks the csv's path, `--out`, and the report's, `--report`
 ([What the Sweep Writes](#what-the-sweep-writes)), with
 crypto-price-fetchers' `fileToWriteArgument`
 ([crypto-price-fetchers](#crypto-price-fetchers) says what it refuses).
-Then it checks the
+It checks the
+folder of `--cache`, when given, with `cacheFolderRefusal`
+(`wallet-history/chain-cache.js`): a folder that can be written in, or a
+path where nothing is yet under one, which the cache makes when it keeps
+its first file. Then it checks the
 options against each other: `--out` and `--report` must name two files,
 and the last day, `--end-date`, must not come before the first,
 `--start-date`.
@@ -574,8 +599,18 @@ be set to once the csv is imported: `ignoreIn` for a leg in, `ignoreOut`
 for one out. The transaction it stands for is the one whose legs have
 its time, when one transaction does, and, when more than one does, the
 only one with a leg of an amount the row holds; a row neither finds
-stands for none, and is listed with no hash. PLS is left out of both sides, since gas and PLS moves are the
-history's flows of PLS rather than token legs.
+stands for none, and is listed with no hash. PLS is left out of both
+sides, since gas and PLS moves are the history's flows of PLS rather than
+token legs, but for a transaction whose call the object of farms and
+staking pools books: the PLS it sent the contract called, and each
+payment of PLS handed back to the wallet in it, are legs of `PLS`, which
+match Summ's legs of PLS of that transaction
+([V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)). Its gas is no
+leg: Summ's pages print no fee on a row, but print the gas of a
+transaction they hold nothing else of as an outgoing leg of PLS, on a row
+such as an approval or a fee, so of such a transaction Summ's outgoing leg
+of PLS whose amount is the transaction's gas, from its receipt, is left
+out.
 
 A chain leg matches a Summ leg of the same transaction, direction and
 token whose amount holds the leg's amount, one leg to one first, then the
@@ -631,7 +666,15 @@ its legs of that symbol:
   row, as another token of that symbol, such as HEX on Ethereum.
 
 When one of a symbol's tokens has no pages, its legs are checked by
-symbol alone, and the report names that among its problems.
+symbol alone, and the report names that among its problems. A token the
+chain moved that prints as the symbol but that the owner's settings do
+not list under it, a third, such as a distributor's token that calls
+itself HEX, has no pages, so the row is compared by the listed tokens
+alone: a row of the third token alone passes unless a listed token's
+pages hold it, a fix then, and a row of it and a listed token goes to
+`inspect_transaction`. The report names each third token among its
+problems, with how many legs of it Summ's legs of the symbol matched, for
+the owner to list it under the symbol and give its pages.
 
 #### Bridges from Ethereum
 
@@ -772,7 +815,8 @@ csv and Summ's category of it, the value its connector sets as a leg's
 | The token a farm hands back | Staking Withdrawal | `stakingWithdrawal` |
 | A yield, such as a farm's rewards, as Income | Income | `income` |
 | A yield, as Created Property | Staking Withdrawal | `stakingWithdrawal` |
-| A token sent in a call that pays a yield | Staking Deposit | `stakingDeposit` |
+| A token or PLS sent in a call that pays a yield | Staking Deposit | `stakingDeposit` |
+| What a call booked as Income pays that hands back the owner's deposits | Staking Withdrawal | `stakingWithdrawal` |
 
 A V2 pool pays its fees within the coins it pays out, so all of a
 withdrawal's coins are Remove Liquidity, and none is split out as
@@ -802,13 +846,51 @@ json file, by `--farms-and-staking-pools`, or, from a program, as
 `sweepWallet`'s `farmsAndStakingPools`, and cannot run without it:
 without it, or with one that fails its check, the sweep stops before it
 reads the chain. `{}`, which books no call, will do. In a transaction the
-wallet sent whose call the object books, each token leg that no pool or
-farm gave a role is the call's: a leg in is booked as the object books
-the call, and a leg out is a Staking Deposit, so no such transaction is
-a swap. A token the wallet received in a call the object does not book,
+wallet sent whose call the object books, the PLS it sent the contract
+called, and each payment of PLS handed back to it, are legs too
+(`coinLegs`, `sweep.js`), which match Summ's legs of PLS of the
+transaction but its gas ([Legs and the Match](#legs-and-the-match)), and
+each leg, of a token or of PLS, that no pool or farm
+gave a role is the call's: a leg out is a Staking Deposit, and a leg in
+is booked as the object books the call, so no such transaction is a
+swap. A token the wallet received in a call the object does not book,
 that no other rule books, is a question, and the call an error: the
 report lists each such call once (`errors`), with its transactions, for
 the journal to be read for, and the run prints each as a warning.
+
+What the owner's wallets put into a contract comes back first (the
+owner's rule of 2026-12-30). Of what a call the object books as Income
+paid the wallet from the contract called, the part up to what the
+owner's wallets have put into that contract, and not had back, is a
+deposit handed back, a Staking Withdrawal, and only the rest is Income.
+`deposits.js` counts it from the chain, never from the journal, for each
+contract a call booked as Income paid the wallet from in the range, from
+the block that made the contract (`creationBlock`). Tokens are counted
+from every one of the owner's wallets, the swept one and those of his
+settings, by their Transfer logs with the contract (`contractTransfers`).
+PLS moves without a log, so it is counted from the swept wallet alone,
+from the transactions it sent the contract: the PLS each sent, and the
+PLS the contract handed back in each (the owner's decision of
+2026-12-30). Those before the range are read only when a call booked as
+Income paid the wallet PLS in it, and only those sent to such a contract
+are traced. What a router or another contract put in for a wallet is not
+counted, nor PLS put in by a call inside another contract's. The count
+is one for each contract and token, not for each stake in it, which the
+chain does not always tell apart: the deposits and payments are taken in
+the chain's order, by block, a block's deposits before its payments, then
+by place in the block, and each payment takes what is left of the
+deposits first. All of it is read through the local cache, which the
+sweep keeps in the folder `--cache` names
+([A Wallet's History](#a-wallets-history)), so a later sweep reads only
+what is new. A payment all of which hands back the deposits is a Staking
+Withdrawal, one none of which does stays Income, and one of both is
+split (`splits.js`), as a 9mm V3 position's coin is
+([Withdrawals from Positions](#withdrawals-from-positions)), the part
+handed back in place of the principal, and Staking Withdrawal in place of
+Remove liquidity: Summ holding the whole payment on one leg, the leg is a
+fix, to be set to the part handed back, as Staking Withdrawal, and the
+rest is an income row; Summ holding neither part, both are rows. Each fix
+names the category its principal is set to (`principalCategory`).
 
 1. `pool-events.js` reads the events of V2 pools and farms from the
    receipt of each transaction the wallet sent, a receipt the history
@@ -843,9 +925,10 @@ the journal to be read for, and the run prints each as a warning.
    withdrawal's amount, as when a farm keeps a fee of it, the withdrawal
    cannot be told from the rewards, so each leg in from the farm is a
    question. The PLS a router wraps for a deposit, or unwraps and pays out
-   for a withdrawal, and any PLS a farm pays, moves without a log, so the
-   rows give its amount in their descriptions, and the csv holds no row
-   for it. A leg of an NFT, and any leg none of these fits, has no role,
+   for a withdrawal, and any PLS a farm pays in a call the object does not
+   book, moves without a log, so the rows give its amount in their
+   descriptions, and the csv holds no row for it; the PLS of a call the
+   object books has legs of its own. A leg of an NFT, and any leg none of these fits, has no role,
    and goes to the other rules ([The Rules](#the-rules)).
 3. `categories.js` checks the category of each leg with a role that Summ
    holds. The match pairs a leg with Summ's leg of the same token,
@@ -861,7 +944,8 @@ the journal to be read for, and the run prints each as a warning.
    fix (`categoryFixes`), with the category to set, which Claude makes
    through Summ's connector, on the owner's yes. A leg Summ ignores, as
    Ignore In or Ignore Out, is left alone, as ignoring a leg is the
-   owner's choice, and so is a leg the sweep asks about. One of Summ's
+   owner's choice, and so is a leg the sweep asks about, or splits, whose
+   fix sets its category. One of Summ's
    legs that holds the sum of legs of two roles, which no one category
    books, is reported as a problem.
 
@@ -881,12 +965,16 @@ A row needs its token's decimals and a symbol a csv can carry: the
 symbol the owner's settings give for the token, or else its contract's,
 unless the contract gave none, a blank one, or PLS, which a token can
 take to pass for the chain's own coin and which the Summ csv utility
-refuses on a token's row. So a leg of a token that lacks either is a
-question before any rule is tried. Of the other legs, the first rule
+refuses on a token's row; a leg of PLS itself, of a call the object of
+farms and staking pools books, takes `PLS`. So a leg of a token that
+lacks either is a question before any rule is tried. Of the other legs, the first rule
 that fits a leg books it:
 
 1. **A part of a withdrawal from a position**: the principal is Remove
-   liquidity, and the fees are Income.
+   liquidity, and the fees are Income. **A part of a payment of a call
+   the object of farms and staking pools books as Income** that hands
+   back the owner's deposits in part: the part handed back is Staking
+   Withdrawal, and the rest Income.
 2. **A transaction the wallet sent to the position manager**: a token out
    is a deposit, Add liquidity, to the position its IncreaseLiquidity
    event names, or else to the one whose NFT the transaction minted; the
@@ -905,8 +993,9 @@ that fits a leg books it:
    and Staking Withdrawal for a farm's, and, for a yield, such as a farm's
    rewards, a stake's end or a mint, Income, or Created Property, as
    Staking Withdrawal, as the object of farms and staking pools books the
-   call that paid it, with a Staking Deposit for a token sent in the
-   call.
+   call that paid it, with a Staking Deposit for a token or PLS sent in
+   the call, and a Staking Withdrawal for what a payment booked as Income
+   hands back of the owner's deposits.
 4. **Wrapping PLS**: the WPLS in is Swap in; unwrapping, the WPLS out is
    Swap out. The PLS side moves without a log, so it has no row.
 5. **A swap**: a transaction the wallet sent in which one asset, a token
@@ -1000,7 +1089,8 @@ given that sync's day books it or asks about it. Otherwise, one that
 created a contract is a question, failed or not; one that failed is a
 Fee row of its gas, and so is one that moved no PLS either, as an
 approval does; and one that moved PLS is a question, since the sweep
-writes no rows of PLS.
+writes rows of PLS only for the calls the object of farms and staking
+pools books, whose PLS is made into legs.
 
 ### Rows With a Missing Price
 
@@ -1019,8 +1109,11 @@ with the leg most likely unpriced:
 ### What the Sweep Writes
 
 A sweep writes two files, at the paths its command line names, and
-neither over a file already there without `--replace`, and saves its rows
-in a third, in the system's temp folder:
+neither over a file already there without `--replace`, saves its rows
+in a third, in the system's temp folder, and, given `--cache`, keeps
+what it read of final blocks in the folder that option names
+([A Wallet's History](#a-wallets-history)), whose files hold the
+wallets' history, so the folder is kept out of any repo:
 
 - **The csv**, of the income rows of the fixes' fees and the rows for
   what Summ lacks, through crypto-price-fetchers' Summ csv utility, the
@@ -1032,7 +1125,10 @@ in a third, in the system's temp folder:
   `--replace`, removes the csv already at its path, whose rows, of the
   run before, may already be in Summ.
 - **The report**, as json, written by `report.js`: the fixes, each with
-  the ids Summ gave its leg; the legs of V2 pools and farms Summ books in
+  the ids Summ gave its leg and the category its principal takes
+  (`principalCategory`), a 9mm V3 position's with its NFT's id
+  (`nftId`), and a payment part deposit handed back with `kind` `stake`,
+  the `contract` and the call's `selector`; the legs of V2 pools and farms Summ books in
   the wrong category, and of the calls the object of farms and staking
   pools books (`categoryFixes`), each with its leg, the category
   to set (`trade`), its name in Summ's app (`label`), the description a

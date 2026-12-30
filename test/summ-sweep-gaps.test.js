@@ -336,7 +336,7 @@ describe("transactions the wallet sent that moved no token", () => {
       [
         [
           hashOf(2),
-          "it moved PLS and no token, and the sweep writes no rows of PLS",
+          "it moved PLS and no token, and the sweep writes rows of PLS only for the calls farms-and-staking-pools books",
           PLS_ONE,
         ],
         [hashOf(3), "it created a contract", 0n],

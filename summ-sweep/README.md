@@ -20,7 +20,7 @@ IMPORTANT: Use at your own risk as defined in the included file, `../LICENSE`.
 ## Run
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
 ```
 
 This sweeps a wallet's October 2026 against two saved pages of Summ's
@@ -33,7 +33,7 @@ npm, the command `pca-summ-sweep`, typed in any folder in place of
 every example below, so the files it names are in that folder:
 
 ```bash
-pca-summ-sweep --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-results-1.json summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out missing.csv --report report.json
+pca-summ-sweep --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-results-1.json summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out missing.csv --report report.json
 ```
 
 It needs four things:
@@ -110,7 +110,10 @@ Ethereum are both `HEX` on its pages. For each token whose symbol in Summ
 the same query's rows saved again, filtered for that token's currency in
 Summ (`txCurrency`), with `--summ-token-results`: the token's contract,
 then the files of its pages. Without them, it checks those tokens' legs
-by symbol alone, and the report says so
+by symbol alone, and the report says so. It names too each token the
+chain moved that prints as such a symbol but that `summSymbols` does not
+list under it, such as a distributor's token that calls itself HEX, for
+you to list it there and give its pages
 ([Tokens Summ Prints Alike](../docs/architecture.md#tokens-summ-prints-alike)).
 
 Summ holds a bridge from Ethereum as one Bridge row, under the hash of
@@ -126,8 +129,33 @@ The report lists each leg of a V2 pool, a farm or a yield that Summ
 books in another category than yours, with the category to set, and each
 call that paid the wallet what the object of farms and staking pools
 does not book (`errors`), with its transactions, which the run prints as
-a warning too
+a warning too. The PLS a call the object books sent and received is
+checked against Summ's PLS of it, leaving out the gas, which Summ's pages
+print as PLS sent when Summ holds nothing else of the transaction. What your wallets put into a contract
+comes back first: of what a call the object books as Income paid from
+the contract called, the part up to what your wallets put into that
+contract and have not had back is a Staking Withdrawal, and only the
+rest Income. The sweep counts it from the chain, the tokens of the wallet
+and of your `ownWallets`, and the PLS of the wallet, from the block that
+made the contract; a payment of both that Summ holds whole on one leg is
+among the fixes, to be set to the part handed back, and the rest is an
+income row in the csv
 ([V2 Pools, Farms and Yields](../docs/architecture.md#v2-pools-farms-and-yields)).
+
+`--cache` names a folder in which the sweep keeps what it reads of
+blocks 1000 or more below the chain's newest, which can no longer
+change: the wallet's transactions, the PLS each moved, and the first
+block and the token transfers with your wallets of each contract it
+counts deposits into. A later sweep reads from the chain only what the
+folder lacks of them, sparing the requests and traces that finding and
+tracing the wallet's transactions take, the most of a sweep's time for a
+wallet that sent many. It still reads the wallet's token transfers and
+its PLS from elsewhere, which the folder does not keep. The examples
+keep it in `~/.cache/pulsechain-analytics/summ-sweep`,
+which the sweep makes when it keeps its first file, and only you can
+read. Its files hold your wallets' history, so keep the folder out of
+any repo. Without `--cache`, the sweep keeps nothing past its end
+([A Wallet's History](../docs/architecture.md#a-wallets-history)).
 
 It writes the csv in `summ-sweep/output/csv/` and the report in
 `summ-sweep/output/json/`, as the examples name them. The files hold your
@@ -158,14 +186,14 @@ The same sweep run again after fixing a leg in Summ and saving Summ's
 results again, writing over the last run's files:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 ```
 
 The same sweep with Summ's rows saved again for each HEX, so the sweep
 checks which HEX each of Summ's rows holds:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 ```
 
 The first 23 days of November, when Summ's newest sync of the wallet
@@ -173,7 +201,7 @@ ran on 22 November: the rows of the transactions after 00:00:00 UTC on
 that day carry no gas, for Summ's sync to bring:
 
 ```bash
-npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-11-23 --summ-synced-to 2026-11-22 --summ-results summ-sweep/input/summ-results-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing-1-to-23.csv --report summ-sweep/output/json/report-1-to-23.json
+npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-11-23 --summ-synced-to 2026-11-22 --summ-results summ-sweep/input/summ-results-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing-1-to-23.csv --report summ-sweep/output/json/report-1-to-23.json
 ```
 
 [The Summ Sweep](../docs/architecture.md#the-summ-sweep) explains its rules.

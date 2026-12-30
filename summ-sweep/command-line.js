@@ -104,6 +104,7 @@ import { fileToWriteArgument } from "crypto-price-fetchers/lib/file-to-write";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
 import { blockAtOrAfter } from "../wallet-history/blocks.js";
 import { chainProvider } from "../wallet-history/chain-provider.js";
+import { cacheFolderRefusal } from "../wallet-history/chain-cache.js";
 import { parseSummResults } from "./summ-results.js";
 import { readSavedPages } from "./page-sets.js";
 import {
@@ -173,10 +174,30 @@ createdProperty, such as {"0x…": {"0xe2bbb158": "createdProperty"}}, as
 the shipped summ-sweep/farms-and-staking-pools-example.json shows. A
 token the wallet received in a call the object books is booked so, as
 Income, or as Created Property, a Staking Withdrawal, and a token sent in
-it is a Staking Deposit. A token received in any other call the wallet
-sent, that no other rule books, is a question, and the call an error,
-printed as a warning. {} books no call. Without the option, or with a
-file that fails its check, the sweep stops before it reads the chain.
+it is a Staking Deposit; so is the PLS sent and received in such a call,
+which the run matches with Summ's PLS of the transaction. Of what a call
+booked as Income paid the wallet from the contract called, the part that
+hands back what your wallets put into that contract comes back first, as
+a Staking Withdrawal, and only the rest is Income: the tokens that the
+wallet and the ownWallets of summ-sweep/config.json put in, and the PLS
+the wallet put in, each counted from the block that made the contract. A
+token received in any other call the wallet sent, that no other rule
+books, is a question, and the call an error, printed as a warning. {}
+books no call. Without the option, or with a file that fails its check,
+the sweep stops before it reads the chain.
+
+--cache names a folder in which the run keeps what it reads of blocks at
+least 1000 below the chain's newest, which can no longer change: the
+transactions the wallet sent, the PLS each moved, and, for each contract
+whose call --farms-and-staking-pools books as Income, the block that made
+it and its token transfers with your wallets. A later run reads from the
+chain only what the folder lacks of them, sparing the requests and
+traces of the first; it still reads the wallet's token transfers and its
+PLS from elsewhere. The folder is made when the first file is
+kept, and only you can read it. Without --cache, the run keeps nothing
+past its end. The examples keep it in the folder of your own cached
+files, ~/.cache/pulsechain-analytics/summ-sweep: the files hold your
+wallets' history, so keep them out of any repo.
 
 As soon as the sweep has made its rows, it saves them, as rows.json, in a
 folder of its own in the system's temp folder, /tmp on Linux, which you
@@ -255,15 +276,15 @@ nothing in those folders but the folders.
 
 Examples:
   Sweep a wallet's October 2026 against two saved pages of Summ's results:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep it with the saved pages of Summ's results filtered for each HEX:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json --summ-token-results 0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39 summ-sweep/input/summ-results-phex-1.json --summ-token-results 0x57fde0a71132198BBeC939B98976993d8D89D225 summ-sweep/input/summ-results-ehex-1.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Sweep the same October with its days read in America/Chicago, whatever
   zone this computer is set to:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --time-zone America/Chicago --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json
   Run it again after fixing a leg in Summ and saving Summ's results again,
   writing over the last run's files:
-    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
+    $ npm run summ-sweep -- --wallet <address> --start-date 2026-10-01 --end-date 2026-10-31 --summ-synced-to 2026-11-02 --summ-results summ-sweep/input/summ-results-1.json summ-sweep/input/summ-results-2.json --farms-and-staking-pools ~/.config/pulsechain-analytics/summ-sweep/farms-and-staking-pools.json --cache ~/.cache/pulsechain-analytics/summ-sweep --out summ-sweep/output/csv/missing.csv --report summ-sweep/output/json/report.json --replace
 
 Exit codes: 0 when the report was written, and with it the csv, when
 there were rows, or, when the csv utility refused a row, the steps that
@@ -285,6 +306,20 @@ function farmsAndStakingPoolsArgument(value) {
   } catch (thrown) {
     throw new InvalidArgumentError(messageOf(thrown));
   }
+}
+
+/**
+ * Reads the option of the cache's folder, once `cacheFolderRefusal`
+ * (`wallet-history/chain-cache.js`) finds no reason to refuse it.
+ *
+ * @param {string} value - The option's text
+ * @returns {string} The folder, as given
+ * @throws {InvalidArgumentError} When the folder cannot hold the cache
+ */
+function cacheFolderArgument(value) {
+  const refusal = cacheFolderRefusal(value);
+  if (refusal !== null) throw new InvalidArgumentError(refusal);
+  return value;
 }
 
 /**
@@ -498,7 +533,7 @@ function writeFiles(result, options, context, { range, cutShort }) {
     flag: replace ? "w" : "wx",
   });
   say(
-    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} token legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.categoryFixes.length} legs of pools and farms Summ books in the wrong category, ${result.errors.length} calls not in farms-and-staking-pools, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
+    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.categoryFixes.length} legs of pools and farms Summ books in the wrong category, ${result.errors.length} calls not in farms-and-staking-pools, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
   );
   const kept = {
     total: result.rows.length,
@@ -585,6 +620,7 @@ async function sweepWith(options, context) {
     syncedTo: options.summSyncedTo,
     farmsAndStakingPools: object,
     progress,
+    cache: options.cache,
   });
   const range = {
     wallet: options.wallet,
@@ -659,6 +695,11 @@ function sweepCommand(stdout, stderr, readZoneSetting) {
       "--report <file>",
       "the report to write, as json (required)",
       fileToWriteArgument,
+    )
+    .option(
+      "--cache <folder>",
+      "the folder in which the run keeps what it reads of blocks that can no longer change, for a later run to read in place of the chain; made when the first file is kept; without it, the run keeps nothing past its end",
+      cacheFolderArgument,
     )
     .option(
       "--replace",

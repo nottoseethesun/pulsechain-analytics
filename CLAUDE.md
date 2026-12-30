@@ -168,7 +168,8 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   utility**, as the sweep writes its csv, never by a script written for
   the occasion (the owner's rule;
   [What the Sweep Writes](docs/architecture.md#what-the-sweep-writes)).
-- The sweep's report lists the withdrawals to fix in Summ, the legs of
+- The sweep's report lists the withdrawals, and the payments part deposit
+  handed back, to fix in Summ, the legs of
   pools, farms and yields whose category to fix, the calls the object of
   farms and staking pools lacks, and the questions for the legs
   no rule books: Claude makes the fixes through Summ's connector, and
@@ -182,6 +183,14 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   paid it, which Claude builds from the journal. The sweep cannot run
   without the object, and each call it meets that the object lacks is an
   error, which Claude settles from the journal
+  ([V2 Pools, Farms and Yields](docs/architecture.md#v2-pools-farms-and-yields)).
+- What the owner's wallets put into a contract comes back first (the
+  owner's rule of 2026-12-30): of what a call the object books as Income
+  paid from the contract called, the part up to what his wallets put into
+  that contract, and have not had back, is a Staking Withdrawal, and only
+  the rest Income. The sweep counts the deposits from the chain, never
+  from the journal: tokens from all his wallets, PLS from the swept
+  wallet alone, one count for each contract and token
   ([V2 Pools, Farms and Yields](docs/architecture.md#v2-pools-farms-and-yields)).
 - A row the owner entered by hand in Summ, with no transaction hash,
   counts as missing (the owner's rule of 2026-12-22): the sweep books the
