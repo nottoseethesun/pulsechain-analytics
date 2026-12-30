@@ -761,10 +761,21 @@ then the files of its pages. Without them, it checks those tokens' legs
 by symbol alone, and the report says so
 ([Tokens Summ Prints Alike](docs/architecture.md#tokens-summ-prints-alike)).
 
+Summ holds a bridge from Ethereum as one Bridge row, under the hash of
+the transaction on Ethereum, while the token reaches the wallet on
+PulseChain in a transaction of the bridge's, under another hash. The
+sweep pairs each such token with Summ's Bridge row of it, made at most
+`bridgeWindowHours`, 24 as it ships, before it; it books a token with no
+such row as Bridge In, and the report names it, and a Bridge row with
+no such token, among its problems
+([Bridges from Ethereum](docs/architecture.md#bridges-from-ethereum)).
+
 It writes the csv in `summ-sweep/output/csv/` and the report in
 `summ-sweep/output/json/`, as the examples name them. The files hold your
 own data, and the repo is public, so git keeps nothing in those folders
-but the folders.
+but the folders. As it ends, it prints each problem the report lists as
+a warning, in bold Black on Road Sign Yellow, LP Ranger's colors of a
+warning, when its output goes to a terminal.
 
 #### Usage of summ-sweep.js
 
@@ -991,7 +1002,7 @@ the path its example has from the repo's top folder.
 
 | File | Read by | Holds |
 | ---- | ------- | ----- |
-| `config.json`, optional | the key store, the Summ sweep, the balance checker and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, `timeZone`, the time zone the Summ sweep and the balance checker read their days in ([Your Time Zone](#your-time-zone)), and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in the top `config-example.json` |
+| `config.json`, optional | the key store, the Summ sweep, the balance checker and the module at the repo's top folder, `fetch-amount-of-token-transferred.js` | `apiKeys`, the services whose keys the project keeps, `timeZone`, the time zone the Summ sweep and the balance checker read their days in ([Your Time Zone](#your-time-zone)), and `pulsechain`, the chain's facts: its id, its rpc endpoint, the position manager of 9mm V3, the wrapped coin, the mediator of the bridge from Ethereum and the most hours a bridge may take, which the Summ sweep pairs Summ's Bridge rows by, the widest log search in blocks, the spacing of requests, the most asked in one batch, and the spacing of trace requests, each laid over the shipped defaults in the top `config-example.json` |
 | `chart-price-ratio/config.json`, optional | the ratio chart | the default of each of its options, laid over the shipped defaults in `config-example.json` |
 | `check-token-balance/config.json`, optional | the balance checker | `defaultRpc`, the rpc endpoint it asks unless `--rpc` names another, laid over the shipped default in `config-example.json` |
 | `src/for-google-apps/check-token-balance/config.json`, optional | `bin/end-user/fetch-amount-of-token-transferred.js`, the Sheets script's Node version | `config.rpcUrl`, the rpc endpoint it asks, laid over the shipped default in `config-example.json`, PulseChain's own endpoint, which the script is written with |
@@ -1212,7 +1223,7 @@ and deliberately deferred.
 
 | Item | Description |
 | ---- | ----------- |
-| [Share LP Ranger's Code Through a Project of Its Own](docs/roadmap/nice-to-haves/project_share_lp_ranger_code.md) | LP Ranger is not a dependency of this repo, so the Summ sweep reads the position manager's liquidity events with a second copy of LP Ranger's reading, and `wallet-history/` holds second copies of LP Ranger's nonce search and request pacing. A project of its own, which both install, would hold one copy. |
+| [Share LP Ranger's Code Through a Project of Its Own](docs/roadmap/nice-to-haves/project_share_lp_ranger_code.md) | LP Ranger is not a dependency of this repo, so the Summ sweep reads the position manager's liquidity events with a second copy of LP Ranger's reading, and `wallet-history/` holds second copies of LP Ranger's nonce search and request pacing, and `lib/terminal-colors.js` of the colors of LP Ranger's warning. A project of its own, which both install, would hold one copy. |
 
 ---
 

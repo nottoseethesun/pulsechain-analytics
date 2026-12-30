@@ -230,15 +230,18 @@ function byHash(items, hashOf) {
  *   sync of the wallet, up to which the run takes the sync to have read
  *   its transactions, in seconds since 1970
  * @param {object} gaps.lists - The owner's lists
- * @param {object} gaps.chain - The chain's facts: `positionManager`, in
- *   EIP-55's mixed case
+ * @param {object} gaps.chain - The chain's facts: `positionManager` and
+ *   `bridgeMediator`, in EIP-55's mixed case
+ * @param {Set<object>} gaps.bridged - The legs the bridge from Ethereum
+ *   brought the wallet that no Bridge row of Summ's pairs with
+ *   (`pairBridges`, `summ-sweep/bridges.js`)
  * @returns {{rows: object[], questions: object[]}} The rows, sorted, and
  *   the questions
  */
 export function rowsForGaps(gaps) {
   const { history, chain, syncedTo } = gaps;
   const wallet = getAddress(gaps.wallet);
-  const env = { wallet, lists: gaps.lists, chain };
+  const env = { wallet, lists: gaps.lists, chain, bridged: gaps.bridged };
   const summByHash = byHash(gaps.summRows, (row) => row.hash);
   const byHandHashes = new Set(
     (gaps.byHand ?? []).map((one) => one.hash).filter((hash) => hash !== null),

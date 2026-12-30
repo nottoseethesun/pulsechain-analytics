@@ -14,14 +14,18 @@
  * owner entered by hand in Summ counts as missing: it is left out of the
  * match, so the legs of the transaction it stands for are booked like any
  * Summ lacks, and it is listed with that transaction
- * (`rowsEnteredByHand`, `summ-sweep/match.js`). The legs and parts Summ
+ * (`rowsEnteredByHand`, `summ-sweep/match.js`). Each token the bridge from
+ * Ethereum brought the wallet is paired with Summ's Bridge row of it,
+ * which Summ holds under the Ethereum transaction's hash
+ * (`summ-sweep/bridges.js`). The legs and parts Summ
  * lacks become rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
  * missing price are listed (`summ-sweep/missing-prices.js`), and the
  * rows whose matched legs are of a token Summ prints alike with another
  * are checked for which of them Summ holds (`summ-sweep/token-check.js`).
  * What it gives back is what a sweep acts on: the splits to fix in Summ,
  * the rows for the csv (the fixes' income rows and the gaps' rows), the
- * questions for the owner, Summ's legs no leg matched, the rows entered by
+ * questions for the owner, Summ's legs no leg matched, the bridges paired,
+ * the rows entered by
  * hand, the rows with a missing price, the rows with a leg Summ holds as
  * the wrong token and
  * those whose legs only `inspect_transaction` can tell apart, and every
@@ -59,6 +63,7 @@ import { ownCoinFlows } from "../wallet-history/coin-flows.js";
 import { walletCoinInflows } from "../wallet-history/coin-inflows.js";
 import { traceLane } from "../wallet-history/trace-lane.js";
 import { decimalText } from "./amounts.js";
+import { pairBridges } from "./bridges.js";
 import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
 import { liquidityRecords } from "./liquidity-events.js";
@@ -214,7 +219,10 @@ function receivedIn(history, chain) {
  * @param {number} sweep.fromBlock - The range's first block
  * @param {number} sweep.toBlock - The range's last block
  * @param {object} sweep.chain - The chain's facts: `wrappedCoin`,
- *   `positionManager`, `spanBlocks`, `batchSize`, `traceSpacingMs`
+ *   `positionManager`, `bridgeMediator`, the mediator of the bridge from
+ *   Ethereum, `bridgeWindowHours`, the most hours before a bridged token
+ *   that its Bridge row in Summ may be made, `spanBlocks`, `batchSize`,
+ *   `traceSpacingMs`
  * @param {object} sweep.owner - The owner's settings, which
  *   `summ-sweep/owner-lists.js` reads: his own wallets, his spam and
  *   income tokens, and each token's symbols in Summ and in a csv
@@ -229,6 +237,8 @@ function receivedIn(history, chain) {
  * @returns {Promise<object>} `history`; `records`, the liquidity events
  *   of each transaction the wallet sent to the position manager, by hash;
  *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`;
+ *   `bridges`, each token the bridge from Ethereum brought the wallet
+ *   with the leg of Summ's Bridge row it pairs with, as `{leg, summLeg}`;
  *   `enteredByHand`, the rows entered by hand, each with the hash of the
  *   transaction it stands for, or null; `fixes`,
  *   the splits to fix in Summ; `rows`, for the csv; `questions`, for the
@@ -241,6 +251,7 @@ export async function sweepWallet(paced, sweep) {
     ...sweep.chain,
     positionManager: getAddress(sweep.chain.positionManager),
     wrappedCoin: getAddress(sweep.chain.wrappedCoin),
+    bridgeMediator: getAddress(sweep.chain.bridgeMediator),
   };
   const lists = ownerLists(sweep.owner);
   const history = await readHistory(paced, { ...sweep, wallet, chain });
@@ -291,10 +302,18 @@ export async function sweepWallet(paced, sweep) {
     lists.summSymbols,
     whole.used,
   );
-  const unmatched = [
-    ...whole.unmatched.filter((leg) => !sorted.splitLegs.has(leg)),
-    ...parts.unmatched,
-  ];
+  const bridges = pairBridges({
+    wallet,
+    unmatched: [
+      ...whole.unmatched.filter((leg) => !sorted.splitLegs.has(leg)),
+      ...parts.unmatched,
+    ],
+    summUnmatched: parts.summUnmatched,
+    receipts: history.receipts,
+    chain,
+    lists,
+  });
+  const { unmatched } = bridges;
   const tokens = checkTokens({
     pairs: [...whole.matches, ...parts.matches],
     summSymbols: lists.summSymbols,
@@ -312,12 +331,14 @@ export async function sweepWallet(paced, sweep) {
     syncedTo: sweep.syncedTo,
     lists,
     chain,
+    bridged: bridges.bridged,
   });
   return {
     history,
     records,
     unmatched,
-    summUnmatched: parts.summUnmatched,
+    summUnmatched: bridges.summUnmatched,
+    bridges: bridges.pairs,
     enteredByHand: byHand,
     fixes: sorted.fixes,
     rows: sortRows([...sorted.rows, ...gaps.rows]),
@@ -330,6 +351,7 @@ export async function sweepWallet(paced, sweep) {
       ...sorted.paidAsCoin.map(paidAsCoinProblem),
       ...history.oddLogs.map(oddLogProblem),
       ...tokens.problems,
+      ...bridges.problems,
     ],
   };
 }

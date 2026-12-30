@@ -14,7 +14,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { getAddress } from "ethers";
 import {
+  DAI,
   HEX,
+  MEDIATOR,
   ONE,
   OTHER,
   PLS_ONE,
@@ -207,7 +209,7 @@ describe("the rules of a position's transactions", () => {
   });
 });
 
-describe("the rules of wraps, spam, the owner's wallets and income", () => {
+describe("the rules of wraps, spam, bridges, the owner's wallets and income", () => {
   it("books each by its rule, the owner's lists in capitals or in small letters", () => {
     /*- The owner's lists name the wallet in capitals and the spam token in
      * small letters; the legs, as `tokenLegs` makes them, carry EIP-55's
@@ -305,6 +307,28 @@ describe("the rules of wraps, spam, the owner's wallets and income", () => {
       ["send", "BADGE", 3n, WALLET, mine, BADGE],
     ]);
     assert.match(rows[0].description, / It adds up 3 NFTs of BADGE\. /);
+  });
+
+  it("books a token the bridge from Ethereum brought the wallet, minted or handed back, that no Bridge row of Summ's pairs with, as Bridge In", () => {
+    const minted = gapLeg({ token: DAI, counterparty: ZERO });
+    const handedBack = gapLeg({ n: 1, counterparty: MEDIATOR });
+
+    const { rows, questions } = runGaps({
+      legs: [minted, handedBack],
+      bridged: new Set([minted, handedBack]),
+    });
+
+    assert.deepEqual(questions, []);
+    assert.deepEqual(rows.map(brief), [
+      ["bridge-in", "DAI", ONE, ZERO, WALLET, DAI],
+      ["bridge-in", "TKN", ONE, MEDIATOR, WALLET, TKN],
+    ]);
+    const minting = `Bridge In from Ethereum: the bridge's mediator, ${MEDIATOR}, minted the token to the wallet, in a transaction the bridge's validators sent. No Bridge row of Summ's pages of the wallet pairs with it: before the import, check the wallet's Ethereum account in Summ for the Bridge Out of it. `;
+    assert.equal(rows[0].description.slice(0, minting.length), minting);
+    assert.match(
+      rows[1].description,
+      /^Bridge In from Ethereum: the bridge's mediator, 0x[0-9a-fA-F]{40}, handed the token back to the wallet, /,
+    );
   });
 });
 

@@ -492,7 +492,9 @@ The chain's facts are in the top `config-example.json`, under
 `pulsechain`, with the owner's top `config.json`, in the folder of the
 user's own files ([Settings Files](#settings-files)), laid over them
 fact by fact: the endpoint, the chain's id, the position
-manager, WPLS, the widest span of a log search, the spacing and size of
+manager, WPLS, the mediator of the bridge from Ethereum and the hours a
+bridge may take ([Bridges from Ethereum](#bridges-from-ethereum)), the
+widest span of a log search, the spacing and size of
 requests, and the spacing of trace requests. The owner's own
 settings are in `summ-sweep/config.json`, in that folder, outside the
 repo, which is public: the path of his Summ template; his own wallets, each
@@ -567,7 +569,8 @@ A token whose contract gave no decimals matches nothing, since its
 amount cannot be read as a figure, and neither does one whose contract
 gave no symbol and that the settings leave out. What is left on each
 side is a gap: a chain leg Summ lacks, or a Summ leg the chain does not
-show.
+show, but for a bridge from Ethereum, whose two sides, under two hashes,
+the sweep pairs ([Bridges from Ethereum](#bridges-from-ethereum)).
 
 #### Amounts as Summ Prints Them
 
@@ -609,6 +612,49 @@ its legs of that symbol:
 
 When one of a symbol's tokens has no pages, its legs are checked by
 symbol alone, and the report names that among its problems.
+
+#### Bridges from Ethereum
+
+PulseChain's bridge from Ethereum carries a token in two transactions,
+one on each chain. On Ethereum, the wallet sends the token to the
+bridge. On PulseChain, the bridge's validators send a transaction, from
+15 to 50 minutes later in the owner's sweeps, in which the bridge's
+mediator, `0x4fD0aaa7506f3d9cB8274bdB946Ec42A1b8751Ef`, mints the token
+to the wallet, or hands back one of PulseChain's own that went to
+Ethereum, and emits a TokensBridged event naming the token, the wallet
+and the amount. Summ holds such a bridge as one Bridge row, of the
+category `bridge-transfer`, under the Ethereum transaction's hash: its
+outgoing side is the wallet's Ethereum account's, and its incoming side
+the PulseChain wallet's, at the same address. The match pairs legs
+within one transaction, so it leaves the token Summ lacks, under the
+PulseChain hash, and the Bridge row's legs, under the Ethereum hash.
+
+`bridges.js` pairs them. A leg in that a TokensBridged event of the
+mediator names, with the wallet and the leg's amount, in the receipt the
+sweep read of its transaction, is a leg of the bridge. Among the legs
+the matches left, each leg of the bridge pairs with the incoming leg of
+a Bridge row Summ's legs no leg matched: of the same token and an amount
+it holds, as the match reads amounts, made at most the chain's
+`bridgeWindowHours`, 24 as it ships, before the leg. The legs are taken
+in the order of their times, and each pairs with the earliest such row
+not yet paired, as the bridge carries tokens in the order they were
+sent, so two bridges of one amount of one token, sent minutes apart,
+pair in that order. A pair is no gap: the leg leaves the legs Summ
+lacks, and the row's legs, its Ethereum side among them, leave Summ's
+legs no leg matched; the report lists the pair.
+
+A leg of the bridge with no pair is booked as Bridge In
+([The Rules](#the-rules)), whose description says to check the wallet's
+Ethereum account in Summ for the Bridge Out of it, which would hold it
+already, and a Bridge row with no pair is named likewise: each is among
+the report's problems, which the run prints as warnings
+([What the Sweep Writes](#what-the-sweep-writes)). A token on the
+owner's list of spam is left to the spam rule, as anyone can bridge a
+token to the wallet, and a Bridge row of a transaction the history holds
+is the wallet's own on PulseChain, a bridge to Ethereum, whose PulseChain
+side the match takes. The sweep reads only the range's blocks, so a
+Bridge row made in the last hours of the range can be named for a token
+minted after the range ends.
 
 ### Withdrawals from Positions
 
@@ -724,9 +770,15 @@ that fits a leg books it:
    than one asset on a side, such as adding liquidity to a pool of two
    tokens, is no swap here, and its legs go to the other rules.
 5. **A token on the owner's list of spam**, coming in: Spam.
-6. **A token from or to one of the owner's other wallets**: Receive or
+6. **A token the bridge from Ethereum brought the wallet** that no
+   Bridge row of Summ's pairs with
+   ([Bridges from Ethereum](#bridges-from-ethereum)): Bridge In, from
+   the zero address for a token the mediator minted, or from the
+   mediator for one it handed back, whose description says to check the
+   wallet's Ethereum account in Summ for the Bridge Out of it.
+7. **A token from or to one of the owner's other wallets**: Receive or
    Send, with the wallet's name in the description.
-7. **A token on the owner's list of income tokens**, coming in: Income.
+8. **A token on the owner's list of income tokens**, coming in: Income.
 
 The swap rule looks at the whole transaction, every leg the wallet has
 in it, so it is tried on a transaction before the other rules are tried
@@ -821,7 +873,11 @@ neither over a file already there without `--replace`:
 - **The report**, as json, written by `report.js`: the fixes, each with
   the ids Summ gave its leg; the legs and parts Summ lacks; the
   questions, each with its legs and the reason no rule books them; Summ's
-  legs no chain leg matched; the rows entered by hand (`enteredByHand`),
+  legs no chain leg matched; the bridges from Ethereum (`bridges`), each
+  a token the bridge brought the wallet, with its hash, time, token,
+  amount and decimals, and the hash, time and leg of the Bridge row it
+  pairs with ([Bridges from Ethereum](#bridges-from-ethereum)); the rows
+  entered by hand (`enteredByHand`),
   each with the transaction it stands for, or none, and each leg's
   Ignore In or Ignore Out ([Legs and the Match](#legs-and-the-match));
   the rows with a missing price
@@ -848,7 +904,12 @@ parses Summ's pages. Before it writes either file, a run without
 `--replace` checks that neither path is taken, `--out` only for a run
 that has rows, and every run has the utility check the rows, so a path
 already taken or a row that breaks one of Summ's rules leaves both files
-unwritten. The run ends with exit code
+unwritten. Once both are written, the run prints a summary of what it
+found, then each of the report's problems as a warning on stderr, a line
+of its own, so none is missed: in bold Black on Road Sign Yellow, LP
+Ranger's colors of a warning, when stderr is a terminal, and plain when
+it goes to a file or a pipe (`lib/terminal-colors.js`,
+[Colors](engineering.md#colors)). The run ends with exit code
 0 when the report was written, and the csv with it when there were rows;
 1 when they were not.
 

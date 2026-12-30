@@ -27,9 +27,13 @@
  *    are added up, in less out: a Buy row when more came in, a Sell row
  *    when more went out.
  * 5. A token on the owner's list of spam, coming in: Spam.
- * 6. A token from or to one of the owner's other wallets: Receive or
+ * 6. A token the bridge from Ethereum brought the wallet that no Bridge
+ *    row of Summ's pairs with (`summ-sweep/bridges.js`): Bridge In, whose
+ *    description says to check the wallet's Ethereum account in Summ for
+ *    the Bridge Out of it, which would hold it already.
+ * 7. A token from or to one of the owner's other wallets: Receive or
  *    Send.
- * 7. A token on the owner's list of income tokens, coming in: Income.
+ * 8. A token on the owner's list of income tokens, coming in: Income.
  *
  * Any other leg is a question for the owner, never a guess: a token or an
  * NFT sent to or received from an address on none of his lists, a token
@@ -470,7 +474,33 @@ function spamRule(group, transaction, env) {
 }
 
 /**
- * Rule 6: a token from or to one of the owner's other wallets.
+ * Rule 6: a token the bridge from Ethereum brought the wallet that no
+ * Bridge row of Summ's pairs with (`summ-sweep/bridges.js`).
+ *
+ * @param {object} group - The legs gathered
+ * @param {object} transaction - The transaction
+ * @param {object} env - The wallet, the owner's lists, the chain and the
+ *   legs of the bridge with no pair
+ * @returns {object|undefined} The booking, or `undefined` when the rule
+ *   does not fit
+ */
+function bridgeRule(group, transaction, env) {
+  const leg = group.first;
+  if (!env.bridged.has(leg)) return undefined;
+  const moved =
+    leg.counterparty === ZERO
+      ? "minted the token to the wallet"
+      : "handed the token back to the wallet";
+  return {
+    type: "bridge-in",
+    from: leg.counterparty,
+    to: env.wallet,
+    text: `Bridge In from Ethereum: the bridge's mediator, ${env.chain.bridgeMediator}, ${moved}, in a transaction the bridge's validators sent. No Bridge row of Summ's pages of the wallet pairs with it: before the import, check the wallet's Ethereum account in Summ for the Bridge Out of it.`,
+  };
+}
+
+/**
+ * Rule 7: a token from or to one of the owner's other wallets.
  *
  * @param {object} group - The legs gathered
  * @param {object} transaction - The transaction
@@ -500,7 +530,7 @@ function ownWalletRule(group, transaction, env) {
 }
 
 /**
- * Rule 7: a token on the owner's list of income tokens, coming in.
+ * Rule 8: a token on the owner's list of income tokens, coming in.
  *
  * @param {object} group - The legs gathered
  * @param {object} transaction - The transaction
@@ -526,6 +556,7 @@ const RULES = Object.freeze([
   positionRule,
   wrapRule,
   spamRule,
+  bridgeRule,
   ownWalletRule,
   incomeRule,
 ]);
@@ -653,8 +684,10 @@ function bookGroup(group, transaction, env) {
  *   events; `splits`, its coins of collects; and `problem`, why its
  *   collect could not be split, when it could not
  * @param {object} env - `wallet`; `lists`, the owner's lists; `chain`,
- *   the chain's facts, `positionManager` among them; every address in
- *   EIP-55's mixed case
+ *   the chain's facts, `positionManager` and `bridgeMediator` among them,
+ *   every address in EIP-55's mixed case; and `bridged`, the legs the
+ *   bridge from Ethereum brought the wallet that no Bridge row of Summ's
+ *   pairs with
  * @returns {{rows: object[], questions: object[]}} The rows, each with the
  *   log index it sorts by, and the questions
  */

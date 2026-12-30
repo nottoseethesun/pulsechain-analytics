@@ -6,6 +6,8 @@
     "rpcEndpoint": "https://rpc.pulsechain.com",
     "positionManager": "0xCC05bf158202b4F461Ede8843d76dcd7Bbad07f2",
     "wrappedCoin": "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
+    "bridgeMediator": "0x4fD0aaa7506f3d9cB8274bdB946Ec42A1b8751Ef",
+    "bridgeWindowHours": 24,
     "spanBlocks": 9000,
     "requestSpacingMs": 222,
     "traceSpacingMs": 2000,

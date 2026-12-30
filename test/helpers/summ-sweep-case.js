@@ -71,10 +71,15 @@ export const PM = "0xCC05bf158202b4F461Ede8843d76dcd7Bbad07f2";
 /** One whole token of eight decimals. */
 export const ONE = 100000000n;
 
+/** A made-up mediator of a bridge from Ethereum. */
+export const MEDIATOR = getAddress(`0x${"b4".repeat(20)}`);
+
 /** The chain's facts the sweep's tests give it. */
 export const CHAIN = Object.freeze({
   wrappedCoin: WPLS,
   positionManager: PM,
+  bridgeMediator: MEDIATOR,
+  bridgeWindowHours: 24,
   spanBlocks: 9000,
   batchSize: 50,
   traceSpacingMs: 0,

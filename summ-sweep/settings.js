@@ -98,6 +98,8 @@ export const CHAIN_SETTINGS_SCHEMA = Object.freeze({
         rpcEndpoint: KINDS.url,
         positionManager: KINDS.address,
         wrappedCoin: KINDS.address,
+        bridgeMediator: KINDS.address,
+        bridgeWindowHours: KINDS.wholeAbove0,
         spanBlocks: KINDS.wholeAbove0,
         requestSpacingMs: KINDS.waitMs,
         traceSpacingMs: KINDS.waitMs,
