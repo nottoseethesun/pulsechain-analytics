@@ -144,6 +144,7 @@ priority of their services ([Api Keys](#api-keys)).
   - [Google Sheets](#google-sheets)
     - [Adding the Library](#adding-the-library)
     - [Pasting a Script In](#pasting-a-script-in)
+    - [Optional: Updating a Library You Deployed](#optional-updating-a-library-you-deployed)
   - [Api Keys](#api-keys)
 - [Optional: Verify Download](#optional-verify-download)
 - [Update](#update)
@@ -323,6 +324,53 @@ the library, is pasted into the sheet's own project:
 4. Select all of the file's code (Ctrl+A, or Cmd+A on a Mac), paste over
    it (Ctrl+V, or Cmd+V), and save (Ctrl+S, or Cmd+S).
 
+#### Optional: Updating a Library You Deployed
+
+A newer version of the Sheets script reaches a library only by hand: its
+owner pastes the script into the library's own Apps Script project and
+deploys it as a new version, and a sheet that added the library takes
+that version only when it chooses it. A sheet set to the library's head
+deployment, **HEAD (Development Mode)** in the **Version** list, which
+only a user who can edit the library can choose, runs the library's code
+as last saved, so each save reaches it at once. These steps are for the
+library's owner, of the library [Adding the Library](#adding-the-library)
+adds, or of one deployed from a copy of the script. Apps Script's home
+page, <https://script.google.com/>, lists the library's project under
+**My Projects**.
+
+The library this repo names holds a function the repo's copy lacks,
+`getTokenTransferredUseCache`, which `wrapper.gs` calls
+([A Note on Caching](src/for-google-apps/check-token-balance/README.md#a-note-on-caching)).
+A copy pasted over the file that holds that function takes it away, and
+a sheet that then runs the library without it shows an error in each
+cell that calls the wrapper's `getTokenTransferred`. Apps Script runs
+all of a project's script files in one global scope, and a library gives
+its users each function declared at the top level of any of its files,
+but one whose name ends in `_`, so the function can be kept in a file of
+its own, which the paste leaves as it is:
+
+1. Once: in the library's project, click **+** beside **Files**, choose
+   **Script**, and name it `cache`. Cut `getTokenTransferredUseCache`,
+   and everything else that only the library holds, such as a function
+   or a constant it uses, out of the file that holds the script, such as
+   `Code.gs`; paste them into `cache.gs`, and save.
+2. Paste the newer `fetch-amount-of-token-transferred.gs` over the file
+   that holds the script, as [Pasting a Script In](#pasting-a-script-in)
+   describes, in the library's project in place of a sheet's, and save.
+3. Click **Deploy**, then **Manage deployments**. Select the library's
+   active deployment, click **Edit**, choose **New version** under
+   **Version**, and click **Deploy**.
+4. In each sheet of yours that added the library, choose that version:
+   in the sheet, choose **Extensions → Apps Script**, click the
+   library's name under **Libraries**, choose the version in the
+   **Version** list, and click **Save**.
+
+For the library this repo names, the
+[README beside the script](src/for-google-apps/check-token-balance/README.md#installation)
+gives its deployment info: a new version changes its version line and
+the number at the end of its Library URL, which its owner then updates
+there.
+
 ### Api Keys
 
 The ratio chart sends two api keys: Moralis's, to read two years of daily
@@ -426,9 +474,11 @@ earlier version that kept them in its own folders moves them with the
 migrate program ([Configure](#configure)). A newer version's defaults
 reach you through each `config-example.json` but the Summ sweep's, which
 it never reads, under the settings your files set. A sheet that added the library runs the version it
-chose: to take a newer one, choose it under **Libraries** in the
-sheet's Apps Script project. A pasted copy changes only when it is pasted
-again.
+chose, and takes a newer one only when it chooses it under **Libraries**
+in the sheet's Apps Script project, but for a sheet set to the library's
+head deployment, which runs the library's code as last saved
+([Optional: Updating a Library You Deployed](#optional-updating-a-library-you-deployed)).
+A pasted copy changes only when it is pasted again.
 
 ---
 
