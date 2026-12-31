@@ -62,7 +62,10 @@ function unpricedOf(row, gasOf) {
   const gas = gasOf.get(row.hash);
   return {
     unpriced: "fee",
-    gas: gas === undefined ? null : `${decimalText(gas, PLS_DECIMALS)} ${PLS}`,
+    gas:
+      typeof gas === "bigint"
+        ? `${decimalText(gas, PLS_DECIMALS)} ${PLS}`
+        : null,
   };
 }
 

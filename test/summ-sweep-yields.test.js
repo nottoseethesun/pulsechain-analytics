@@ -18,15 +18,18 @@ import {
   callErrors,
   errorLines,
 } from "../summ-sweep/farms-and-staking-pools.js";
-import { poolRoles } from "../summ-sweep/pool-roles.js";
+import { paymentKey } from "../summ-sweep/deposits.js";
+import { poolRoles, shortfallProblems } from "../summ-sweep/pool-roles.js";
 import {
   DEPOSIT_CALL,
   END_CALL,
   FARM,
   STAKER,
   WITHDRAW_CALL,
+  farmLog,
   historyOf,
   rolesOf,
+  transferLog,
 } from "./helpers/pool-logs.js";
 import {
   HEX,
@@ -186,6 +189,120 @@ describe("poolRoles, given a call the object of farms and staking pools books", 
       ),
       ["income"],
     );
+  });
+});
+
+describe("poolRoles, given a farm's call the object books as Income, and the count of what the owner's wallets put into the farm", () => {
+  /**
+   * The role of the one leg a farm's call paid the wallet, by a count of
+   * the deposits.
+   *
+   * @param {object} paid - `selector`, the call's; `leg`; `logs`, the
+   *   receipt's; and `back`, what the count hands back of the payment
+   * @returns {object} The leg's role
+   */
+  const roleOf = ({ selector, leg, logs, back }) => {
+    const history = historyOf({ to: FARM, selector, legs: [leg], logs });
+    const bookings = new Map([[FARM, new Map([[selector, "income"]])]]);
+    const handedBack = new Map([
+      [paymentKey(hashOf(0), FARM, leg.token), back],
+    ]);
+    return poolRoles(history, WALLET, bookings, handedBack)
+      .get(hashOf(0))
+      .get(leg);
+  };
+
+  it("books a farm's rewards of a token the owner's wallets put into the farm as a Staking Withdrawal, up to what the count hands back, and only the rest as Income", () => {
+    const harvest = (back) => {
+      const leg = gapLeg({ token: HEX, amount: 10n * ONE, counterparty: FARM });
+      return roleOf({
+        selector: DEPOSIT_CALL,
+        leg,
+        logs: [
+          farmLog("Deposit", WALLET, 0, 0n),
+          transferLog(HEX, FARM, WALLET, 10n * ONE),
+        ],
+        back,
+      });
+    };
+
+    const [all, part, none] = [10n * ONE, 4n * ONE, 0n].map(harvest);
+
+    assert.deepEqual(
+      [all.kind, part.kind, part.split.principal, part.split.fee, none.kind],
+      ["unstake", "split", 4n * ONE, 6n * ONE, "income"],
+    );
+    assert.equal(
+      none.text,
+      `Income: rewards the farm ${FARM} paid the wallet in its call ${DEPOSIT_CALL}, which farms-and-staking-pools books as Income.`,
+    );
+  });
+
+  it("books a farm's withdrawal by the count too, as the farm's Withdraw states it when the count hands all of it back, and warns when the count hands back less", () => {
+    const withdrawn = (back) =>
+      roleOf({
+        selector: WITHDRAW_CALL,
+        leg: gapLeg({ token: TKN, amount: 10n * ONE, counterparty: FARM }),
+        logs: [
+          transferLog(TKN, FARM, WALLET, 10n * ONE),
+          farmLog("Withdraw", WALLET, 3, 10n * ONE),
+        ],
+        back,
+      });
+
+    const [whole, short] = [10n * ONE, 6n * ONE].map(withdrawn);
+
+    assert.deepEqual(
+      [whole.kind, whole.text, whole.shortfall],
+      [
+        "unstake",
+        `Staking withdrawal from the farm ${FARM}, its pool 3.`,
+        undefined,
+      ],
+    );
+    assert.deepEqual(
+      [short.kind, short.split.principal, short.split.fee],
+      ["split", 6n * ONE, 4n * ONE],
+    );
+    assert.deepEqual(
+      shortfallProblems(new Map([[hashOf(0), new Map([[{}, short]])]])),
+      [
+        {
+          hash: hashOf(0),
+          problem: `the farm ${FARM} logged a withdrawal of ${10n * ONE} of its token's smallest units from its pool 3, of which the count of what the owner's wallets put into the farm hands back ${6n * ONE}, so the rest is booked as Income, as what they put in comes back first: what came back before counts first, and a stake that a router, or a wallet outside the owner's settings, put in is not counted`,
+        },
+      ],
+    );
+  });
+
+  it("hands the count back to the leg of the farm's withdrawal before the rewards of the same token that the farm paid first, so the rewards are Income and nothing is reported", () => {
+    const reward = gapLeg({ token: TKN, amount: 2n * ONE, counterparty: FARM });
+    const stake = gapLeg({
+      logIndex: 1,
+      token: TKN,
+      amount: 10n * ONE,
+      counterparty: FARM,
+    });
+    const history = historyOf({
+      to: FARM,
+      selector: WITHDRAW_CALL,
+      legs: [reward, stake],
+      logs: [
+        transferLog(TKN, FARM, WALLET, 2n * ONE),
+        transferLog(TKN, FARM, WALLET, 10n * ONE),
+        farmLog("Withdraw", WALLET, 3, 10n * ONE),
+      ],
+    });
+    const bookings = new Map([[FARM, new Map([[WITHDRAW_CALL, "income"]])]]);
+    const handedBack = new Map([[paymentKey(hashOf(0), FARM, TKN), 10n * ONE]]);
+
+    const roles = poolRoles(history, WALLET, bookings, handedBack);
+
+    assert.deepEqual(
+      [reward, stake].map((leg) => roles.get(hashOf(0)).get(leg).kind),
+      ["income", "unstake"],
+    );
+    assert.deepEqual(shortfallProblems(roles), []);
   });
 });
 

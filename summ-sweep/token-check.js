@@ -1,6 +1,6 @@
 /**
- * Whether Summ holds each leg of a token it prints alike with another as
- * the right one of the two.
+ * Whether Summ holds each leg of a token it prints alike with others as
+ * the right one of them.
  * @module summ-sweep/token-check
  *
  * What: Summ's pages name a leg's currency by its symbol alone, and print
@@ -33,10 +33,11 @@
  * its legs, since its rows are checked only for not being held as the
  * symbol's tokens: listing it in `summSymbols` under the symbol, with its
  * pages, checks it in full. When one of a symbol's tokens has no pages,
- * its rows are checked by symbol alone, and the problems say so. Rows are known across the pages by their Transaction IDs, which
- * Summ never changes: a row of a token's pages that no row of the main
- * pages holds with the same ids means the pages were saved while Summ's
- * rows changed, and `rowsByToken` refuses it.
+ * its rows are checked by symbol alone, and the problems say so. Rows are
+ * known across the pages by their Transaction IDs, which Summ never
+ * changes: a row of a token's pages that no row of the main pages holds
+ * with the same ids means the pages were saved while Summ's rows changed,
+ * and `rowsByToken` refuses it.
  *
  * Fit: `summ-sweep/command-line.js` reads each token's pages, which
  * `--summ-token-results` names, and checks them against the main pages
@@ -119,7 +120,7 @@ function rowsOfShared(pairs, shared) {
   const found = new Map();
   for (const [leg, summLeg] of pairs) {
     const tokens = shared.get(summLeg.symbol);
-    if (tokens === undefined) continue;
+    if (tokens === undefined || tokens === null) continue;
     const bySymbol = found.get(summLeg.row) ?? new Map();
     const entry = bySymbol.get(summLeg.symbol) ?? {
       row: summLeg.row,

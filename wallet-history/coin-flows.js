@@ -186,7 +186,7 @@ export async function ownCoinFlows(
   const flows = [];
   for (const transaction of sent) {
     const receipt = receipts.get(transaction.hash.toLowerCase());
-    if (receipt === undefined)
+    if (receipt === undefined || receipt === null)
       throw new Error(
         `No receipt was read for ${transaction.hash}, which the wallet sent`,
       );

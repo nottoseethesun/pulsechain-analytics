@@ -148,7 +148,8 @@ A search over a year can take hours, so `walletTransferLogs`,
 function, which they tell how far they have come
 ([A Wallet's History](architecture.md#a-wallets-history)). A program
 that reads the same blocks again can keep what it read of final blocks
-in a local cache, a folder of json files that `chainCache(folder)` opens
+in a local cache, a folder of json files that `chainCache(369, folder)`
+opens for PulseChain, whose id, 369, leads each file's name
 (`pulsechain-analytics/wallet-history/chain-cache`), and read through
 it: `cachedSentTransactions` and `cachedCoinFlows`
 (`pulsechain-analytics/wallet-history/cached-reads`) in place of

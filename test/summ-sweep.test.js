@@ -364,7 +364,7 @@ describe("tokenLegs", () => {
     );
   });
 
-  it("reads no leg from a four-topic Transfer whose contract gives decimals, as an ERC-20's does and no ERC-721 contract's does, and lists it for the sweep to report", () => {
+  it("reads no leg from a four-topic Transfer whose contract gives decimals, as an ERC-20's does and no ERC-721 contract's does, with no ERC-20 move of that contract in its transaction, and lists it for the sweep to report", () => {
     const fourTopics = [
       log(
         0,
@@ -389,7 +389,7 @@ describe("tokenLegs", () => {
     assert.deepEqual(
       oddTransferLogs(fourTopics, facts).map((one) => one.problem),
       [
-        "has 4 topics, as an NFT's Transfer has, but its contract gives decimals, which ERC-721 defines none of, so it may be an ERC-20 that puts its amount in a topic",
+        "has 4 topics, as an NFT's Transfer has, but its contract gives decimals, which ERC-721 defines none of, and logged no ERC-20 move of the wallet's in its transaction, as an ERC-404 token's does: it may be an ERC-20 that puts its amount in a topic",
       ],
     );
   });

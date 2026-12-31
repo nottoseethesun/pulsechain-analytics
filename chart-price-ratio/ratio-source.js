@@ -68,7 +68,7 @@ export function sourceQuestion(settings) {
  * Settles the run's source of candles.
  *
  * @param {Object} choice - What the source is chosen from
- * @param {(string|undefined)} choice.requested - The source `--source` named, if any
+ * @param {(string|null|undefined)} choice.requested - The source `--source` named, if any: null or undefined when none
  * @param {boolean} choice.moralisKeySaved - Whether a Moralis api key is saved
  * @param {boolean} choice.canAsk - Whether a terminal can answer the question
  * @param {function(string): Promise<string>} choice.ask - Asks the question, and gives the answer typed
@@ -88,7 +88,7 @@ export async function chooseSource({
       `--source moralis reads Moralis's candles with the Moralis api key, and none is saved. ${saveKeyHelp()}`,
     );
   }
-  if (requested !== undefined) return requested;
+  if (requested !== undefined && requested !== null) return requested;
   if (!moralisKeySaved) return "geckoterminal";
   if (!canAsk) {
     throw new Error(

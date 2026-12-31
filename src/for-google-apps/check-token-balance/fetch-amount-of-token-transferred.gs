@@ -5,7 +5,8 @@
  * This module, written in Apps Script, provides a custom function for Google Sheets to fetch the total amount of a specified ERC20 token
  * transferred to a given wallet address in a specific transaction on the PulseChain blockchain. The transaction ID is provided
  * as an input parameter (typically from column L in the sheet). The function reads the transaction's own receipt and adds up
- * the token's Transfer events to the wallet in it. The receipt holds that transaction's events alone, so another transaction
+ * the token's moves to the wallet in it: its Transfer events, and the ERC20Transfer events an ERC-404 token can log its
+ * amounts in, which are of the same shape. The receipt holds that transaction's events alone, so another transaction
  * in the same block never counts, and it needs no archive node, since no past balance is read.
  *
  * The final amount is written with 7 decimal places, the rest cut off rather than rounded, and returned as a number, which
@@ -18,13 +19,15 @@
  *
  * Dependencies:
  * - Uses UrlFetchApp for the JSON-RPC calls to the rpc endpoint.
- * - Assumes the token is an ERC20-compatible token with the standard decimals function and Transfer event.
+ * - Assumes the token is an ERC20-compatible token with the standard decimals function, and the Transfer event or the
+ *   ERC20Transfer event of the same shape.
  *
  * Limitations:
  * - Handles large token amounts using BigInt to avoid precision loss.
  * - Relies on a public RPC endpoint; rate limits may apply.
- * - Counts a Transfer event only when the token's own contract emitted it, with the sender and receiver indexed and the
- *   amount in its data, as ERC20 has it. An NFT's Transfer event, whose third indexed value is the token id, is not counted.
+ * - Counts a Transfer or an ERC20Transfer event only when the token's own contract emitted it, with the sender and
+ *   receiver indexed and the amount in its data, as ERC20 has it. An NFT's Transfer event, whose third indexed value is
+ *   the token id, is not counted, nor the NFTs an ERC-404 token logs beside its amounts.
  *
  * Note on BigInt Wrapping:
  * Due to a known issue where the Google Apps Script debugger crashes when encountering raw BigInt values, all BigInt instances are wrapped in new Object(BigInt(...)) to enable proper debugging and breakpoint functionality without runtime errors in the development environment.
@@ -62,7 +65,7 @@
  * - Throws: When the read fails or the transaction is not found.
  *
  * Helper Function: sumTransfersTo(receipt, tokenAddress, walletAddress)
- * - Description: Adds up the token's Transfer events to the wallet in the receipt.
+ * - Description: Adds up the token's Transfer and ERC20Transfer events to the wallet in the receipt.
  * - Returns: Object - Wrapped BigInt of the raw amount, in the token's smallest unit.
  *
  * Helper Function: formatAmount(rawAmount, decimals)
@@ -77,6 +80,11 @@ const config = {
 // keccak256 of "Transfer(address,address,uint256)": the topic an ERC20 Transfer event leads with.
 const TRANSFER_TOPIC =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+// keccak256 of "ERC20Transfer(address,address,uint256)": the topic of the event of a Transfer's shape that an ERC-404
+// token can log its amounts in.
+const ERC20_TRANSFER_TOPIC =
+  "0xe59fdd36d0d223c0c7d996db7ad796880f45e1936cb0bb7ac102e7082e031487";
 
 // The decimal places of the amount returned.
 const DECIMAL_PLACES_RETURNED = 7;
@@ -162,7 +170,7 @@ function getTransactionReceipt(txId, rpcUrl) {
 }
 
 /**
- * Adds up the token's Transfer events to the wallet in the receipt.
+ * Adds up the token's Transfer and ERC20Transfer events to the wallet in the receipt.
  * @param {Object} receipt The transaction receipt.
  * @param {string} tokenAddress Token contract address, lower case.
  * @param {string} walletAddress Wallet address, lower case.
@@ -173,10 +181,10 @@ function sumTransfersTo(receipt, tokenAddress, walletAddress) {
   let total = new Object(BigInt(0)); // The "new Object" code is a workaround: See the file header doc for more info.
   receipt.logs.forEach(function (log) {
     const topics = log.topics;
+    const topic = topics.length === 3 ? topics[0].toLowerCase() : "";
     const isTokenTransferToWallet =
       log.address.toLowerCase() === tokenAddress &&
-      topics.length === 3 &&
-      topics[0].toLowerCase() === TRANSFER_TOPIC &&
+      (topic === TRANSFER_TOPIC || topic === ERC20_TRANSFER_TOPIC) &&
       topics[2].toLowerCase() === walletTopic;
     if (isTokenTransferToWallet) {
       total = new Object(total + BigInt(log.data)); // The "new Object" code is a workaround: See the file header doc for more info.

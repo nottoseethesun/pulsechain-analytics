@@ -19,6 +19,7 @@ import { pacedProvider } from "../wallet-history/paced-provider.js";
 import { blockAtOrAfter, hexBlock, spansOf } from "../wallet-history/blocks.js";
 import {
   DEPOSIT_TOPIC,
+  ERC20_TRANSFER_TOPIC,
   TRANSFER_TOPIC,
   WITHDRAWAL_TOPIC,
   addressTopic,
@@ -239,6 +240,10 @@ describe("walletTransferLogs", () => {
       TRANSFER_TOPIC,
       ethers.id("Transfer(address,address,uint256)"),
     );
+    assert.equal(
+      ERC20_TRANSFER_TOPIC,
+      ethers.id("ERC20Transfer(address,address,uint256)"),
+    );
     assert.equal(DEPOSIT_TOPIC, ethers.id("Deposit(address,uint256)"));
     assert.equal(WITHDRAWAL_TOPIC, ethers.id("Withdrawal(address,uint256)"));
     assert.equal(
@@ -320,6 +325,39 @@ describe("walletTransferLogs", () => {
       ],
     );
     assert.equal(stand.requests.getLogs, 9);
+  });
+
+  it("finds an ERC-404 token's ERC20Transfer that names the wallet as sender or receiver, in the same searches", async () => {
+    const move = (from, to) => ({
+      ...transferLog(TOKEN, from, to, 5n),
+      topics: [ERC20_TRANSFER_TOPIC, addressTopic(from), addressTopic(to)],
+    });
+    const stand = standInWalletChain({
+      latest: 100,
+      blocks: {
+        10: {
+          transactions: [
+            transaction(1, {
+              logs: [move(WALLET, POOL), move(POOL, WALLET), move(POOL, OTHER)],
+            }),
+          ],
+        },
+      },
+    });
+
+    const logs = await walletTransferLogs(unpaced(stand), {
+      wallet: WALLET,
+      wrappedCoin: WPLS,
+      fromBlock: 1,
+      toBlock: 100,
+      spanBlocks: 9000,
+    });
+
+    assert.deepEqual(
+      logs.map((log) => log.index),
+      [0, 1],
+    );
+    assert.equal(stand.requests.getLogs, 3);
   });
 
   it("tells its progress after each span: the span's last block and the logs found so far", async () => {

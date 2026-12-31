@@ -200,7 +200,7 @@ export function lockPageSet(folder, name, replace) {
       .map((other) => other.file),
   };
   const refusal =
-    live !== undefined
+    live !== undefined && live !== null
       ? `Another run, process ${live.pid}, is copying the set ${name} into ${folder}: wait for it to end. If no run of npm run summ-pages is at work, process ${live.pid} is another program that has since taken the process id of a run that stopped: remove ${live.file} by hand`
       : (!made || lock.stopped.length > 0) && !replace
         ? `A run that copied the set ${name} into ${folder} was stopped before it finished, so its copies may mix two sets: run again with --replace`
@@ -270,7 +270,7 @@ function refuseLockedSet(files) {
     if (name === null) continue;
     const folder = path.dirname(file);
     const [lock] = pageSetLocks(folder, name);
-    if (lock !== undefined)
+    if (lock !== undefined && lock !== null)
       throw new Error(
         `The set ${name} in ${folder} is being copied by npm run summ-pages, or a copy of it was stopped before it finished (${path.basename(lock.file)}): wait for that run to end, or run it again with --replace`,
       );

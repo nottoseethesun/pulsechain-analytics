@@ -333,7 +333,7 @@ export function prepareForSweep({ pages, name, folder, replace }) {
   removeStoppedRunFolders(folder);
   const lock = lockPageSet(folder, name, replace === true);
   const failure = copyThrough(copies, folder, replace === true);
-  if (failure === undefined) {
+  if (failure === undefined || failure === null) {
     if (replace === true)
       removeCopiesPast(folder, name, copies[copies.length - 1].page);
     unlockPageSet(lock);

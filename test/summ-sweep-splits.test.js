@@ -19,7 +19,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ZeroAddress, ethers } from "ethers";
 import { liquidityRecords } from "../summ-sweep/liquidity-events.js";
-import { sortSplits } from "../summ-sweep/splits.js";
+import { sortSplits, stakeSplits } from "../summ-sweep/splits.js";
 import { csvSymbolOf, ownerLists } from "../summ-sweep/owner-lists.js";
 import { owedWhenRangeBegan } from "../summ-sweep/owed.js";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
@@ -36,10 +36,12 @@ import {
   WPLS,
   event,
   hashOf,
+  leg,
   liquidityLog,
   paid,
   sweepChain,
 } from "./helpers/summ-sweep-case.js";
+import { END_CALL, STAKER } from "./helpers/pool-logs.js";
 
 // keccak256 of "Approval(address,address,uint256)": the Approval event's first topic.
 const APPROVAL_TOPIC =
@@ -292,6 +294,129 @@ describe("sortSplits", () => {
       sorted.rows.map((row) => [row.type, row.baseAmount.raw]),
       [["income", 1n]],
     );
+  });
+});
+
+describe("stakeSplits", () => {
+  /** The wallet's call that paid the legs, booked as Income. */
+  const sent = [{ hash: hashOf(1), to: STAKER, selector: END_CALL }];
+
+  /**
+   * A payment of the call, part of which hands back the owner's deposits.
+   *
+   * @param {object} paid - The leg
+   * @param {bigint} principal - The part handed back
+   * @returns {object} Its role, as `poolRoles` gives it
+   */
+  const split = (paid, principal) => ({
+    kind: "split",
+    split: {
+      hash: paid.hash,
+      kind: "stake",
+      contract: STAKER,
+      selector: END_CALL,
+      token: paid.token,
+      received: paid.amount,
+      principal,
+      fee: paid.amount - principal,
+      leg: paid,
+    },
+  });
+
+  /**
+   * The splits of legs of one transaction, with their roles and Summ's
+   * legs.
+   *
+   * @param {Array<[object, object, (object|undefined)]>} legs - Each leg,
+   *   its role, and Summ's leg that holds it, if any
+   * @returns {object} What `stakeSplits` gives
+   */
+  const splitsOf = (legs) =>
+    stakeSplits(
+      new Map([[hashOf(1), new Map(legs.map(([one, role]) => [one, role]))]]),
+      new Map(
+        legs
+          .filter(([, , held]) => held !== undefined)
+          .map(([one, , held]) => [one, held]),
+      ),
+      sent,
+    );
+
+  it("makes one split of each of Summ's legs that holds a payment part deposit handed back with other legs of the call, of all of them, so no part of the payment is lost", () => {
+    const summ = { amount: "110", symbol: "HEX" };
+    const first = leg({ amount: 100n * ONE, counterparty: STAKER });
+    const second = leg({
+      logIndex: 1,
+      amount: 10n * ONE,
+      counterparty: STAKER,
+    });
+
+    const result = splitsOf([
+      [first, split(first, 95n * ONE), summ],
+      [second, { kind: "income" }, summ],
+    ]);
+
+    assert.deepEqual(
+      result.splits.map((one) => [
+        one.contract,
+        one.selector,
+        one.received,
+        one.principal,
+        one.fee,
+        one.legs,
+      ]),
+      [[STAKER, END_CALL, 110n * ONE, 95n * ONE, 15n * ONE, [first, second]]],
+    );
+    assert.deepEqual([...result.covered], [summ]);
+    assert.deepEqual(result.problems, []);
+  });
+
+  it("makes one split of Summ's leg that holds a payment all deposit handed back and one of Income, and none of a leg all of one", () => {
+    const both = { amount: "105", symbol: "HEX" };
+    const back = leg({ amount: 95n * ONE, counterparty: STAKER });
+    const paid = leg({ logIndex: 1, amount: 10n * ONE, counterparty: STAKER });
+    const alone = leg({ logIndex: 2, amount: ONE, counterparty: STAKER });
+
+    const result = splitsOf([
+      [back, { kind: "unstake" }, both],
+      [paid, { kind: "income" }, both],
+      [alone, { kind: "income" }, { amount: "1", symbol: "HEX" }],
+    ]);
+
+    assert.deepEqual(
+      result.splits.map((one) => [one.received, one.principal, one.fee]),
+      [[105n * ONE, 95n * ONE, 10n * ONE]],
+    );
+    assert.deepEqual([...result.covered], [both]);
+  });
+
+  it("keeps a split of its own of a payment Summ holds alone or lacks, and makes a problem, and no split, of Summ's leg that holds it with a leg of another kind", () => {
+    const alone = leg({ amount: 10n * ONE, counterparty: STAKER });
+    const lacked = leg({ logIndex: 1, amount: 8n * ONE, counterparty: STAKER });
+    const mixed = leg({ logIndex: 2, amount: 6n * ONE, counterparty: STAKER });
+    const other = leg({ logIndex: 3, amount: 2n * ONE });
+    const held = { amount: "10", symbol: "HEX" };
+    const shared = { amount: "8", symbol: "HEX" };
+
+    const result = splitsOf([
+      [alone, split(alone, 4n * ONE), held],
+      [lacked, split(lacked, 3n * ONE)],
+      [mixed, split(mixed, ONE), shared],
+      [other, { kind: "remove" }, shared],
+    ]);
+
+    assert.deepEqual(
+      result.splits.map((one) => one.leg),
+      [lacked, alone],
+    );
+    assert.deepEqual([...result.covered], [held, shared]);
+    assert.deepEqual(result.problems, [
+      {
+        hash: hashOf(1),
+        problem:
+          "Summ holds on one leg of 8 HEX a payment part of which hands back what the owner's wallets put into the contract, with legs of other kinds, so the sweep makes no fix of it",
+      },
+    ]);
   });
 });
 

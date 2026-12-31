@@ -59,7 +59,7 @@ const REPLACES_BY_HAND =
  * @returns {string} The text
  */
 function holdText(categories, byHand = false) {
-  if (categories === undefined)
+  if (categories === undefined || categories === null)
     return byHand
       ? `Bucket D: Summ holds this transaction only as a row entered by hand, ${REPLACES_BY_HAND}`
       : "Bucket B: Summ holds nothing of this transaction.";
@@ -107,11 +107,25 @@ function feeRow(sent, flow, wallet, description) {
  *   wallet did not send it
  */
 function callOf(sent) {
-  if (sent === undefined) return undefined;
+  if (sent === undefined || sent === null) return undefined;
   return {
     contract: sent.to === null ? null : getAddress(sent.to),
     selector: sent.selector,
   };
+}
+
+/**
+ * Whether the wallet sent a transaction to the position manager, whose
+ * legs the rules of positions book.
+ *
+ * @param {object|undefined} sent - The transaction, as the wallet sent it,
+ *   or `undefined` when the wallet did not send it
+ * @param {object} chain - The chain's facts: `positionManager`
+ * @returns {boolean} Whether it went to the position manager
+ */
+function sentToManager(sent, chain) {
+  if (sent === undefined || sent === null) return false;
+  return sameAddress(sent.to, chain.positionManager);
 }
 
 /**
@@ -182,8 +196,9 @@ function finish(found, { categories, byHand, flow, later }) {
       ...row,
       description: `${row.description} ${hold}${later ?? ""}`,
     }));
+  const held = categories !== undefined && categories !== null;
   const owesGas =
-    flow !== undefined && categories === undefined && later === null;
+    flow !== undefined && flow !== null && !held && later === null;
   if (!owesGas) return { rows, questions: found.questions };
   const gas = `${decimalText(flow.gasPaid, PLS_DECIMALS)} ${PLS}`;
   if (rows.length > 0)
@@ -291,8 +306,7 @@ export function rowsForGaps(gaps) {
         legs: legsByHash.get(hash) ?? [],
         gaps: legs,
         flow,
-        toPositionManager:
-          sent !== undefined && sameAddress(sent.to, chain.positionManager),
+        toPositionManager: sentToManager(sent, chain),
         record: gaps.records.get(hash),
         splits: splitsByHash.get(hash) ?? [],
         problem: problemByHash.get(hash)?.[0].problem,
@@ -315,7 +329,7 @@ export function rowsForGaps(gaps) {
     if (legsByHash.has(hash) || summByHash.has(hash)) continue;
     if (laterNote(flow.timestamp) !== null) continue;
     const booked = legless(sent, flow, wallet);
-    if (booked.row !== undefined) rows.push(booked.row);
+    if (booked.row !== undefined && booked.row !== null) rows.push(booked.row);
     else questions.push(booked.question);
   }
   return {

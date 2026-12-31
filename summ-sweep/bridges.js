@@ -93,11 +93,11 @@ function broughtIn(receipt, mediator, wallet) {
  */
 function isBridged(leg, found) {
   const { wallet, chain, lists, receipts } = found;
-  if (leg.direction !== "in" || leg.nftId !== undefined) return false;
-  if (leg.part !== undefined || leg.decimals === null) return false;
+  if (leg.direction !== "in" || typeof leg.nftId === "bigint") return false;
+  if (typeof leg.part === "string" || leg.decimals === null) return false;
   if (lists.spamTokens.has(leg.token)) return false;
   const receipt = receipts.get(leg.hash);
-  if (receipt === undefined) return false;
+  if (receipt === undefined || receipt === null) return false;
   return broughtIn(receipt, chain.bridgeMediator, wallet).some(
     (one) => sameAddress(one.token, leg.token) && one.amount === leg.amount,
   );
@@ -185,7 +185,7 @@ export function pairBridges(found) {
         one.row.timestamp <= leg.timestamp &&
         leg.timestamp - one.row.timestamp <= window,
     );
-    if (summLeg === undefined) continue;
+    if (summLeg === undefined || summLeg === null) continue;
     used.add(summLeg);
     pairs.push({ leg, summLeg });
   }

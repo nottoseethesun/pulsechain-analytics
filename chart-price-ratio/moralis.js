@@ -45,7 +45,8 @@ export const MORALIS_TIMEFRAMES = Object.freeze({ hourly: "1h", daily: "1d" });
  * @returns {string} The name
  */
 function chartName(token) {
-  if (token === undefined || token.symbol === "") return "???";
+  if (token === undefined || token === null || token.symbol === "")
+    return "???";
   return token.name === "" ? token.symbol : `${token.name} (${token.symbol})`;
 }
 

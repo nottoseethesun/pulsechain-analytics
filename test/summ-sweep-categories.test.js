@@ -38,6 +38,8 @@ import {
   TKN,
   WALLET,
   hashOf,
+  leg,
+  summRow,
   tokenAnswers,
   transaction,
 } from "./helpers/summ-sweep-case.js";
@@ -78,25 +80,6 @@ const STAKE_LOGS = Object.freeze([
   transferLog(PAIR, WALLET, FARM, 7n * ONE),
   farmLog("Deposit", WALLET, 24, 7n * ONE),
 ]);
-
-/**
- * A leg of the wallet's, as `tokenLegs` gives it, of the first
- * transaction.
- *
- * @param {object} changes - The values to set
- * @returns {object} The leg
- */
-function leg(changes) {
-  return {
-    hash: hashOf(1),
-    timestamp: 1_700_000_100,
-    logIndex: 0,
-    direction: "in",
-    decimals: 8,
-    amount: ONE,
-    ...changes,
-  };
-}
 
 /** The legs of the farm's deposit: the reward in, the LP token out. */
 const STAKE_LEGS = Object.freeze([
@@ -251,33 +234,6 @@ describe("checkCategories", () => {
     ]);
   });
 });
-
-/**
- * One of Summ's rows, as `parseSummResults` reads it.
- *
- * @param {object} changes - The values to set
- * @returns {object} The row
- */
-function summRow(changes) {
-  const side = { name: "x", address: WALLET };
-  return {
-    actionId: "a2",
-    transactionIds: ["t3", "t4"],
-    hash: hashOf(2),
-    timestamp: 1_700_000_200,
-    category: "trade",
-    type: "trade",
-    heading: "trade",
-    from: side,
-    to: side,
-    incoming: [],
-    outgoing: [],
-    incomingValue: null,
-    outgoingValue: null,
-    warnings: [],
-    ...changes,
-  };
-}
 
 /**
  * A whole sweep of a V2 deposit Summ lacks, at block 10, and a farm's

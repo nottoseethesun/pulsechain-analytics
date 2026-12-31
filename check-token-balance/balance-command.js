@@ -230,7 +230,8 @@ export function buildBalanceCommand(defaultRpc, readZoneSetting) {
     )
     .hook("preAction", (command) => {
       const { block, date } = command.opts();
-      if (block === undefined && date === undefined) {
+      const none = (value) => value === undefined || value === null;
+      if (none(block) && none(date)) {
         command.error("error: give --block or --date");
       }
     })

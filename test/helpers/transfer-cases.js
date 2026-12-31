@@ -62,6 +62,17 @@ export const TRANSFER_CASES = [
     amount: 250,
   },
   {
+    name: "counts a move of the token that its contract logs as an ERC20Transfer, as an ERC-404 token can, and no NFT's Transfer it logs beside it",
+    chain: () =>
+      standInChain(0n, {
+        extraTransfers: [
+          { erc20Transfer: true, amount: 250n },
+          { nft: true, amount: 7n },
+        ],
+      }),
+    amount: 250,
+  },
+  {
     name: "counts no transfer from another transaction in the same block",
     chain: () => standInChain(250n, { otherInBlock: 100n }),
     amount: 250,

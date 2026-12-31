@@ -54,7 +54,14 @@
  * (`callErrors`). When no leg in holds a
  * withdrawal's amount, as when a farm keeps a fee of it, the withdrawal
  * cannot be told from the rewards, so each leg in from the farm is a
- * question. In a transaction whose call the object books, each leg of a
+ * question. But a farm's call that the object books as Income is booked by
+ * the count of the owner's deposits, as such a call's legs are, below, so
+ * none of its legs is a question: a leg that holds a withdrawal, all of
+ * which the count hands back, is a Staking Withdrawal from the farm's
+ * pool, and one of which the count hands back less carries a problem that
+ * says so (`shortfallProblems`), since a stake that a router, or a wallet
+ * outside the owner's settings, put in is not counted. In a transaction
+ * whose call the object books, each leg of a
  * token or of PLS that neither a pool nor a farm gave a role is the
  * call's: a leg out is a Staking Deposit, and a leg in is booked as the
  * object books the call. Of a leg in that the contract called paid, in a
@@ -226,7 +233,7 @@ function pairRoles(legs, pairs, context) {
   const roles = new Map();
   for (const leg of legs) {
     const found = pairRole(leg, { minted, burns, wallet, flow, addNote });
-    if (found !== undefined) roles.set(leg, found);
+    if (found !== undefined && found !== null) roles.set(leg, found);
   }
   return roles;
 }
@@ -277,7 +284,7 @@ function pairRole(leg, pools) {
         one.to !== wallet &&
         one.paid.has(leg.token)),
   );
-  if (burn === undefined) return undefined;
+  if (burn === undefined || burn === null) return undefined;
   const through =
     leg.counterparty === burn.pool ? "" : `, paid through ${burn.to}`;
   return role(
@@ -356,6 +363,172 @@ function rewardRole({ farm, selector, bookings, wallet, note }) {
 }
 
 /**
+ * The farm's withdrawals that the wallet's legs in from it hold: each
+ * Withdraw or EmergencyWithdraw of more than 0, in order, paired with the
+ * first leg of its amount not yet paired, and those no leg holds.
+ *
+ * @param {object[]} ins - The legs in from the farm
+ * @param {object[]} own - The farm's events naming the wallet
+ * @returns {{paired: Map<object, object>, unpaired: object[]}} Each leg
+ *   that holds a withdrawal, with the farm's event, and the withdrawals no
+ *   leg holds
+ */
+function pairWithdrawals(ins, own) {
+  const paired = new Map();
+  const unpaired = [];
+  for (const one of own) {
+    const withdrawal =
+      one.event === "Withdraw" || one.event === "EmergencyWithdraw";
+    if (!withdrawal || one.amount <= 0n) continue;
+    const leg = ins.find(
+      (each) => !paired.has(each) && each.amount === one.amount,
+    );
+    if (leg === undefined || leg === null) unpaired.push(one);
+    else paired.set(leg, one);
+  }
+  return { paired, unpaired };
+}
+
+/**
+ * The role of a leg in from a farm that holds a withdrawal the farm
+ * logged: a Staking Withdrawal from the farm's pool.
+ *
+ * @param {string} farm - The farm
+ * @param {string} wallet - The wallet
+ * @param {object} one - The farm's Withdraw or EmergencyWithdraw
+ * @returns {object} The role
+ */
+function withdrawalRole(farm, wallet, one) {
+  const emergency =
+    one.event === "EmergencyWithdraw"
+      ? ", by an emergency withdrawal, which pays no rewards"
+      : "";
+  return role(
+    "unstake",
+    farm,
+    wallet,
+    `Staking withdrawal from the farm ${farm}, its pool ${one.pid}${emergency}.`,
+  );
+}
+
+/**
+ * What a farm's rewards' description says of the PLS the farm handed the
+ * wallet back without a leg of PLS.
+ *
+ * @param {object[]} ins - The legs in from the farm
+ * @param {object} context - `sentTo`, the farm, and `flow`, the
+ *   transaction's PLS
+ * @returns {string} The note, or the empty text
+ */
+function farmPlsNote(ins, { sentTo, flow }) {
+  if (ins.some((one) => one.token === PLS)) return "";
+  return plsNote(handedBackBy(flow, sentTo), "received", " from it");
+}
+
+/**
+ * The roles of the legs in from a farm, by the farm's events: a leg that
+ * holds a withdrawal is a Staking Withdrawal, and every other is the
+ * farm's rewards, booked as the object books the farm's call, or, when a
+ * withdrawal no leg holds leaves the rewards untold, a question.
+ *
+ * @param {object[]} ins - The legs in from the farm
+ * @param {{paired: Map<object, object>, unpaired: object[]}} withdrawals -
+ *   The farm's withdrawals, from `pairWithdrawals`
+ * @param {object} context - As `farmRoles` takes it
+ * @returns {Map<object, object>} Each leg's role
+ */
+function paidByEvents(ins, { paired, unpaired }, context) {
+  const { wallet, sentTo: farm } = context;
+  const roles = new Map();
+  for (const [leg, one] of paired)
+    roles.set(leg, withdrawalRole(farm, wallet, one));
+  const paid = { ...context, farm, note: farmPlsNote(ins, context) };
+  for (const leg of ins.filter((one) => !paired.has(one)))
+    roles.set(
+      leg,
+      unpaired.length > 0
+        ? {
+            kind: "question",
+            question: `the farm ${farm} logged a withdrawal of ${unpaired.map((one) => `${one.amount} of its token's smallest units from its pool ${one.pid}`).join(" and ")} that no leg in holds, so the sweep cannot tell the withdrawal from the rewards`,
+          }
+        : rewardRole(paid),
+    );
+  return roles;
+}
+
+/**
+ * The role of one leg in from a farm whose call the object books as
+ * Income, by how much of it the count of the owner's deposits hands back.
+ *
+ * @param {object} leg - The leg
+ * @param {object|undefined} withdrawal - The withdrawal the leg holds, or
+ *   undefined when it holds none
+ * @param {bigint} back - How much of the leg hands back the deposits
+ * @param {object} context - As `farmRoles` takes it, with `note`, the
+ *   note of the PLS the farm paid, from `farmPlsNote`
+ * @returns {object} The role
+ */
+function countedRole(leg, withdrawal, back, context) {
+  const { wallet, sentTo: farm, selector } = context;
+  const held = withdrawal !== undefined && withdrawal !== null;
+  if (held && back === leg.amount)
+    return withdrawalRole(farm, wallet, withdrawal);
+  if (!held && back === 0n) return rewardRole({ ...context, farm });
+  return incomeRole(
+    leg,
+    { ...context, call: `the call ${selector} of ${farm}` },
+    back,
+  );
+}
+
+/**
+ * The roles of the legs in from a farm whose call the object books as
+ * Income, by the count of what the owner's wallets put into the farm,
+ * which comes back first (the owner's rule of 2026-12-30), as a call's
+ * legs are booked: a leg the count hands all of back is a Staking
+ * Withdrawal, in the words of the farm's withdrawal when it holds one, a
+ * leg it hands none of back is Income, and a leg of both is split. The
+ * legs that hold the farm's withdrawals take the count first, then the
+ * others, in the order of their logs, since a farm can pay its rewards of
+ * the token staked before it hands the stake back. A leg that holds a
+ * withdrawal of which the count hands back less carries a problem that
+ * says so (`shortfall`), as a stake a router or another wallet put in for
+ * the wallet is not counted.
+ *
+ * @param {object[]} ins - The legs in from the farm
+ * @param {{paired: Map<object, object>}} withdrawals - The farm's
+ *   withdrawals, from `pairWithdrawals`
+ * @param {object} context - As `farmRoles` takes it
+ * @returns {Map<object, object>} Each leg's role
+ */
+function paidByCount(ins, { paired }, context) {
+  const roles = new Map();
+  const noted = { ...context, note: farmPlsNote(ins, context) };
+  // The withdrawals' legs take the count first: a farm may pay its rewards
+  // of the token staked before the withdrawal
+  const first = [
+    ...ins.filter((leg) => paired.has(leg)),
+    ...ins.filter((leg) => !paired.has(leg)),
+  ];
+  for (const leg of first) {
+    const back = context.backOf(leg);
+    const withdrawal = paired.get(leg);
+    const found = countedRole(leg, withdrawal, back, noted);
+    if (withdrawal === undefined || withdrawal === null || back >= leg.amount)
+      roles.set(leg, found);
+    else
+      roles.set(leg, {
+        ...found,
+        shortfall: {
+          hash: leg.hash,
+          problem: `the farm ${context.sentTo} logged a withdrawal of ${withdrawal.amount} of its token's smallest units from its pool ${withdrawal.pid}, of which the count of what the owner's wallets put into the farm hands back ${back}, so the rest is booked as Income, as what they put in comes back first: what came back before counts first, and a stake that a router, or a wallet outside the owner's settings, put in is not counted`,
+        },
+      });
+  }
+  return roles;
+}
+
+/**
  * The roles of a transaction's legs in the farm the wallet sent it to.
  *
  * @param {object[]} legs - The transaction's legs, NFTs left out
@@ -363,22 +536,19 @@ function rewardRole({ farm, selector, bookings, wallet, note }) {
  *   `poolEvents`
  * @param {object} context - `wallet`; `sentTo`, the transaction's
  *   receiver; `selector`, the selector of the function it called; `flow`,
- *   its PLS; and `bookings`, the object's bookings of calls
+ *   its PLS; `bookings`, the object's bookings of calls; and `backOf`, the
+ *   part of a leg that hands back the owner's deposits, from
+ *   `backCounter`
  * @returns {Map<object, object>} Each leg's role
  */
 function farmRoles(legs, farms, context) {
-  const { wallet, sentTo, flow } = context;
+  const { wallet, sentTo, selector, bookings } = context;
   const roles = new Map();
   const own = farms.filter((one) => one.farm === sentTo);
   if (own.length === 0) return roles;
   const farm = sentTo;
   const deposits = own.filter(
     (one) => one.event === "Deposit" && one.amount > 0n,
-  );
-  const withdrawals = own.filter(
-    (one) =>
-      (one.event === "Withdraw" || one.event === "EmergencyWithdraw") &&
-      one.amount > 0n,
   );
   const ofFarm = legs.filter((leg) => leg.counterparty === farm);
   for (const leg of ofFarm.filter((one) => one.direction === "out")) {
@@ -396,47 +566,37 @@ function farmRoles(legs, farms, context) {
     );
   }
   const ins = ofFarm.filter((one) => one.direction === "in");
-  const used = new Set();
-  const unpaired = [];
-  for (const one of withdrawals) {
-    const leg = ins.find(
-      (each) => !used.has(each) && each.amount === one.amount,
-    );
-    if (leg === undefined) {
-      unpaired.push(one);
-      continue;
-    }
-    used.add(leg);
-    const emergency =
-      one.event === "EmergencyWithdraw"
-        ? ", by an emergency withdrawal, which pays no rewards"
-        : "";
-    roles.set(
-      leg,
-      role(
-        "unstake",
-        farm,
-        wallet,
-        `Staking withdrawal from the farm ${farm}, its pool ${one.pid}${emergency}.`,
-      ),
-    );
-  }
-  const plsLeg = ins.some((one) => one.token === PLS);
-  const note = plsLeg
-    ? ""
-    : plsNote(handedBackBy(flow, farm), "received", " from it");
-  const paid = { ...context, farm, note };
-  for (const leg of ins.filter((one) => !used.has(one)))
-    roles.set(
-      leg,
-      unpaired.length > 0
-        ? {
-            kind: "question",
-            question: `the farm ${farm} logged a withdrawal of ${unpaired.map((one) => `${one.amount} of its token's smallest units from its pool ${one.pid}`).join(" and ")} that no leg in holds, so the sweep cannot tell the withdrawal from the rewards`,
-          }
-        : rewardRole(paid),
-    );
+  const withdrawals = pairWithdrawals(ins, own);
+  const paid =
+    bookings.get(farm)?.get(selector) === "income"
+      ? paidByCount(ins, withdrawals, context)
+      : paidByEvents(ins, withdrawals, context);
+  for (const [leg, one] of paid) roles.set(leg, one);
   return roles;
+}
+
+/**
+ * How much of each leg in a transaction hands back what the owner's
+ * wallets put into the contract the transaction was sent to: of what the
+ * count of deposits hands back of the transaction's payments of the leg's
+ * token from that contract, what the legs before it did not take.
+ *
+ * @param {Map<string, bigint>} handedBack - What each payment handed back,
+ *   by `paymentKey`, from `countDeposits` (`summ-sweep/deposits.js`)
+ * @param {string|null} sentTo - The contract the transaction was sent to
+ * @returns {function(object): bigint} The part of a leg that hands back
+ *   the deposits, 0 for a leg from any other address
+ */
+function backCounter(handedBack, sentTo) {
+  const left = new Map();
+  return (leg) => {
+    if (leg.counterparty !== sentTo) return 0n;
+    const key = paymentKey(leg.hash, sentTo, leg.token);
+    const owed = left.get(key) ?? handedBack.get(key) ?? 0n;
+    const back = owed < leg.amount ? owed : leg.amount;
+    left.set(key, owed - back);
+    return back;
+  };
 }
 
 /**
@@ -496,26 +656,17 @@ function incomeRole(leg, context, back) {
  * @param {Map<object, object>} taken - The roles pools and farms gave
  * @param {object} context - `wallet`; `sentTo`, the transaction's
  *   receiver; `selector`, the selector of the function it called;
- *   `bookings`, the object's bookings of calls; and `handedBack`, what
- *   each payment handed back of the owner's deposits, by `paymentKey`
+ *   `bookings`, the object's bookings of calls; and `backOf`, the part of
+ *   a leg that hands back the owner's deposits, from `backCounter`
  * @returns {Map<object, object>} Each leg's role; none when the object
  *   does not book the call
  */
 function callRoles(legs, taken, context) {
-  const { wallet, sentTo, selector, bookings, handedBack } = context;
+  const { wallet, sentTo, selector, bookings, backOf } = context;
   const roles = new Map();
   const booking = bookings.get(sentTo)?.get(selector);
-  if (booking === undefined) return roles;
+  if (booking === undefined || booking === null) return roles;
   const call = `the call ${selector} of ${sentTo}`;
-  const left = new Map();
-  const backOf = (leg) => {
-    if (leg.counterparty !== sentTo) return 0n;
-    const key = paymentKey(leg.hash, sentTo, leg.token);
-    const owed = left.get(key) ?? handedBack.get(key) ?? 0n;
-    const back = owed < leg.amount ? owed : leg.amount;
-    left.set(key, owed - back);
-    return back;
-  };
   for (const leg of legs.filter((one) => !taken.has(one))) {
     if (leg.direction === "out")
       roles.set(
@@ -578,21 +729,22 @@ export function poolRoles(history, wallet, bookings, handedBack = new Map()) {
   const roles = new Map();
   for (const [hash, all] of groupBy(history.legs, (leg) => leg.hash)) {
     const sent = sentByHash.get(hash);
-    if (sent === undefined) continue;
+    if (sent === undefined || sent === null) continue;
     const receipt = history.receipts.get(hash);
     const { pairs, farms } =
-      receipt === undefined
+      receipt === undefined || receipt === null
         ? { pairs: [], farms: [] }
         : poolEvents(receipt, wallet);
+    const sentTo = sent.to === null ? null : getAddress(sent.to);
     const context = {
       wallet,
-      sentTo: sent.to === null ? null : getAddress(sent.to),
+      sentTo,
       selector: sent.selector,
       flow: flowByHash.get(hash),
       bookings,
-      handedBack,
+      backOf: backCounter(handedBack, sentTo),
     };
-    const legs = all.filter((leg) => leg.nftId === undefined);
+    const legs = all.filter((leg) => typeof leg.nftId !== "bigint");
     const found = new Map([
       ...pairRoles(legs, pairs, context),
       ...farmRoles(legs, farms, context),
@@ -602,4 +754,22 @@ export function poolRoles(history, wallet, bookings, handedBack = new Map()) {
     if (found.size > 0) roles.set(hash, found);
   }
   return roles;
+}
+
+/**
+ * The problems of the farms' withdrawals of which the count of the
+ * owner's deposits hands back less than the farm's Withdraw states, from
+ * the roles (`paidByCount`).
+ *
+ * @param {Map<string, Map<object, object>>} roles - Each transaction's
+ *   roles, from `poolRoles`
+ * @returns {Array<{hash: string, problem: string}>} The problems, in the
+ *   roles' order
+ */
+export function shortfallProblems(roles) {
+  return [...roles.values()].flatMap((byLeg) =>
+    [...byLeg.values()]
+      .map((one) => one.shortfall)
+      .filter((one) => one !== undefined && one !== null),
+  );
 }

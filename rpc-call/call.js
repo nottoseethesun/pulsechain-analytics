@@ -96,7 +96,8 @@ function endpointError(thrown) {
 
 /**
  * The error the endpoint answered a method with, as a message: the method,
- * the error's code and message, and its data when it gives any.
+ * the error's code and message, and its data when it gives any, a data of
+ * null being none.
  *
  * @param {string} method - The method
  * @param {{code: *, message: string, data: *}} answered - The endpoint's error
@@ -104,7 +105,7 @@ function endpointError(thrown) {
  */
 function answeredErrorText(method, answered) {
   const data =
-    answered.data === undefined
+    answered.data === undefined || answered.data === null
       ? ""
       : `, data ${JSON.stringify(answered.data)}`;
   return `The endpoint answered ${method} with error ${answered.code}: ${answered.message}${data}`;

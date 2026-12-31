@@ -3,7 +3,8 @@
  * This is a module for programs on Node: it reads the PulseChain blockchain with ethers.js. Running this file alone does
  * nothing; other code imports its function.
  * It provides a function to read how much of a specific ERC-20 token one transaction transferred to a given wallet address.
- * It reads the transaction's own receipt and adds up the token's Transfer events to the wallet in it. The receipt holds
+ * It reads the transaction's own receipt and adds up the token's moves to the wallet in it: its Transfer events, and the
+ * ERC20Transfer events an ERC-404 token can log its amounts in, which are of the same shape. The receipt holds
  * that transaction's events alone, so another transaction in the same block never counts, and it needs no archive node,
  * since no past balance is read.
  *
@@ -27,8 +28,9 @@
  *       whether the read worked or not.
  *
  * Limitations:
- * - Counts a Transfer event only when the token's own contract emitted it, with the sender and receiver indexed and the
- *   amount in its data, as ERC-20 has it. An NFT's Transfer event, whose third indexed value is the token id, is not counted.
+ * - Counts a Transfer or an ERC20Transfer event only when the token's own contract emitted it, with the sender and
+ *   receiver indexed and the amount in its data, as ERC-20 has it. An NFT's Transfer event, whose third indexed value is
+ *   the token id, is not counted, nor the NFTs an ERC-404 token logs beside its amounts.
  * - Returns 0 when the transaction transferred none of the token to the wallet. When a read fails, or the transaction is
  *   not found, it throws, so a failure is never mistaken for an amount; so it does, before it asks the chain, for a token
  *   or wallet that is not 0x and 40 hex digits, naming it. Spaces around an address or the transaction's hash are
@@ -41,7 +43,7 @@
 import { ethers } from "ethers";
 import { decimalFromRaw } from "crypto-price-fetchers/summ-csv";
 import { readChainSettings } from "./summ-sweep/settings.js";
-import { TRANSFER_TOPIC } from "./wallet-history/transfers.js";
+import { MOVE_TOPICS } from "./wallet-history/transfers.js";
 
 /** The decimal places of the amount returned. */
 const DECIMAL_PLACES_RETURNED = 7;
@@ -71,7 +73,7 @@ function checkAddress(what, address) {
 }
 
 /**
- * Adds up the token's Transfer events to the wallet among a receipt's logs.
+ * Adds up the token's Transfer and ERC20Transfer events to the wallet among a receipt's logs.
  *
  * @param {Array<{address: string, topics: ReadonlyArray<string>, data: string}>} logs - The receipt's logs
  * @param {string} tokenAddress - The token's contract address, in any case
@@ -86,7 +88,7 @@ export function sumTransfersTo(logs, tokenAddress, walletAddress) {
     const isTokenTransferToWallet =
       ethers.getAddress(log.address.toLowerCase()) === token &&
       log.topics.length === 3 &&
-      log.topics[0].toLowerCase() === TRANSFER_TOPIC &&
+      MOVE_TOPICS.includes(log.topics[0].toLowerCase()) &&
       ethers.getAddress(ethers.dataSlice(log.topics[2], 12)) === wallet;
     if (isTokenTransferToWallet) total += ethers.toBigInt(log.data);
   }

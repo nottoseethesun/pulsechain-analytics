@@ -15,7 +15,7 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 | What each tool does for its user: install, run, configure | [README.md](README.md), and each tool's README: [chart-price-ratio/](chart-price-ratio/README.md), [check-token-balance/](check-token-balance/README.md), [src/for-google-apps/check-token-balance/](src/for-google-apps/check-token-balance/README.md), [summ-sweep/](summ-sweep/README.md) |
 | How the parts work and fit | [docs/architecture.md](docs/architecture.md) |
 | How the ratio chart decides its prices | [docs/price-determination-rules.md](docs/price-determination-rules.md) |
-| The files, the trace queries, the gate, the tests and CI | [docs/engineering.md](docs/engineering.md) |
+| The files, the trace queries, how the Summ sweep and the tools that give the amount a transaction sent read ERC-404 tokens, the gate, the tests and CI | [docs/engineering.md](docs/engineering.md) |
 | Every command, with its flags and an example | [docs/project-commands.md](docs/project-commands.md) |
 | The package on npm: what it holds, how a version reaches npm, its system test | [docs/publish-to-npm.md](docs/publish-to-npm.md) |
 | The package's use from a program of your own, with an example of each use | [docs/run-programmatically.md](docs/run-programmatically.md) |
@@ -171,10 +171,18 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
 - The sweep's report lists the withdrawals, and the payments part deposit
   handed back, to fix in Summ, the legs of
   pools, farms and yields whose category to fix, the calls the object of
-  farms and staking pools lacks, and the questions for the legs
-  no rule books: Claude makes the fixes through Summ's connector, and
-  puts the questions to the owner
+  farms and staking pools lacks, the questions for the legs
+  no rule books, and the tokens Summ prints by a symbol the owner's
+  `summSymbols` lacks, each with the entry to list: Claude makes the
+  fixes through Summ's connector, and puts the questions and the entries
+  to the owner
   ([The Summ Sweep](docs/architecture.md#the-summ-sweep)).
+- An ERC-404 token is read by its ERC-20 amounts, and its NFTs are left
+  out ([ERC-404 Tokens](docs/engineering.md#erc-404-tokens)); an NFT's id
+  that Summ prints after a symbol, as `BADGE #5`, is no part of the
+  symbol, and an NFT's leg matches only Summ's leg of its own id
+  ([Legs and the Match](docs/architecture.md#legs-and-the-match)). Both
+  are the owner's rules of 2026-12-30.
 - A yield, such as a farm's rewards, a stake's end or a mint, is Income
   or Created Property, as the owner's Crypto Transaction Log Journal marks
   it, never Income by default, and never decided by its token or by Summ's
@@ -186,9 +194,10 @@ and the basic tools and terms in [docs/glossary.md](docs/glossary.md).
   ([V2 Pools, Farms and Yields](docs/architecture.md#v2-pools-farms-and-yields)).
 - What the owner's wallets put into a contract comes back first (the
   owner's rule of 2026-12-30): of what a call the object books as Income
-  paid from the contract called, the part up to what his wallets put into
-  that contract, and have not had back, is a Staking Withdrawal, and only
-  the rest Income. The sweep counts the deposits from the chain, never
+  paid from the contract called, a farm's call too (the owner's decision
+  of 2026-12-30), the part up to what his wallets put into that contract,
+  and have not had back, is a Staking Withdrawal, and only the rest
+  Income. The sweep counts the deposits from the chain, never
   from the journal: tokens from all his wallets, PLS from the swept
   wallet alone, one count for each contract and token
   ([V2 Pools, Farms and Yields](docs/architecture.md#v2-pools-farms-and-yields)).

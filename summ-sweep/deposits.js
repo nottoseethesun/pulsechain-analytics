@@ -6,12 +6,14 @@
  *
  * What: by the owner's rule of 2026-12-30, what the owner's wallets put
  * into a contract comes back first. Of a token or PLS that a call the
- * object books as Income pays the wallet from the contract called, the
- * part up to what the owner's wallets have put into that contract, and not
- * had back, is a deposit handed back, booked as Staking Withdrawal, and
- * only the rest is Income (`summ-sweep/pool-roles.js`). Tokens are counted
- * from all the owner's wallets, from their Transfer logs with the
- * contract, in any year. PLS moves without a log, so it is counted from
+ * object books as Income pays the wallet from the contract called, a
+ * farm's call among them (the owner's decision of 2026-12-30), the part up
+ * to what the owner's wallets have put into that contract, and not had
+ * back, is a deposit handed back, booked as Staking Withdrawal, and only
+ * the rest is Income (`summ-sweep/pool-roles.js`). Tokens are counted from
+ * all the owner's wallets, from their moves with the contract, in Transfer
+ * or ERC20Transfer logs of an ERC-20's shape, in any year (`isErc20Move`,
+ * `wallet-history/transfers.js`). PLS moves without a log, so it is counted from
  * the swept wallet alone: the PLS it sent to the contract, and the PLS the
  * contract handed back to it, in the transactions it sent to the contract
  * (the owner's decision of 2026-12-30). What a router or another contract
@@ -177,8 +179,8 @@ function plsEvents(sent, flows, contracts) {
   for (const one of sent) {
     const contract = contracts.find((each) => sameAddress(each, one.to));
     const flow = flows.get(one.hash.toLowerCase());
-    if (contract === undefined || flow === undefined || !flow.succeeded)
-      continue;
+    if (contract === undefined || contract === null) continue;
+    if (flow === undefined || flow === null || !flow.succeeded) continue;
     const at = {
       contract,
       token: PLS,
@@ -313,13 +315,13 @@ export async function countDeposits(paced, reading) {
   const paidPls = [...contracts]
     .filter(([, one]) => one.paidPls)
     .map(([contract]) => contract);
-  if (paidPls.length > 0)
-    events.push(
-      ...(await walletPlsEvents(paced, {
-        ...reading,
-        contracts: paidPls,
-        made,
-      })),
-    );
+  if (paidPls.length > 0) {
+    const plsEvents = await walletPlsEvents(paced, {
+      ...reading,
+      contracts: paidPls,
+      made,
+    });
+    events.push(...plsEvents);
+  }
   return depositLedger(events);
 }

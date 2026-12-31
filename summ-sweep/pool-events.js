@@ -28,15 +28,17 @@
  * each. A Burn's receiver is the wallet, or a router that passes the
  * coins on, as one does that unwraps the pool's WPLS into PLS, so a
  * Burn's record also names the tokens the pool paid its receiver, from
- * the receipt's Transfer logs. The receipts are those the sweep read for
- * the wallet's history, so no endpoint is asked again.
+ * the receipt's moves of ERC-20 amounts, Transfers or ERC20Transfers
+ * (`isErc20Move`), as an ERC-404 token can log its amount in either. The
+ * receipts are those the sweep read for the wallet's history, so no
+ * endpoint is asked again.
  *
  * Fit: `summ-sweep/pool-roles.js` reads the events of each transaction
  * the wallet sent.
  */
 
 import { getAddress, id } from "ethers";
-import { TRANSFER_TOPIC } from "../wallet-history/transfers.js";
+import { isErc20Move } from "../wallet-history/transfers.js";
 import { sameAddress } from "../wallet-history/sent.js";
 
 /**
@@ -99,7 +101,8 @@ function wordsOf(data) {
  */
 function eventOf(log) {
   const shape = SHAPES.get(log.topics[0]);
-  if (shape === undefined || log.topics.length !== shape.topics) return null;
+  if (shape === undefined || shape === null) return null;
+  if (log.topics.length !== shape.topics) return null;
   const words = wordsOf(log.data);
   if (words === null || words.length !== shape.words) return null;
   return {
@@ -111,7 +114,8 @@ function eventOf(log) {
 }
 
 /**
- * The tokens of a receipt's Transfer logs from one address to another.
+ * The tokens of a receipt's moves of an ERC-20 amount, Transfers or
+ * ERC20Transfers, from one address to another.
  *
  * @param {object[]} logs - The receipt's logs
  * @param {string} from - The sender
@@ -121,7 +125,7 @@ function eventOf(log) {
 function tokensSent(logs, from, to) {
   const tokens = new Set();
   for (const log of logs) {
-    if (log.topics[0] !== TRANSFER_TOPIC || log.topics.length !== 3) continue;
+    if (!isErc20Move(log)) continue;
     if (!sameAddress(topicAddress(log.topics[1]), from)) continue;
     if (sameAddress(topicAddress(log.topics[2]), to))
       tokens.add(getAddress(log.address));

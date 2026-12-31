@@ -175,7 +175,9 @@ async function readBalance(provider, tokenName, address, blockNumber) {
 function dayStart(options) {
   const zone = daysTimeZone(
     options.timeZone,
-    options.timeZone === undefined ? readTopSettings().timeZone : undefined,
+    options.timeZone === undefined || options.timeZone === null
+      ? readTopSettings().timeZone
+      : undefined,
   );
   const start = dayStartSeconds(options.date, zone);
   console.log(
@@ -193,7 +195,10 @@ function dayStart(options) {
  * @throws {Error} When the top settings are refused, no time zone can be had for the date, or a read from the chain fails
  */
 async function printBalances(options) {
-  const start = options.block === undefined ? dayStart(options) : undefined;
+  const start =
+    options.block === undefined || options.block === null
+      ? dayStart(options)
+      : undefined;
   const provider = new ethers.JsonRpcProvider(options.rpc);
   try {
     const blockNumber =
