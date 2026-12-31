@@ -4,12 +4,15 @@
  * both for the folder of the shipped defaults and for the folder of the
  * user's own files, since each of the user's files there has the path its
  * shipped defaults have in the repo, with the stand-in chain of
- * `summ-sweep-case.js` and Summ's page written by `summ-pages.js`; and
+ * `summ-sweep-case.js` and Summ's page written by `summ-pages.js`;
  * `buggyCsvText`, a stand-in for the csv utility with a bug, which refuses
- * a row the rules pass.
+ * a row the rules pass; and `runPrinted`, which runs a command the sweep
+ * prints, with the node that runs the tests.
  * @module test/helpers/summ-sweep-command-run
  */
 
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { summCsvText } from "crypto-price-fetchers/summ-csv";
@@ -23,6 +26,23 @@ import {
   sweepChain,
   tempFolder,
 } from "./summ-sweep-case.js";
+
+/**
+ * Runs a command the sweep prints, `node <file> <arguments>`, with the
+ * node that runs the tests. Its words are read as the shell reads them:
+ * each in single quotes, with a quote in one written as `'\''`, or bare.
+ *
+ * @param {string} command - The command
+ * @returns {string} What it printed
+ */
+export function runPrinted(command) {
+  const words = [...command.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map(
+    ([, quoted, bare]) =>
+      typeof quoted === "string" ? quoted.replaceAll("'\\''", "'") : bare,
+  );
+  assert.equal(words[0], "node");
+  return execFileSync(process.execPath, words.slice(1), { encoding: "utf8" });
+}
 
 /**
  * A repo top in a temp folder, with the chain's facts in its shipped

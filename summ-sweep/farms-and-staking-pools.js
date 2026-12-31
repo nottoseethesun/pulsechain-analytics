@@ -131,9 +131,11 @@ export function callErrors(roles, questions) {
   };
   for (const found of roles.values())
     for (const [leg, one] of found)
-      if (one.call !== undefined) add(one.call, leg.hash, leg.timestamp);
+      if (one.call !== undefined && one.call !== null)
+        add(one.call, leg.hash, leg.timestamp);
   for (const one of questions)
-    if (one.call !== undefined) add(one.call, one.hash, one.timestamp);
+    if (one.call !== undefined && one.call !== null)
+      add(one.call, one.hash, one.timestamp);
   const firstOf = (entry) => Math.min(...entry.times.values());
   return [...calls.values()]
     .sort((a, b) => firstOf(a) - firstOf(b))

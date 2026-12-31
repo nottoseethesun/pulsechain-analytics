@@ -10,7 +10,11 @@
  * the cache keeps them in memory for one run, so the code that uses it
  * runs the same way, and a run with no folder reads the chain whole.
  *
- * How: each file is written whole, to a file beside it first, then
+ * How: each file's name leads with the chain's id, as every cache of
+ * chain data in LP Ranger leads its keys with the chain, since a wallet
+ * or a contract can sit at one address on two chains:
+ * `369-sent-<wallet>.json` holds the transactions a wallet sent on
+ * PulseChain. Each file is written whole, to a file beside it first, then
  * renamed over it, so a run stopped midway leaves the file as it was or
  * as it is, never half written. A bigint is written as `{"bigint":
  * "<digits>"}` and read back as a bigint. Each file holds the version of
@@ -93,28 +97,37 @@ export function cacheFolderRefusal(folder) {
 }
 
 /**
- * The cache, in a folder or in memory.
+ * The cache of one chain, in a folder or in memory.
  *
+ * @param {number} chainId - The chain's id, 369 for PulseChain, which
+ *   every name in the cache leads with, since a wallet or a contract can
+ *   sit at one address on two chains
  * @param {string} [folder] - The folder, made when the first file is
  *   written; none keeps the cache in memory, for one run
  * @returns {{read: function(string): *, write: function(string, *):
  *   void, folder: (string|null)}} `read`, which gives what was written
  *   under a name, or `undefined`, and `write`, which keeps a value under a
- *   name, each name a file's name without `.json`, of small letters,
- *   digits and dashes; and `folder`, or `null` in memory
- * @throws {Error} When a name holds anything else
+ *   name, each name of small letters, digits and dashes, kept in the file
+ *   of the chain's id, a dash and the name, with `.json`; and `folder`, or
+ *   `null` in memory
+ * @throws {Error} When the chain's id is not a whole number above 0, or a
+ *   name holds more than small letters, digits and dashes
  */
-export function chainCache(folder) {
+export function chainCache(chainId, folder) {
+  if (!Number.isInteger(chainId) || chainId < 1)
+    throw new Error(
+      `The cache needs the chain's id, a whole number above 0, not ${chainId}`,
+    );
   const memory = new Map();
   const checked = (name) => {
     if (!/^[a-z0-9-]+$/.test(name))
       throw new Error(
         `The cache's name ${name} holds more than small letters, digits and dashes`,
       );
-    return name;
+    return `${chainId}-${name}`;
   };
   const fileOf = (name) => path.join(folder, `${checked(name)}.json`);
-  if (folder === undefined)
+  if (folder === undefined || folder === null)
     return {
       read: (name) => memory.get(checked(name)),
       write: (name, value) => {

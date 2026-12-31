@@ -164,6 +164,9 @@ export const END_CALL = "0x343009a2";
 /** A made-up staking pool, whose stake's end pays its yield. */
 export const STAKER = "0x5555555555555555555555555555555555555555";
 
+/** The selector of a made-up staking pool's `stake(uint256)`. */
+export const STAKE_CALL = "0xa694fc3a";
+
 /** The selector of a farm's `withdraw(uint256,uint256)`. */
 export const WITHDRAW_CALL = "0x441a3e70";
 

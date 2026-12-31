@@ -8,17 +8,19 @@
  * category, each with the category to set (`summ-sweep/categories.js`),
  * the errors, each call that paid the wallet what the object does not
  * book, with its transactions, for the owner's log journal to be read for
- * (`summ-sweep/farms-and-staking-pools.js`), the legs and parts Summ lacks, the
- * questions for the owner, Summ's legs no chain leg matched, the tokens the bridge from
- * Ethereum brought the wallet, each paired with Summ's Bridge row of it
- * (`summ-sweep/bridges.js`), the rows entered by hand,
- * each with the transaction it stands for and each leg's Ignore In or
- * Ignore Out, the rows Summ marks with a
- * missing price, the rows with a leg Summ holds as the wrong one of two
- * tokens it prints alike, the rows whose legs of such tokens only Summ's
- * `inspect_transaction` can tell apart, and the problems, after the
- * wallet, its blocks and the start of the day of Summ's newest sync of
- * the wallet.
+ * (`summ-sweep/farms-and-staking-pools.js`), the legs and parts Summ
+ * lacks, the questions for the owner, Summ's legs no chain leg matched,
+ * the tokens Summ prints by a symbol the owner's list does not give them,
+ * each with the symbols to list for it (`suggestSymbols`,
+ * `summ-sweep/match.js`), the tokens the bridge from Ethereum brought the
+ * wallet, each paired with Summ's Bridge row of it
+ * (`summ-sweep/bridges.js`), the rows entered by hand, each with the
+ * transaction it stands for and each leg's Ignore In or Ignore Out, the
+ * rows Summ marks with a missing price, the rows with a leg Summ holds as
+ * the wrong one of the tokens it prints alike, the rows whose legs of such
+ * tokens only Summ's `inspect_transaction` can tell apart, and the
+ * problems, after the wallet, its blocks and the start of the day of
+ * Summ's newest sync of the wallet.
  *
  * How: a Summ leg is written as its row's ids and category, with its
  * amount and symbol as Summ prints them. A bridge is written as its leg's
@@ -69,7 +71,7 @@ function reportOf(result, range) {
   });
   return {
     ...range,
-    fixes: result.fixes.map(({ summLeg, leg: _leg, ...fix }) => ({
+    fixes: result.fixes.map(({ summLeg, leg: _leg, legs: _legs, ...fix }) => ({
       ...fix,
       summ: summ(summLeg),
     })),
@@ -85,6 +87,7 @@ function reportOf(result, range) {
       direction: leg.direction,
       ...summ(leg),
     })),
+    symbolSuggestions: result.symbolSuggestions,
     bridges: result.bridges.map(({ leg, summLeg }) => ({
       hash: leg.hash,
       timestamp: leg.timestamp,

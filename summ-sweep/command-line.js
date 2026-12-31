@@ -11,13 +11,13 @@
  * fix in Summ, the legs of V2 pools, farms and the calls the object of
  * farms and staking pools books that Summ books in the wrong category,
  * the errors, each call that paid the wallet what the object does not
- * book, the legs Summ lacks, the questions for the owner about the
- * legs no rule books, Summ's legs no leg matched, the bridges from
- * Ethereum paired with Summ's Bridge rows, the rows entered by hand,
- * the rows with a missing
- * price, the rows with a leg Summ holds as the wrong one of two tokens it
- * prints alike, those whose legs only `inspect_transaction` can tell
- * apart, and the problems found.
+ * book, the legs Summ lacks, the questions for the owner about the legs no
+ * rule books, Summ's legs no leg matched, the tokens Summ prints by a
+ * symbol the owner's `summSymbols` does not give them, the bridges from
+ * Ethereum paired with Summ's Bridge rows, the rows entered by hand, the
+ * rows with a missing price, the rows with a leg Summ holds as the wrong
+ * one of the tokens it prints alike, those whose legs only
+ * `inspect_transaction` can tell apart, and the problems found.
  *
  * How: each option is checked as it is parsed: the wallet is an address,
  * put in EIP-55's mixed case; each day is a real day, and the day of
@@ -82,8 +82,9 @@
  * warnings on stderr, each line in LP Ranger's colors of a warning when
  * stderr is a terminal (`printWarning`, `lib/terminal-colors.js`), so none
  * is missed among the lines of its progress: that the range's last day
- * ends after the chain's newest block, each problem the report lists, and
- * the steps after a refused row.
+ * ends after the chain's newest block, each problem the report lists,
+ * each error, each token Summ prints by a symbol `summSymbols` does not
+ * give it, with the entry to list, and the steps after a refused row.
  *
  * Fit: `bin/end-user/summ-sweep.js` runs `runSummSweep`. The tests
  * give it a stand-in chain, a temp folder of their own for the saved
@@ -116,6 +117,7 @@ import {
   errorLines,
   readFarmsAndStakingPools,
 } from "./farms-and-staking-pools.js";
+import { suggestionLines } from "./match.js";
 import { ownerLists } from "./owner-lists.js";
 import { progressLines } from "./progress.js";
 import { reportText } from "./report.js";
@@ -154,18 +156,18 @@ farms, and of calls --farms-and-staking-pools books, that Summ books in
 the wrong category, each with the category to set, the errors, each call
 that paid the wallet what --farms-and-staking-pools does not book, with
 its transactions, for the owner's log journal to be read for, the legs
-Summ lacks, the questions about the legs no rule books,
-Summ's legs no leg matched, the tokens the bridge from Ethereum brought the
-wallet, each paired with Summ's Bridge row of it, the rows entered by hand
-in Summ, each with the
+Summ lacks, the questions about the legs no rule books, Summ's legs no leg
+matched, the tokens Summ prints by a symbol summ-sweep/config.json's
+summSymbols does not give them, whose legs it holds under that symbol, the
+tokens the bridge from Ethereum brought the wallet, each paired with
+Summ's Bridge row of it, the rows entered by hand in Summ, each with the
 transaction it stands for, whose legs the csv holds instead, the rows Summ
-marks with a missing price, the
-rows with a leg Summ holds as the wrong one of two tokens it prints alike,
-the rows whose legs of such tokens only Summ's inspect_transaction can tell
-apart, and the problems found. A file already at --out or --report is
-refused before the chain is read, unless --replace is given, and a run
-with --replace that writes no csv removes the csv already at --out, which
-would hold rows of the run before.
+marks with a missing price, the rows with a leg Summ holds as the wrong
+one of the tokens it prints alike, the rows whose legs of such tokens only
+Summ's inspect_transaction can tell apart, and the problems found. A file
+already at --out or --report is refused before the chain is read, unless
+--replace is given, and a run with --replace that writes no csv removes
+the csv already at --out, which would hold rows of the run before.
 
 --farms-and-staking-pools names a json file of the object Claude builds
 from the owner's log journal: each contract, each of its calls by the
@@ -533,7 +535,7 @@ function writeFiles(result, options, context, { range, cutShort }) {
     flag: replace ? "w" : "wx",
   });
   say(
-    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.categoryFixes.length} legs of pools and farms Summ books in the wrong category, ${result.errors.length} calls not in farms-and-staking-pools, ${result.questions.length} questions, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
+    `Blocks ${range.fromBlock} to ${range.toBlock}: ${result.history.legs.length} legs, ${result.unmatched.length} legs and parts Summ lacks, ${result.fixes.length} splits to fix in Summ, ${result.categoryFixes.length} legs of pools and farms Summ books in the wrong category, ${result.errors.length} calls not in farms-and-staking-pools, ${result.questions.length} questions, ${result.symbolSuggestions.length} tokens Summ prints by a symbol summSymbols does not list, ${result.bridges.length} bridges from Ethereum paired with Summ's Bridge rows, ${result.missingPrices.length} rows with a missing price, ${result.tokenFixes.length} rows holding a leg as the wrong token, ${result.tokenUnsettled.length} rows to check with inspect_transaction, ${problems.length} problems.`,
   );
   const kept = {
     total: result.rows.length,
@@ -551,6 +553,8 @@ function writeFiles(result, options, context, { range, cutShort }) {
     warn(`Warning: ${one.hash ?? one.symbol}: ${one.problem}`);
   for (const one of result.errors)
     for (const line of errorLines(one)) warn(line);
+  for (const one of result.symbolSuggestions)
+    for (const line of suggestionLines(one)) warn(line);
   if (kept.refused === 0) return;
   const steps = finishSteps({
     saved,

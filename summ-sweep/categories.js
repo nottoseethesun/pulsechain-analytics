@@ -39,14 +39,19 @@ const IGNORED = new Set(["ignoreIn", "ignoreOut"]);
  * @param {Map<string, Map<object, object>>} roles - The roles of each
  *   transaction's legs, by hash, from `poolRoles`
  * @param {Map<object, object>} matches - Each leg matched, with Summ's leg
+ * @param {Set<object>} covered - Summ's legs that the splits' fixes set,
+ *   or that a split's problem holds (`stakeSplits`)
  * @returns {Map<object, Array<{leg: object, role: object}>>} The legs of
  *   each of Summ's legs
  */
-function heldWithRoles(roles, matches) {
+function heldWithRoles(roles, matches, covered) {
   const bySumm = new Map();
   for (const [leg, summLeg] of matches) {
+    // A split's fix sets every category of Summ's leg (`summ-sweep/splits.js`)
+    if (covered.has(summLeg)) continue;
     const found = roles.get(leg.hash)?.get(leg);
-    if (found === undefined || found.kind === "question") continue;
+    if (found === undefined || found === null || found.kind === "question")
+      continue;
     // A split leg's categories are set by its fix (`summ-sweep/splits.js`)
     if (found.kind === "split") continue;
     bySumm.set(summLeg, [...(bySumm.get(summLeg) ?? []), { leg, role: found }]);
@@ -64,6 +69,10 @@ function heldWithRoles(roles, matches) {
  *   (`summ-sweep/pool-roles.js`)
  * @param {Map<object, object>} found.matches - Each leg matched, with
  *   Summ's leg, from `matchLegs`
+ * @param {Set<object>} [found.covered] - Summ's legs that the splits of
+ *   payments part deposit handed back fix, or hold as a problem, from
+ *   `stakeSplits` (`summ-sweep/splits.js`), which the check leaves alone;
+ *   none by default
  * @returns {{categoryFixes: object[], problems: object[]}} The fixes, by
  *   time: each with its leg's `hash`, `timestamp`, `direction`, `token`,
  *   `amount`, the sum of the legs Summ's leg holds, and `decimals`; its
@@ -71,10 +80,10 @@ function heldWithRoles(roles, matches) {
  *   description a row of it would carry; and `summLeg`. And the problems:
  *   each of Summ's legs that holds legs of more than one role
  */
-export function checkCategories({ roles, matches }) {
+export function checkCategories({ roles, matches, covered = new Set() }) {
   const categoryFixes = [];
   const problems = [];
-  for (const [summLeg, held] of heldWithRoles(roles, matches)) {
+  for (const [summLeg, held] of heldWithRoles(roles, matches, covered)) {
     const [{ leg, role }] = held;
     const labels = [...new Set(held.map((one) => one.role.label))];
     if (labels.length > 1) {

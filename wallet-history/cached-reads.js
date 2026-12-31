@@ -55,7 +55,7 @@ export function joinSpans(spans) {
   const joined = [];
   for (const [low, high] of [...spans].sort((a, b) => a[0] - b[0])) {
     const last = joined.at(-1);
-    if (last !== undefined && low <= last[1] + 1)
+    if (Array.isArray(last) && low <= last[1] + 1)
       last[1] = Math.max(last[1], high);
     else joined.push([low, high]);
   }
@@ -112,7 +112,8 @@ export async function cachedSentTransactions(
   const found = new Map(keep);
   let { spans } = kept;
   for (const [low, high] of uncoveredSpans(spans, fromBlock, toBlock)) {
-    for (const one of await walletSentTransactions(paced, wallet, low, high)) {
+    const sent = await walletSentTransactions(paced, wallet, low, high);
+    for (const one of sent) {
       found.set(one.hash.toLowerCase(), one);
       if (one.blockNumber <= finalBlock) keep.set(one.hash.toLowerCase(), one);
     }

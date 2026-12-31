@@ -111,7 +111,9 @@ Two tools work out how much of a token one transaction sent a wallet:
 `fetch-amount-of-token-transferred.js`, with ethers, and the Sheets script
 `fetch-amount-of-token-transferred.gs`, in Apps Script, with `UrlFetchApp`
 and json-rpc. Both read the transaction's own receipt and add up the
-token's Transfer events to the wallet in it. A receipt holds that
+token's moves to the wallet in it, in Transfer events and in the
+ERC20Transfer events an ERC-404 token can log its amounts in
+([ERC-404 Tokens](engineering.md#erc-404-tokens)). A receipt holds that
 transaction's events alone, so another transaction in the same block never
 counts. And no archive node is needed, since no past balance is read. A
 read that fails throws, so a failure is never taken for an amount. Both
@@ -272,10 +274,14 @@ keeps:
 
 1. **Tokens, from the logs** (`transfers.js`). A token contract logs a
    Transfer event naming the sender and receiver of every move, and WPLS
-   logs a Deposit or Withdrawal when a wallet wraps or unwraps PLS.
-   `walletTransferLogs` searches for those that name the wallet, in spans
-   of blocks no wider than the endpoint takes (`blocks.js`). They include
-   transfers in transactions the wallet did not send, such as airdrops.
+   logs a Deposit or Withdrawal when a wallet wraps or unwraps PLS. An
+   ERC-404 token's contract can log its amounts in an ERC20Transfer
+   event instead, of the same shape as an ERC-20's Transfer
+   ([ERC-404 Tokens](engineering.md#erc-404-tokens)).
+   `walletTransferLogs` searches for those that name the wallet,
+   Transfers and ERC20Transfers in the same requests, in spans of blocks
+   no wider than the endpoint takes (`blocks.js`). They include transfers
+   in transactions the wallet did not send, such as airdrops.
 2. **The wallet's transactions, from its nonce** (`sent.js`). The count of
    transactions a wallet has sent rises with each one, whatever it does,
    so `walletSentTransactions` halves every span of blocks whose two ends
@@ -321,7 +327,11 @@ prints what they tell, at most once a minute
 A block never changes once the chain has made it final, so the reads
 that take longest can keep what they read in a local cache
 (`chain-cache.js`), a folder of json files, for a later run to read in
-place of the chain. `cachedSentTransactions` and `cachedCoinFlows`
+place of the chain. Each file's name leads with the chain's id, 369 for
+PulseChain, as each cache of chain data in LP Ranger leads its keys with
+the chain, since a wallet or a contract can sit at one address on two
+chains; [Where Its Files Are](../summ-sweep/README.md#where-its-files-are)
+lists the files. `cachedSentTransactions` and `cachedCoinFlows`
 (`cached-reads.js`) give a wallet's transactions and their PLS as
 `walletSentTransactions` and `ownCoinFlows` do, searching only the spans
 of blocks no file covers and tracing only the transactions no file
@@ -334,9 +344,11 @@ a file holds makes the next run read the chain again. With no folder,
 the cache keeps them in memory for one run. Through the same cache,
 `creationBlock` (`contract-history.js`) finds the block that made a
 contract, by halving the blocks up to one in which it holds code, some 25
-requests for its code at past blocks, and `contractTransfers` the
-Transfer logs of tokens between a contract and a set of wallets, either
-way, from a block on, which the Summ sweep counts the owner's deposits by
+requests for its code at past blocks, and `contractTransfers` the moves
+of tokens between a contract and a set of wallets, either way, from a
+block on, in Transfer or ERC20Transfer logs of an ERC-20's shape
+([ERC-404 Tokens](engineering.md#erc-404-tokens)), which the Summ sweep
+counts the owner's deposits by
 ([V2 Pools, Farms and Yields](#v2-pools-farms-and-yields)).
 
 `readReceipts` reads each receipt once, and `tokenFacts` asks each token's
@@ -554,18 +566,24 @@ history.
 
 ### Legs and the Match
 
-`legs.js` makes the chain's legs from the history's logs: a Transfer of a token, an NFT, such
-as a position's, as a leg of 1, and wrapping or unwrapping PLS as a leg of WPLS. A
-transfer from the wallet to itself is two legs, one out and one in. An
-ERC-20 Transfer has three topics, the event and the two addresses, and
-its amount as one 32-byte word of data; an NFT's has a fourth topic, the
-token's id, and its contract gives no decimals, as ERC-721 defines none.
-A four-topic Transfer whose contract gives
-decimals may be an ERC-20 that puts its amount in a topic, so it gives no
-leg, nor does a Transfer log of any other shape, as a contract that
-follows neither standard can emit: the sweep reports each among its
-problems, with its transaction and why, since the history then holds a
-move it cannot read. A Transfer of 0 tokens, or a wrap or unwrap of 0,
+`legs.js` makes the chain's legs from the history's logs: a Transfer of
+a token, or an ERC-404 token's ERC20Transfer, an NFT, such as a
+position's, as a leg of 1, and wrapping or unwrapping PLS as a leg of
+WPLS. A transfer from the wallet to itself is two legs, one out and one
+in. An ERC-20 Transfer has three topics, the event and the two
+addresses, and its amount as one 32-byte word of data, as an
+ERC20Transfer has; an NFT's has a fourth topic, the token's id, and its
+contract gives no decimals, as ERC-721 defines none. By the owner's rule
+of 2026-12-30, an ERC-404 token is read by its ERC-20 amounts, and the
+NFTs its own contract logs beside them are left out
+([ERC-404 Tokens](engineering.md#erc-404-tokens) says how the sweep
+tells them apart). Any other four-topic Transfer whose
+contract gives decimals may be an ERC-20 that puts its amount in a
+topic, so it gives no leg, nor does a log of a move of any other shape,
+as a contract that follows no standard can emit: the sweep reports each
+among its problems, with its transaction and why, since the history then
+holds a move it cannot read. A Transfer of 0
+tokens, or a wrap or unwrap of 0,
 moves nothing, so it gives no leg and nothing is reported: a transaction
 the wallet sent with no other leg is then one that moved no token, whose
 gas is a Fee row when Summ holds nothing of it, and one another wallet
@@ -617,15 +635,29 @@ token whose amount holds the leg's amount, one leg to one first, then the
 chain's legs of one token added up against one Summ leg. An NFT is a leg
 of 1: Summ prints one NFT's quantity as 1 or as 0, either of which
 matches it, and the NFTs of one collection that a transaction moved as
-one amount, their count, which their legs match once added up. A token
-is known in Summ by its contract's symbol in capitals, or, where Summ's
-symbol for it differs, by the symbols the owner's settings list for it.
-A token whose contract gave no decimals matches nothing, since its
-amount cannot be read as a figure, and neither does one whose contract
-gave no symbol and that the settings leave out. What is left on each
-side is a gap: a chain leg Summ lacks, or a Summ leg the chain does not
-show, but for a bridge from Ethereum, whose two sides, under two hashes,
-the sweep pairs ([Bridges from Ethereum](#bridges-from-ethereum)).
+one amount, their count, which their legs match once added up. Summ can
+print an NFT's id after its collection's symbol, as `BADGE #5`, and an id
+after an ERC-404 token's symbol too. By the owner's rule of 2026-12-30,
+the id is no part of the symbol: an NFT's leg matches only Summ's leg of
+its own id, when Summ prints one, and an ERC-404 token's leg is matched
+by its amount alone
+([How They Match Summ](engineering.md#how-they-match-summ)). A token is known in
+Summ by its contract's symbol in capitals, or, where Summ's symbol for
+it differs, by the symbols the owner's settings list for it. A token
+whose contract gave no decimals matches nothing, since its amount cannot
+be read as a figure, and neither does one whose contract gave no symbol
+and that the settings leave out. What is left on each side is a gap: a
+chain leg Summ lacks, or a Summ leg the chain does not show, but for a
+bridge from Ethereum, whose two sides, under two hashes, the sweep pairs
+([Bridges from Ethereum](#bridges-from-ethereum)), and for a token Summ
+prints by a symbol the settings do not give it. The legs then left on
+both sides are matched once more, as the match pairs them, but with
+Summ's legs of a symbol not among the token's (`suggestSymbols`): a
+chain leg so matched is one Summ holds by another symbol, so it gets no
+row, and the report lists its token as a likely entry for the settings,
+with the symbols to list for it, which the owner decides. NFTs and PLS
+are not matched so, since an amount of one, or a payment of PLS, is no
+evidence that two legs are the same.
 
 #### Amounts as Summ Prints Them
 
@@ -863,11 +895,16 @@ owner's rule of 2026-12-30). Of what a call the object books as Income
 paid the wallet from the contract called, the part up to what the
 owner's wallets have put into that contract, and not had back, is a
 deposit handed back, a Staking Withdrawal, and only the rest is Income.
+The rule holds for a farm's call too (the owner's decision of
+2026-12-30), so the count decides what a farm pays in a call booked as
+Income, not the farm's Withdraw events (step 2 below).
 `deposits.js` counts it from the chain, never from the journal, for each
 contract a call booked as Income paid the wallet from in the range, from
 the block that made the contract (`creationBlock`). Tokens are counted
 from every one of the owner's wallets, the swept one and those of his
-settings, by their Transfer logs with the contract (`contractTransfers`).
+settings, by their moves with the contract, in Transfer or ERC20Transfer
+logs of an ERC-20's shape (`contractTransfers`;
+[ERC-404 Tokens](engineering.md#erc-404-tokens)).
 PLS moves without a log, so it is counted from the swept wallet alone,
 from the transactions it sent the contract: the PLS each sent, and the
 PLS the contract handed back in each (the owner's decision of
@@ -889,8 +926,16 @@ split (`splits.js`), as a 9mm V3 position's coin is
 handed back in place of the principal, and Staking Withdrawal in place of
 Remove liquidity: Summ holding the whole payment on one leg, the leg is a
 fix, to be set to the part handed back, as Staking Withdrawal, and the
-rest is an income row; Summ holding neither part, both are rows. Each fix
-names the category its principal is set to (`principalCategory`).
+rest is an income row; Summ holding neither part, both are rows. Summ's
+one leg can hold the sum of more than one of the call's legs, as of a
+payment made in two transfers of one token: the fix is then of Summ's
+whole leg (`stakeSplits`), set to all that its legs hand back, and the
+income row holds the rest, so that the two together hold all the call
+paid. A leg of Summ's that holds a payment all of which hands back the
+deposits, beside one of Income, is fixed the same way, and one that
+holds a payment part deposit handed back beside a leg of another kind
+is a problem, with no fix. Each fix names the category its principal is
+set to (`principalCategory`).
 
 1. `pool-events.js` reads the events of V2 pools and farms from the
    receipt of each transaction the wallet sent, a receipt the history
@@ -924,7 +969,18 @@ names the category its principal is set to (`principalCategory`).
    When no leg in holds a
    withdrawal's amount, as when a farm keeps a fee of it, the withdrawal
    cannot be told from the rewards, so each leg in from the farm is a
-   question. The PLS a router wraps for a deposit, or unwraps and pays out
+   question. But when the object books the farm's call as Income, each
+   leg in from the farm is booked by the count of what the owner's
+   wallets put into it, which comes back first, as a call's legs are
+   (below), the legs that hold its withdrawals taking the count before
+   its other legs, as a farm can pay its rewards of the token staked
+   before the stake, and none is a question: a leg that holds a
+   withdrawal's amount, all of which the count hands back, is a Staking
+   Withdrawal from the farm's pool, as its Withdraw states,
+   and one of which the count hands back less is booked by the count,
+   with a problem that says so, since what came back before counts first,
+   and a stake a router or a wallet outside the owner's settings put in is
+   not counted. The PLS a router wraps for a deposit, or unwraps and pays out
    for a withdrawal, and any PLS a farm pays in a call the object does not
    book, moves without a log, so the rows give its amount in their
    descriptions, and the csv holds no row for it; the PLS of a call the
@@ -944,8 +1000,9 @@ names the category its principal is set to (`principalCategory`).
    fix (`categoryFixes`), with the category to set, which Claude makes
    through Summ's connector, on the owner's yes. A leg Summ ignores, as
    Ignore In or Ignore Out, is left alone, as ignoring a leg is the
-   owner's choice, and so is a leg the sweep asks about, or splits, whose
-   fix sets its category. One of Summ's
+   owner's choice, and so is a leg the sweep asks about, and each of
+   Summ's legs that a split's fix sets, or a split's problem holds
+   (`stakeSplits`). One of Summ's
    legs that holds the sum of legs of two roles, which no one category
    books, is reported as a problem.
 
@@ -1139,7 +1196,13 @@ wallets' history, so the folder is kept out of any repo:
   contract, the call's selector and the hashes of its transactions, by
   time; the legs and parts Summ lacks; the
   questions, each with its legs and the reason no rule books them; Summ's
-  legs no chain leg matched; the bridges from Ethereum (`bridges`), each
+  legs no chain leg matched; the tokens Summ prints by a symbol the
+  owner's settings do not give them (`symbolSuggestions`), each with its
+  contract (`token`), its contract's symbol or null (`symbol`), the
+  symbols Summ printed it by (`printedAs`), the symbols to list for it in
+  `summSymbols` (`summSymbols`) and the hashes of its transactions, by
+  time ([Legs and the Match](#legs-and-the-match)); the bridges from
+  Ethereum (`bridges`), each
   a token the bridge brought the wallet, with its hash, time, token,
   amount and decimals, and the hash, time and leg of the Bridge row it
   pairs with ([Bridges from Ethereum](#bridges-from-ethereum)); the rows
@@ -1148,7 +1211,7 @@ wallets' history, so the folder is kept out of any repo:
   Ignore In or Ignore Out ([Legs and the Match](#legs-and-the-match));
   the rows with a missing price
   (`missingPrices`), each with the leg most likely unpriced; the rows
-  with a leg Summ holds as the wrong one of two tokens it prints alike
+  with a leg Summ holds as the wrong one of the tokens it prints alike
   (`tokenFixes`), and those whose legs only `inspect_transaction` can
   tell apart (`tokenUnsettled`), each with its legs, the tokens the chain
   moved and the tokens whose pages hold it; the problems, each with its
@@ -1186,8 +1249,11 @@ page leaves both files unwritten. Once the report is written, the run
 prints a summary of what it found and where it saved the rows, then its
 warnings on stderr, so none is missed among the lines of its progress:
 that the range's last day ends after the chain's newest block, when it
-does; each of the report's problems, a line of its own; and, when the
-utility refused a row, the steps that follow. Each line of a warning is
+does; each of the report's problems, a line of its own; each of its
+errors, and each token Summ prints by a symbol the owner's settings do
+not give it, with the entry to list, each followed by the hashes of its
+transactions; and, when the utility refused a row, the steps that
+follow. Each line of a warning is
 in bold Black on Road Sign Yellow, LP Ranger's colors of a warning, when
 stderr is a terminal, and plain when it goes to a file or a pipe
 (`printWarning`, `lib/terminal-colors.js`,

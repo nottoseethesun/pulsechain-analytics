@@ -26,6 +26,7 @@ import {
   buggyCsvText,
   repo,
   runOn,
+  runPrinted,
 } from "./helpers/summ-sweep-command-run.js";
 import { removeTempFolders } from "./helpers/summ-sweep-case.js";
 
@@ -40,22 +41,6 @@ after(removeTempFolders);
 function savedOf(out) {
   const [, saved] = /^Saved the rows to (.+rows\.json), /m.exec(out);
   return saved;
-}
-
-/**
- * Runs a command the run printed, `node <file> <arguments>`, each word
- * in single quotes, with the node that runs the tests.
- *
- * @param {string} command - The command
- * @returns {string} What it printed
- */
-function runPrinted(command) {
-  const words = [...command.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map(
-    ([, quoted, bare]) =>
-      quoted === undefined ? bare : quoted.replaceAll("'\\''", "'"),
-  );
-  assert.equal(words[0], "node");
-  return execFileSync(process.execPath, words.slice(1), { encoding: "utf8" });
 }
 
 describe("the work of a long run, kept", () => {

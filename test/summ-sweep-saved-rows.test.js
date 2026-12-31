@@ -12,7 +12,6 @@
 
 import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -35,6 +34,7 @@ import {
   removeTempFolders,
   tempFolder,
 } from "./helpers/summ-sweep-case.js";
+import { runPrinted } from "./helpers/summ-sweep-command-run.js";
 
 after(removeTempFolders);
 
@@ -72,33 +72,6 @@ function folderWithTemplate() {
   return { top, template };
 }
 
-/**
- * The words of a command, as the shell reads them: each in single
- * quotes, with a quote in one written as `'\''`, or bare.
- *
- * @param {string} command - The command
- * @returns {string[]} Its words
- */
-function wordsOf(command) {
-  return [...command.matchAll(/'((?:[^']|'\\'')*)'|(\S+)/g)].map(
-    ([, quoted, bare]) =>
-      quoted === undefined ? bare : quoted.replaceAll("'\\''", "'"),
-  );
-}
-
-/**
- * Runs a command that `finishSteps` gives as `node <file> <arguments>`,
- * with the node that runs the tests.
- *
- * @param {string} command - The command
- * @returns {string} What it printed
- */
-function runNodeCommand(command) {
-  const [node, ...rest] = wordsOf(command);
-  assert.equal(node, "node");
-  return execFileSync(process.execPath, rest, { encoding: "utf8" });
-}
-
 describe("saveRows", () => {
   it("saves the rows in a folder of their own in the temp folder, readable by the user alone, in the form the csv utility's command reads", () => {
     const { top, template } = folderWithTemplate();
@@ -107,7 +80,7 @@ describe("saveRows", () => {
 
     const saved = saveRows(rows, top);
     const steps = finishSteps({ saved, refused: 0, total: 2, template, out });
-    const printed = runNodeCommand(steps.lines[1]);
+    const printed = runPrinted(steps.lines[1]);
 
     assert.equal(path.dirname(path.dirname(saved)), top);
     assert.match(path.basename(path.dirname(saved)), /^summ-sweep-/);
@@ -199,7 +172,7 @@ describe("finishSteps", () => {
 
     const kept = JSON.parse(fs.readFileSync(saved, "utf8"));
     fs.writeFileSync(saved, JSON.stringify([kept[0], kept[2]]));
-    runNodeCommand(steps.lines[1]);
+    runPrinted(steps.lines[1]);
 
     assert.equal(
       fs.readFileSync(out, "utf8"),

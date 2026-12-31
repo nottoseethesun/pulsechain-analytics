@@ -92,7 +92,8 @@ before(() => {
 
 after(() => {
   removeTempFolders();
-  if (folder !== undefined) fs.rmSync(folder, { recursive: true, force: true });
+  if (typeof folder === "string")
+    fs.rmSync(folder, { recursive: true, force: true });
 });
 
 describe("the Summ sweep at a terminal", () => {

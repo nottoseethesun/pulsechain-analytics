@@ -20,9 +20,11 @@
  * transaction in the same block: the wallet's balance at the block shows
  * it, and this transaction's receipt does not.
  * `extraTransfers` are more Transfer events in this transaction's receipt:
- * of the token to the wallet, which its balance shows too, or of another
- * token, to another address, or an NFT's Transfer from the token's address,
- * which the wallet's balance of the token does not show. `fail` names one
+ * of the token to the wallet, which its balance shows too, logged as a
+ * Transfer or as an ERC20Transfer, as an ERC-404 token can log its
+ * amounts, or of another token, to another address, or an NFT's Transfer
+ * from the token's address, which the wallet's balance of the token does
+ * not show. `fail` names one
  * read the endpoint answers with a json-rpc error, as a busy endpoint does:
  * `'receipt'`, `'decimals'`, or `'before'`, the wallet's balance before the
  * block; or `'no-receipt'`, which answers the receipt with null, as an
@@ -48,6 +50,9 @@ const DECIMALS_SELECTOR = "0x313ce567";
 // keccak256 of "Transfer(address,address,uint256)": the ERC-20 Transfer event's first topic.
 const TRANSFER_TOPIC =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+// keccak256 of "ERC20Transfer(address,address,uint256)": the first topic of the event of a Transfer's shape that an ERC-404 token can log its amounts in.
+const ERC20_TRANSFER_TOPIC =
+  "0xe59fdd36d0d223c0c7d996db7ad796880f45e1936cb0bb7ac102e7082e031487";
 
 const quantity = (n) => "0x" + n.toString(16);
 /** A transaction hash as a node takes it: 0x and 64 hex digits, in either case. */
@@ -64,14 +69,19 @@ const addressWord = (address) =>
  * @param {string} [transfer.to=WALLET] - Who receives
  * @param {bigint} transfer.amount - Whole tokens sent; for an NFT, the token id
  * @param {boolean} [transfer.nft=false] - Whether it is an NFT's Transfer, with the token id indexed and no data
+ * @param {boolean} [transfer.erc20Transfer=false] - Whether it is logged as an ERC20Transfer in place of a Transfer
  * @param {number} index - Its place among the receipt's logs
  * @returns {Object} The log, as an endpoint gives it
  */
 function transferLog(
-  { token = TOKEN, to = WALLET, amount, nft = false },
+  { token = TOKEN, to = WALLET, amount, nft = false, erc20Transfer = false },
   index,
 ) {
-  const topics = [TRANSFER_TOPIC, addressWord(SENDER), addressWord(to)];
+  const topics = [
+    erc20Transfer ? ERC20_TRANSFER_TOPIC : TRANSFER_TOPIC,
+    addressWord(SENDER),
+    addressWord(to),
+  ];
   if (nft) topics.push(word(amount));
   return {
     address: token,

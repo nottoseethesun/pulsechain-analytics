@@ -281,6 +281,16 @@ party's.
   its id. Its standard, **ERC-721**, gives it no decimals. Its contract
   logs a Transfer event too, and an Approval event, each with the id as a
   third indexed value, the log's fourth topic.
+- **ERC-404**: a kind of ERC-20 that also gives a wallet an NFT for each
+  whole token it holds: each time the wallet's balance passes a whole
+  number of tokens, up or down, the wallet gets an NFT or loses one. Its
+  contract gives decimals, and logs the ERC-20 amount of each move,
+  either in an ERC-20's Transfer or in an **ERC20Transfer** event of the
+  same shape, and an NFT's Transfer is logged for each NFT that moves.
+  ERC-404 is no standard Ethereum adopted, so each design's own code says
+  which events it logs, and from which contract.
+  [ERC-404 Tokens](engineering.md#erc-404-tokens) says how the Summ sweep,
+  and the tools that give the amount a transaction sent, read them.
 - **Bridge**: contracts on two chains that carry a token from one to the
   other. PulseChain's bridge from Ethereum holds the token sent to it on
   Ethereum, and on PulseChain its **mediator**, the contract that keeps

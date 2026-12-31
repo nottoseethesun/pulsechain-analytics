@@ -366,7 +366,7 @@ export function ratioRows(dataA, dataB, interval) {
 
   for (const { timestamp, close: pA } of dataA) {
     const pB = closesB.get(timestamp);
-    if (pB === undefined || !(pA > 0 && pB > 0)) continue;
+    if (pB === undefined || pB === null || !(pA > 0 && pB > 0)) continue;
     const ratio = pA / pB;
     ratios.push(ratio);
     timestamps.push(timestamp);

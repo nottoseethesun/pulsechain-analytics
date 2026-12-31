@@ -6,20 +6,24 @@
  *
  * What: `creationBlock` finds the first block in which a contract holds
  * code, the block of the transaction that made it, and
- * `contractTransfers` every Transfer log of a token sent from one of a set
- * of wallets to the contract, or from the contract to one of them, from a
- * block on. Each keeps what it read of final blocks, those at or below
+ * `contractTransfers` every move of a token's ERC-20 amount, a Transfer or
+ * an ERC20Transfer, from one of a set of wallets to the contract, or from
+ * the contract to one of them, from a block on. Each keeps what it read of final blocks, those at or below
  * `finalBlock`, in the cache (`wallet-history/chain-cache.js`).
  *
  * How: a contract holds code from the block that made it on, so halving
  * the blocks up to one in which it holds code finds that block in about 25
  * requests, each asking for its code at the end of a past block, which an
- * endpoint that keeps past state answers. The Transfer logs are searched
- * in spans of `spanBlocks`, two searches a span, one with the wallets as
- * the sender and the contract as the receiver, one the other way round.
- * The cache keeps them with the spans searched and the wallets searched
- * for, and a change in the wallets makes the search start over. A Transfer
- * log of four topics, an NFT's, is left out, as only tokens are counted.
+ * endpoint that keeps past state answers. The logs of both events are
+ * searched in spans of `spanBlocks`, two searches a span, one with the
+ * wallets as the sender and the contract as the receiver, one the other
+ * way round. The cache keeps the moves with the spans searched and the
+ * wallets searched for, and a change in the wallets makes the search start
+ * over. Only a log in an ERC-20 move's shape is kept (`isErc20Move`), as
+ * only tokens' amounts are counted: an NFT's Transfer of four topics is
+ * left out, an ERC-404 token's among them, and so is a log of another
+ * shape, which the sweep's legs report when it names the swept wallet in
+ * the range (`summ-sweep/legs.js`).
  *
  * Fit: `summ-sweep/deposits.js` counts with them what the owner's wallets
  * put into each contract whose call the object of farms and staking pools
@@ -29,7 +33,7 @@
 import { getAddress } from "ethers";
 import { spansOf } from "./blocks.js";
 import { byKeys, joinSpans, uncoveredSpans } from "./cached-reads.js";
-import { TRANSFER_TOPIC, addressTopic } from "./transfers.js";
+import { MOVE_TOPICS, addressTopic, isErc20Move } from "./transfers.js";
 
 /**
  * The first block in which a contract holds code.
@@ -52,7 +56,7 @@ export async function creationBlock(
 ) {
   const name = `made-${address.toLowerCase()}`;
   const kept = cache.read(name);
-  if (kept !== undefined) return kept.block;
+  if (kept !== undefined && kept !== null) return kept.block;
   const holdsCode = async (block) =>
     (await paced.ask("getCode", address, block)) !== "0x";
   if (!(await holdsCode(heldAt)))
@@ -71,7 +75,8 @@ export async function creationBlock(
 }
 
 /**
- * A Transfer log of a token, with what a deposit's count needs.
+ * A log of a move of a token's ERC-20 amount, with what a deposit's count
+ * needs.
  *
  * @param {object} log - The log, as ethers gives it
  * @returns {object} `hash`, in lower case; `blockNumber`; `index`, its
@@ -92,9 +97,9 @@ function transferOf(log) {
 }
 
 /**
- * Every token transfer between a contract and a set of wallets, either
- * way, in a range of blocks, searched only where the cache does not cover
- * the range.
+ * Every move of a token's ERC-20 amount between a contract and a set of
+ * wallets, either way, in a range of blocks, a Transfer or an
+ * ERC20Transfer, searched only where the cache does not cover the range.
  *
  * @param {{askAll: function}} paced - The paced provider
  * @param {object} cache - The cache, from `chainCache`
@@ -136,11 +141,11 @@ export async function contractTransfers(
   for (const [low, high] of uncoveredSpans(spans, fromBlock, toBlock)) {
     for (const span of spansOf(low, high, spanBlocks)) {
       const answers = await paced.askAll("getLogs", [
-        [{ ...span, topics: [TRANSFER_TOPIC, walletTopics, contractTopic] }],
-        [{ ...span, topics: [TRANSFER_TOPIC, contractTopic, walletTopics] }],
+        [{ ...span, topics: [MOVE_TOPICS, walletTopics, contractTopic] }],
+        [{ ...span, topics: [MOVE_TOPICS, contractTopic, walletTopics] }],
       ]);
       for (const log of answers.flat()) {
-        if (log.topics.length !== 3) continue;
+        if (!isErc20Move(log)) continue;
         const one = transferOf(log);
         found.set(keyOf(one), one);
         if (one.blockNumber <= finalBlock) keep.set(keyOf(one), one);

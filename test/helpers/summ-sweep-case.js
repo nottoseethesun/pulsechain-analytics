@@ -21,15 +21,22 @@
  * reading holds it to the events' signatures. The temp folders the tests
  * make are listed here, so a test file removes them once its tests end.
  *
- * Fit: `test/summ-sweep.test.js`, `test/summ-sweep-splits.test.js`,
- * `test/summ-sweep-positions.test.js`, `test/summ-sweep-run.test.js`,
- * `test/summ-sweep-command.test.js`,
- * `test/summ-sweep-command-range.test.js`,
- * `test/summ-sweep-checks.test.js`, `test/summ-sweep-by-hand.test.js` and
- * `test/summ-sweep-zero-transfers.test.js` use it; `test/helpers/summ-gaps.js`
- * takes its wallets, tokens and hashes, and
+ * Fit: these tests import from it what they need: of the Summ sweep,
+ * `test/summ-sweep.test.js` and the files `test/summ-sweep-bridges`,
+ * `-by-hand`, `-categories`, `-checks`, `-command`, `-command-range`,
+ * `-deposits`, `-erc404`, `-keep-work`, `-positions`, `-run`,
+ * `-saved-rows`, `-splits`, `-symbols` and `-zero-transfers`, each
+ * `.test.js`; and `test/summ-link.test.js`, `test/summ-pages.test.js`,
+ * `test/summ-page-sets.test.js`, `test/wallet-history-cache.test.js` and
+ * `test/warnings-at-a-terminal.test.js`. `test/helpers/summ-gaps.js`
+ * takes its wallets, tokens and hashes, `test/helpers/summ-pages-case.js`
+ * its wallets, hashes and temp folders, and
  * `test/helpers/summ-sweep-command-run.js` its chain, records, rows and
- * temp folders.
+ * temp folders. One of Summ's rows (`summRow`) and one of the chain's legs
+ * (`leg`) are built here with the values a test sets, for the tests of
+ * the categories, the deposits, ERC-404 tokens and the symbols;
+ * `test/summ-sweep.test.js` keeps builders of its own, whose row and leg
+ * share one hash.
  */
 
 import fs from "node:fs";
@@ -76,6 +83,7 @@ export const MEDIATOR = getAddress(`0x${"b4".repeat(20)}`);
 
 /** The chain's facts the sweep's tests give it. */
 export const CHAIN = Object.freeze({
+  chainId: 369,
   wrappedCoin: WPLS,
   positionManager: PM,
   bridgeMediator: MEDIATOR,
@@ -324,6 +332,57 @@ export function summRows() {
       warnings: [],
     },
   ];
+}
+
+/**
+ * One of Summ's rows, as `parseSummResults` reads it: by default a trade
+ * of the wallet's in `hashOf(2)`, with no amounts.
+ *
+ * @param {object} changes - The values to set
+ * @returns {object} The row
+ */
+export function summRow(changes) {
+  const side = { name: "x", address: WALLET };
+  return {
+    actionId: "a2",
+    transactionIds: ["t3", "t4"],
+    hash: hashOf(2),
+    timestamp: 1_700_000_200,
+    category: "trade",
+    type: "trade",
+    heading: "trade",
+    from: side,
+    to: side,
+    incoming: [],
+    outgoing: [],
+    incomingValue: null,
+    outgoingValue: null,
+    warnings: [],
+    ...changes,
+  };
+}
+
+/**
+ * A leg of the wallet's, as `tokenLegs` gives it: by default 1 HEX in, in
+ * `hashOf(1)`, from the pool.
+ *
+ * @param {object} changes - The values to set
+ * @returns {object} The leg
+ */
+export function leg(changes) {
+  return {
+    hash: hashOf(1),
+    blockNumber: 10,
+    timestamp: 1_700_000_100,
+    logIndex: 0,
+    direction: "in",
+    token: HEX,
+    symbol: "HEX",
+    decimals: 8,
+    amount: ONE,
+    counterparty: POOL,
+    ...changes,
+  };
 }
 
 /*-

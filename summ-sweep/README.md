@@ -15,6 +15,7 @@ IMPORTANT: Use at your own risk as defined in the included file, `../LICENSE`.
 
 - [Run](#run)
   - [Usage of summ-sweep.js](#usage-of-summ-sweepjs)
+- [Where Its Files Are](#where-its-files-are)
 - [Rows the Csv Utility Refuses](#rows-the-csv-utility-refuses)
 
 ## Run
@@ -116,6 +117,21 @@ list under it, such as a distributor's token that calls itself HEX, for
 you to list it there and give its pages
 ([Tokens Summ Prints Alike](../docs/architecture.md#tokens-summ-prints-alike)).
 
+Summ can also print a token by a symbol of its own, which neither the
+token's contract nor `summSymbols` gives it. The sweep then matches the
+token's legs left over with Summ's legs left over of such a symbol, by
+their amounts, books no row for them, and lists the token in the report
+(`symbolSuggestions`), with the entry to list for it in `summSymbols`,
+which the run prints as a warning too; once you list it there, its legs
+match without the warning. Summ can print one NFT's id after its
+collection's symbol, as `BADGE #5`: the sweep reads the symbol without
+the id, and matches an NFT's leg only with Summ's leg of its own id
+([Legs and the Match](../docs/architecture.md#legs-and-the-match)). An
+ERC-404 token, an ERC-20 that also gives a wallet an NFT for each whole
+token it holds, is read by its ERC-20 amounts, and the NFTs its own
+contract logs are left out
+([ERC-404 Tokens](../docs/engineering.md#erc-404-tokens)).
+
 Summ holds a bridge from Ethereum as one Bridge row, under the hash of
 the transaction on Ethereum, while the token reaches the wallet on
 PulseChain in a transaction of the bridge's, under another hash. The
@@ -133,13 +149,17 @@ a warning too. The PLS a call the object books sent and received is
 checked against Summ's PLS of it, leaving out the gas, which Summ's pages
 print as PLS sent when Summ holds nothing else of the transaction. What your wallets put into a contract
 comes back first: of what a call the object books as Income paid from
-the contract called, the part up to what your wallets put into that
-contract and have not had back is a Staking Withdrawal, and only the
-rest Income. The sweep counts it from the chain, the tokens of the wallet
-and of your `ownWallets`, and the PLS of the wallet, from the block that
-made the contract; a payment of both that Summ holds whole on one leg is
-among the fixes, to be set to the part handed back, and the rest is an
-income row in the csv
+the contract called, a farm's call among them, the part up to what your
+wallets put into that contract and have not had back is a Staking
+Withdrawal, and only the rest Income. The sweep counts it from the chain,
+the tokens of the wallet and of your `ownWallets`, and the PLS of the
+wallet, from the block that made the contract; a payment of both that
+Summ holds whole on one leg, even added up with the call's other
+payments, is among the fixes, to be set to all that is handed back, and
+the rest is an income row in the csv. A farm's withdrawal of which the
+count hands back less than the farm's own record states is among the
+problems: a stake a router, or a wallet not in your `ownWallets`, put in
+is not counted
 ([V2 Pools, Farms and Yields](../docs/architecture.md#v2-pools-farms-and-yields)).
 
 `--cache` names a folder in which the sweep keeps what it reads of
@@ -171,8 +191,10 @@ folder, and says where; the file stays until the computer clears that
 folder, as many Linux systems do at each start. As it ends, it prints
 its warnings, each line in bold Black on Road Sign Yellow, LP Ranger's
 colors of a warning, when its output goes to a terminal: that the last
-day ends after the chain's newest block, when it does, each problem the
-report lists, and the steps after a refused row.
+day ends after the chain's newest block, when it does, each problem and
+each error the report lists, each token Summ prints by a symbol your
+`summSymbols` does not give it, with the entry to list for it, and the
+steps after a refused row.
 
 When crypto-price-fetchers' csv utility refuses a row, the sweep writes
 the report but no csv, and prints the steps that write the csv from the
@@ -205,6 +227,33 @@ npm run summ-sweep -- --wallet <wallet> --start-date 2026-11-01 --end-date 2026-
 ```
 
 [The Summ Sweep](../docs/architecture.md#the-summ-sweep) explains its rules.
+
+## Where Its Files Are
+
+Every file the sweep reads or writes, where the examples keep it, and
+the option that names it. The folder of your own files is
+`pulsechain-analytics/` in `~/.config`, or in the folder
+`XDG_CONFIG_HOME` names ([Configure](../README.md#configure)). A path in
+a clone, such as `summ-sweep/input/`, is under the repo's top folder;
+installed from npm, the sweep takes each file the options name from the
+folder it runs in.
+
+| File | Where the examples keep it | Named by | What it holds |
+| --- | --- | --- | --- |
+| Your settings | `summ-sweep/config.json` in the folder of your own files | no option: the sweep reads it there | Your own wallets, your spam and income tokens, and each token's symbols in Summ and in a csv ([Configure](../README.md#configure)) |
+| The object of farms and staking pools | `summ-sweep/farms-and-staking-pools.json` in the folder of your own files | `--farms-and-staking-pools` | The booking, `income` or `createdProperty`, of what each call of a farm, a staking pool or a mint pays the wallet, by contract, then by the selector of the call's function ([V2 Pools, Farms and Yields](../docs/architecture.md#v2-pools-farms-and-yields)) |
+| Summ's saved pages | `summ-sweep/input/` | `--summ-results`, and `--summ-token-results` for a token's own | Summ's rows of the wallet over the days swept, one page to a file ([What the Sweep Reads](../docs/architecture.md#what-the-sweep-reads)) |
+| The cache | `~/.cache/pulsechain-analytics/summ-sweep/` | `--cache` | What the sweep read of final blocks, a json file for each thing kept, each name led by the chain's id, 369 for PulseChain, with addresses in small letters: `369-sent-<wallet>.json`, the transactions the wallet sent; `369-flows-<wallet>.json`, the PLS each of them moved; and, for each contract whose call the object books as Income, `369-made-<contract>.json`, the block that made it, and `369-transfers-<contract>.json`, its token transfers with your wallets ([A Wallet's History](../docs/architecture.md#a-wallets-history)) |
+| The csv | `summ-sweep/output/csv/` | `--out` | The rows for what Summ lacks, for you to import ([What the Sweep Writes](../docs/architecture.md#what-the-sweep-writes)) |
+| The report | `summ-sweep/output/json/` | `--report` | What to fix in Summ, the questions and the problems ([What the Sweep Writes](../docs/architecture.md#what-the-sweep-writes)) |
+| The saved rows | `rows.json`, in a folder of its own in the system's temp folder, such as `/tmp/summ-sweep-Ab12Cd/` | no option: the run says where | The csv's rows, from which the csv utility writes the csv without a new sweep ([Rows the Csv Utility Refuses](#rows-the-csv-utility-refuses)) |
+
+Your settings, the object and the cache stay where they are from one
+sweep to the next, and of the three the sweep writes only in the cache.
+Each of these files holds your own data, so none is in git: the repo's
+`input/` and `output/` folders keep nothing but themselves, and the
+other files are outside the repo
+([Files on Disk](../docs/engineering.md#files-on-disk)).
 
 ## Rows the Csv Utility Refuses
 

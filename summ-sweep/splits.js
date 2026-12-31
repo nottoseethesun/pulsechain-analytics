@@ -35,8 +35,15 @@
  * contract (`summ-sweep/deposits.js`), is split the same way, as a split
  * of `kind` `stake` that `poolRoles` gives with the leg it splits: its
  * principal is the part handed back, booked as Staking Withdrawal, and its
- * fee the rest, Income. Each split names the category its principal takes,
- * `principalCategory`, for the fix to set.
+ * fee the rest, Income. Summ's one leg can hold the sum of more than one
+ * of the call's legs of a token, so `stakeSplits` makes one split of each
+ * of Summ's legs that holds such a payment: its principal what all its
+ * legs hand back, each a payment part deposit handed back, all of it, or
+ * none, and its fee the rest, so that the fix of Summ's leg and the income
+ * row together hold all the call paid. Summ's leg that holds such a
+ * payment with a leg of another kind is a problem, and gets no fix. Each
+ * split names the category its principal takes, `principalCategory`, for
+ * the fix to set.
  *
  * Fit: the sweep lists the splits to fix in its report, for Claude to make
  * in Summ, and writes their income rows to the csv with the gap rows.
@@ -47,22 +54,111 @@ import { decimalText } from "./amounts.js";
 import { legRow } from "./rows.js";
 
 /**
- * The legs of a collect's coin: the wallet's token legs in, in the
- * collect's transaction, of that coin.
+ * The legs of a split: those of one of Summ's legs, from `stakeSplits`,
+ * the one leg a payment of a call booked as Income is, or, of a collect's
+ * coin, the wallet's token legs in, in the collect's transaction, of that
+ * coin.
  *
  * @param {object[]} legs - The chain's legs
- * @param {{hash: string, token: string}} split - The coin of the collect
+ * @param {{hash: string, token: string, leg: (object|undefined), legs:
+ *   (object[]|undefined)}} split - The split
  * @returns {object[]} Its legs
  */
 function legsOfSplit(legs, split) {
-  if (split.leg !== undefined) return [split.leg];
+  if (Array.isArray(split.legs)) return split.legs;
+  if (split.leg !== undefined && split.leg !== null) return [split.leg];
   return legs.filter(
     (leg) =>
       leg.hash === split.hash &&
       leg.direction === "in" &&
       leg.token === split.token &&
-      leg.nftId === undefined,
+      typeof leg.nftId !== "bigint",
   );
+}
+
+/**
+ * What a leg that Summ's one leg holds hands back of the owner's deposits,
+ * by its role: a split's principal, all of a Staking Withdrawal, none of
+ * Income, or null for a role of another kind.
+ *
+ * @param {object} leg - The leg
+ * @param {object|undefined} found - Its role, from `poolRoles`, if any
+ * @returns {bigint|null} The part handed back, or null
+ */
+function principalPart(leg, found) {
+  if (found?.kind === "split") return found.split.principal;
+  if (found?.kind === "unstake") return leg.amount;
+  if (found?.kind === "income") return 0n;
+  return null;
+}
+
+/**
+ * The splits of the payments of calls booked as Income that are part
+ * deposit handed back, as `sortSplits` takes them: one of each of Summ's
+ * legs that holds such a payment, alone or with other legs of the call,
+ * and one of each such payment Summ lacks. Summ's leg of the call's legs
+ * that all hand back the deposits, or none, needs no split, since the
+ * category check books it (`summ-sweep/categories.js`).
+ *
+ * @param {Map<string, Map<object, object>>} roles - Each transaction's
+ *   roles, from `poolRoles`
+ * @param {Map<object, object>} matches - Each leg matched, with Summ's leg,
+ *   from `matchLegs`
+ * @param {Array<{hash: string, to: (string|null), selector: (string|null)}>}
+ *   sent - The wallet's transactions
+ * @returns {{splits: object[], covered: Set<object>, problems: object[]}}
+ *   The splits, those of Summ's legs with every leg they hold (`legs`);
+ *   Summ's legs they fix, with those of the problems, whose category the
+ *   check leaves alone; and the problems, each of Summ's legs that holds
+ *   a payment part deposit handed back with a leg of another kind
+ */
+export function stakeSplits(roles, matches, sent) {
+  const roleOf = (leg) => roles.get(leg.hash)?.get(leg);
+  const calls = new Map(sent.map((one) => [one.hash.toLowerCase(), one]));
+  const bySumm = new Map();
+  for (const [leg, summLeg] of matches)
+    bySumm.set(summLeg, [...(bySumm.get(summLeg) ?? []), leg]);
+  const splits = [];
+  for (const byLeg of roles.values())
+    for (const [leg, found] of byLeg)
+      if (found.kind === "split" && !matches.has(leg)) splits.push(found.split);
+  const covered = new Set();
+  const problems = [];
+  for (const [summLeg, held] of bySumm) {
+    const parts = held.map((leg) => principalPart(leg, roleOf(leg)));
+    if (parts.includes(null)) {
+      if (!held.some((leg) => roleOf(leg)?.kind === "split")) continue;
+      covered.add(summLeg);
+      problems.push({
+        hash: held[0].hash,
+        problem: `Summ holds on one leg of ${summLeg.amount} ${summLeg.symbol} a payment part of which hands back what the owner's wallets put into the contract, with legs of other kinds, so the sweep makes no fix of it`,
+      });
+      continue;
+    }
+    const received = held.reduce((sum, leg) => sum + leg.amount, 0n);
+    const principal = parts.reduce((sum, part) => sum + part, 0n);
+    if (principal === 0n || principal === received) continue;
+    covered.add(summLeg);
+    if (held.length === 1) {
+      splits.push(roleOf(held[0]).split);
+      continue;
+    }
+    const [first] = held;
+    const call = calls.get(first.hash);
+    splits.push({
+      hash: first.hash,
+      kind: "stake",
+      contract: getAddress(call.to),
+      selector: call.selector,
+      token: first.token,
+      received,
+      principal,
+      fee: received - principal,
+      leg: first,
+      legs: held,
+    });
+  }
+  return { splits, covered, problems };
 }
 
 /**
@@ -173,7 +269,8 @@ export function sortSplits({ splits, legs, matches, wallet, csvSymbolOf }) {
     }
     const [first] = coinLegs;
     const summLeg = matches.get(first);
-    if (summLeg !== undefined && needsFix(split, summLeg))
+    const held = summLeg !== undefined && summLeg !== null;
+    if (held && needsFix(split, summLeg))
       fixes.push({
         ...split,
         principalCategory: principalCategoryOf(split),
@@ -182,7 +279,7 @@ export function sortSplits({ splits, legs, matches, wallet, csvSymbolOf }) {
       });
     if (split.principal === 0n) continue;
     for (const leg of coinLegs) splitLegs.add(leg);
-    if (summLeg !== undefined) {
+    if (held) {
       if (split.fee === 0n) continue;
       const symbol = csvSymbolOf(first.token, first.symbol);
       // A fee with no symbol for the csv is left to be asked about

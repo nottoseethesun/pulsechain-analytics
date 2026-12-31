@@ -124,7 +124,7 @@ function collectsOf(record, waiting) {
  */
 function payOwed(owedLeft, collect) {
   const owed = owedLeft.get(collect.nftId);
-  if (owed === undefined) return false;
+  if (owed === undefined || owed === null) return false;
   const left = owed.map((amount, side) =>
     leftOf(amount, leftOf(collect.collected[side], collect.principal[side])),
   );

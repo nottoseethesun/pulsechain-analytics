@@ -1,8 +1,10 @@
 # pulsechain-analytics — Engineering Reference
 
 The files the programs read and write, the trace queries a wallet's
-history sends and how they differ from its other queries, the gates every
-change passes, the tests, and CI: the same gates, run by GitHub Actions
+history sends and how they differ from its other queries, how the Summ
+sweep and the tools that give the amount a transaction sent read ERC-404
+tokens, the gates every change passes, the tests,
+and CI: the same gates, run by GitHub Actions
 on each pull request and each push to `main`. The programs are this
 repo's tools for questions about PulseChain, which
 [The Tools](architecture.md#the-tools) introduces. For how the tools
@@ -32,6 +34,12 @@ The repo follows the coding standards of LP Ranger: its `CLAUDE.md` and
   - [What a Trace Is](#what-a-trace-is)
   - [How a Trace Differs](#how-a-trace-differs)
   - [Where the Wallet History Traces](#where-the-wallet-history-traces)
+- [ERC-404 Tokens](#erc-404-tokens)
+  - [What Its Contract Logs](#what-its-contract-logs)
+  - [How the Wallet History Finds Them](#how-the-wallet-history-finds-them)
+  - [How the Sweep Reads Them](#how-the-sweep-reads-them)
+  - [How They Match Summ](#how-they-match-summ)
+  - [The Amount a Transaction Sent](#the-amount-a-transaction-sent)
 - [The Gate: `npm run check`](#the-gate-npm-run-check)
 - [Lint](#lint)
 - [Tests](#tests)
@@ -125,10 +133,13 @@ folder, by the owner's decision of 2026-12-29
 ([What the Sweep Writes](architecture.md#what-the-sweep-writes)): never
 in the repo's folders, nor in the package's, which npm empties at an
 update. The Summ sweep's local cache, a folder of json files of the
-chain's final blocks, is written only in the folder `--cache` names, in
-the examples `~/.cache/pulsechain-analytics/summ-sweep`, outside the
-repo, since its files hold the wallets' history
+chain's final blocks, each name led by the chain's id, is written only
+in the folder `--cache` names, in the examples
+`~/.cache/pulsechain-analytics/summ-sweep`, outside the repo, since its
+files hold the wallets' history
 ([A Wallet's History](architecture.md#a-wallets-history)).
+[Where Its Files Are](../summ-sweep/README.md#where-its-files-are) lists
+every file the sweep reads or writes, with the option that names it.
 npm reads a folder's own `.gitignore`, though not the repo's top one,
 for the files of a folder `package.json`'s `files` names, so none of the
 owner's files could ship, were such a folder named there. The format
@@ -324,6 +335,138 @@ history makes is a lookup.
 
 ---
 
+## ERC-404 Tokens
+
+An ERC-404 token is an ERC-20 that also gives a wallet an NFT for each
+whole token it holds ([the glossary](glossary.md#terms-of-pulsechain)).
+Each move of such a token is logged as an ERC-20 amount, beside any NFTs
+it moves, so the owner's rule of 2026-12-30 has the Summ sweep read the
+token by its amounts and leave its NFTs out. This section gives what
+the token's contract logs, how the wallet history finds those logs, how
+the sweep tells the token's NFTs apart from the moves it reads, how the
+token's legs match Summ's, and how the tools that give the amount a
+transaction sent read it.
+
+### What Its Contract Logs
+
+One move of an ERC-404 token can log events of two kinds, in the one
+transaction:
+
+- **The amount**, in the shape of an ERC-20's Transfer: three topics,
+  the event's own and the addresses of the sender and the receiver, and
+  the amount, in the token's smallest units, as one 32-byte word of data.
+  The event is either Transfer itself or ERC20Transfer, an event of the
+  same shape under another name, whose topic is
+  `0xe59fdd36d0d223c0c7d996db7ad796880f45e1936cb0bb7ac102e7082e031487`,
+  the keccak-256 hash of `ERC20Transfer(address,address,uint256)`.
+  ERC-404 is no standard Ethereum adopted, so each contract's own code
+  decides which of the two it logs.
+- **Each NFT that moves**, in the shape of an ERC-721's Transfer: a
+  fourth topic, the NFT's id, and no data. The wallet gets an NFT, or
+  loses one, each time its balance passes a whole number of tokens, up
+  or down.
+
+The token's contract answers `decimals()`, as an ERC-20's does and an
+ERC-721's does not. The NFTs' Transfers come from the token's contract
+in some designs, and from a second contract that keeps the NFTs in
+others; the sweep leaves out only those the token's contract logs
+([How the Sweep Reads Them](#how-the-sweep-reads-them)).
+
+An example, with made-up figures: a wallet that holds no FUR, an ERC-404
+token of eight decimals, buys 4.5 FUR. The FUR contract logs one move of
+450,000,000 of its smallest units to the wallet, and four NFT Transfers
+to the wallet, as its balance passes 1, 2, 3 and 4 tokens, each with an
+id of its own.
+
+### How the Wallet History Finds Them
+
+`walletTransferLogs` (`wallet-history/transfers.js`) searches each span
+of blocks with three `eth_getLogs` requests:
+
+1. the logs whose first topic is Transfer's or ERC20Transfer's, and
+   whose second topic is the wallet, as the sender;
+2. the logs whose first topic is either of the two, and whose third
+   topic is the wallet, as the receiver;
+3. WPLS's Deposit and Withdrawal logs that name the wallet.
+
+A filter can list several values for one topic, any of which a log
+matches, so the search takes ERC20Transfers in the same requests as
+Transfers: a span takes three requests whether or not it holds an
+ERC-404 token. An
+ERC-404 token's NFT Transfers name the wallet too, as sender or
+receiver, so the answers hold them beside the token's amounts.
+
+### How the Sweep Reads Them
+
+`tokenLegs` (`summ-sweep/legs.js`) reads the wallet's legs from those
+logs, and `oddTransferLogs`, in the same file, lists for the report each
+log of a move it reads no leg from. A log of a move, a Transfer or an
+ERC20Transfer, is read by its shape:
+
+- **A move in an ERC-20's shape**, three topics and one 32-byte word of
+  data, is a leg of its amount, read with its contract's decimals.
+- **A Transfer of four topics, whose contract gives no decimals**, is an
+  NFT's leg of 1.
+- **A Transfer of four topics, whose contract gives decimals**, is an
+  ERC-404 token's NFT when that contract logged a move of the wallet's in
+  an ERC-20's shape in the same transaction. It gives no leg, and the
+  report lists nothing of it, since the move beside it holds the amount.
+- **Any other log of a move** gives no leg, and the report lists it among
+  its problems, under its transaction's hash: a Transfer of four topics
+  whose contract gives decimals, with no such move beside it, which may
+  be an ERC-20 that puts its amount in a topic, and a Transfer or an
+  ERC20Transfer of any other shape, as a contract that follows no
+  standard can log. The run prints each as a warning, such as:
+
+  ```text
+  Warning: <hash>: a Transfer log of <contract> has 4 topics, as an NFT's Transfer has, but its contract gives decimals, which ERC-721 defines none of, and logged no ERC-20 move of the wallet's in its transaction, as an ERC-404 token's does: it may be an ERC-20 that puts its amount in a topic, so the sweep reads no leg from it
+  ```
+
+The sweep ties an NFT to its token only when one contract logged both.
+A design whose NFTs a second contract logs gets no such tie: the sweep
+reads that contract's four-topic Transfers by the rules above, each as
+an NFT's leg of 1 when the contract gives no decimals.
+[Legs and the Match](architecture.md#legs-and-the-match) gives the rest
+of the rules of legs.
+
+The sweep's two other reads of a token's moves take them by the same
+test of an ERC-20's shape, `isErc20Move` (`wallet-history/transfers.js`),
+and skip any other log of a move:
+
+- the count of what the owner's wallets put into a contract, which
+  decides how much of a yield from it hands back what they put in
+  (`contractTransfers`, `wallet-history/contract-history.js`;
+  [V2 Pools, Farms and Yields](architecture.md#v2-pools-farms-and-yields));
+- the tokens a V2 pool paid a router, which passes them on to the wallet
+  (`tokensSent`, `summ-sweep/pool-events.js`).
+
+### How They Match Summ
+
+The token's legs match Summ's legs by their amounts, as any token's do
+([Legs and the Match](architecture.md#legs-and-the-match)). Summ's pages
+can print an id after an ERC-404 token's symbol, as after an NFT's, such
+as `4.5 FUR #1`: the sweep reads the symbol without the id, and compares
+the amount, 4.5 FUR, with the chain's. When Summ's leg holds another
+amount, such as 4, the count of the NFTs that moved, the two do not
+match: the chain's leg is one Summ lacks, which the sweep books by the
+rules of [Rows for What Summ Lacks](architecture.md#rows-for-what-summ-lacks),
+and the report lists Summ's leg among those no chain leg matched
+(`summUnmatched`).
+
+### The Amount a Transaction Sent
+
+`fetch-amount-of-token-transferred.js` and its Sheets script,
+`fetch-amount-of-token-transferred.gs`, give the amount of a token one
+transaction sent a wallet
+([The Amount a Transaction Sent](architecture.md#the-amount-a-transaction-sent)).
+Each adds up the token's moves to the wallet in Transfer and
+ERC20Transfer events alike, each of three topics (`sumTransfersTo`), so
+an ERC-404 token's amount is counted whichever of the two its contract
+logs. Neither counts a Transfer of four topics, so the token's NFTs add
+nothing to the amount.
+
+---
+
 ## The Gate: `npm run check`
 
 `npm run check` runs every gate, in order, and stops at the first that
@@ -392,7 +535,7 @@ says when it runs).
 
 | Test | What it covers |
 | ---- | -------------- |
-| `fetch-amount-of-token-transferred.test.js` | The module on ethers, against a stand-in chain, on the cases `transfer-cases.js` holds both copies to, a token or wallet that is not an address, one written with spaces around it or in a mixed case that is not its checksum, a transaction hash with spaces around it, and a token of more than 80 decimals among them; the endpoint asked, the one given, or else the one the repo's top settings name, read from the file the environment variable `PROJECT_CONFIG_FILE_PATH` names, which for every test is a file of its own, so none reads the owner's `config.json`; the chain's id read from those settings on each call, so a chain id they refuse stops even a call given an endpoint; and the provider closed after a read that fails, so the program that imported the module ends. |
+| `fetch-amount-of-token-transferred.test.js` | The module on ethers, against a stand-in chain, on the cases `transfer-cases.js` holds both copies to, a token or wallet that is not an address, one written with spaces around it or in a mixed case that is not its checksum, a transaction hash with spaces around it, a token of more than 80 decimals, and a move of the token logged as an ERC20Transfer, as an ERC-404 token can, with an NFT's Transfer beside it, among them; the endpoint asked, the one given, or else the one the repo's top settings name, read from the file the environment variable `PROJECT_CONFIG_FILE_PATH` names, which for every test is a file of its own, so none reads the owner's `config.json`; the chain's id read from those settings on each call, so a chain id they refuse stops even a call given an endpoint; and the provider closed after a read that fails, so the program that imported the module ends. |
 | `fetch-amount-of-token-transferred-gs.test.js` | The Sheets script, run unchanged under Node, on the same cases; and `wrapper.gs`, against a stand-in of the deployed library, giving its amount and letting its error through. |
 | `fetch-amount-of-token-transferred-node-version.test.js` | The Sheets script's Node version, its command line included; its schema of the script's config object held to the script by crypto-price-fetchers' `configSchemaProblems`, and a `config.json` it refuses. |
 | `format-balance.test.js` | How the balance checker writes a balance, for a token of any decimals from 0 to 255. |
@@ -402,7 +545,7 @@ says when it runs).
 | `pulse-token-ratio.test.js` | The ratio chart, run as its owner runs it, reading GeckoTerminal's candles, against a stand-in GeckoTerminal, which lists candles newest first and makes none for a day in which nothing traded, as GeckoTerminal does, and a stand-in DexTools, with the DexTools key from a key file of the test's own: its prices, read oldest first, its recent and current ratios, its weekly points, its pairing of the two tokens' prices by time, a token's own prices when it is its pool's quote token, its fallback, its command line, its default interval, its exit codes, a CSV file in a folder that does not exist refused before any service is asked, and one already there that cannot be written over, such as a read-only one, skipped when run as root, who can write a read-only file, `--csv` without `--csv-filename` stopped before any service is asked, a single point printed with no chart, a series of few points drawn with each point widened, and the most points a weekly chart from GeckoTerminal can have, which a weekly run says; and the two test files of the ratio chart passing when a test-name pattern selects none of their tests, and leaving none of their stand-in keys in the temp folder. |
 | `ratio-series-and-output.test.js` | The rows' dates, with the hour in an hourly run, and their prices and ratios, a value below a millionth in exponent form rather than as 0 (`ratioRows`, in `chart-price-ratio/ratio-series.js`); and the chart's y-axis (`printRatios`, in `chart-price-ratio/ratio-output.js`): in one column on every row, a series whose ratios are all the same labelled with the ratio, and each row's label its own when the range is under 0.00001. |
 | `refused-settings.test.js` | The ratio chart and the balance checker, run whole with a refused settings file handed to them by crypto-price-fetchers' preload of stand-in settings, and the top `config.json` handed to them empty: with a refused `config.json`, each answers `--help` with its help, its defaults the shipped ones, read from a `config-example.json` handed to it with a value of the test's own, and stops any other run, with exit code 1, on the file's problems, and the balance checker names a missing `--block` or `--date` first; with refused shipped defaults, the ratio chart stops every run, `--help` among them. |
-| `pulse-token-ratio-moralis.test.js` | The ratio chart reading Moralis's candles, against a stand-in Moralis, GeckoTerminal and DexTools, with the Moralis and DexTools keys from key files of the test's own: the deepest active pair that lists each token first, the two years of daily candles it reads unless `--moralis-days` names another span, its hourly and weekly charts, its fallback to DexTools when Moralis's candles price another token or when no pair lists a token first, and its stop in that case when no DexTools key is saved; and the choice of the source (`ratio-source.js`): the question asked when a Moralis key is saved, Enter taking Moralis, an answer asked again, `--source` in its place, the stop with no terminal to ask at, which a run in [DexTools-only mode](price-determination-rules.md#which-source-a-run-reads) does not make, reading DexTools alone though a Moralis key is saved, and `--source` refused with `--useDexToolsOnly` or with no Moralis key saved; and the question answered at a stand-in terminal: Enter taking Moralis, then the password, which the output never shows, each prompt reading in raw mode and leaving it, and 2 taking GeckoTerminal, opening no key. |
+| `pulse-token-ratio-moralis.test.js` | The ratio chart reading Moralis's candles, against a stand-in Moralis, GeckoTerminal and DexTools, with the Moralis and DexTools keys from key files of the test's own: the deepest active pair that lists each token first, the two years of daily candles it reads unless `--moralis-days` names another span, its hourly and weekly charts, its fallback to DexTools when Moralis's candles price another token or when no pair lists a token first, and its stop in that case when no DexTools key is saved; and the choice of the source (`ratio-source.js`): the question asked when a Moralis key is saved, Enter taking Moralis, an answer asked again, `--source` in its place, a requested source of null taken as none, the stop with no terminal to ask at, which a run in [DexTools-only mode](price-determination-rules.md#which-source-a-run-reads) does not make, reading DexTools alone though a Moralis key is saved, and `--source` refused with `--useDexToolsOnly` or with no Moralis key saved; and the question answered at a stand-in terminal: Enter taking Moralis, then the password, which the output never shows, each prompt reading in raw mode and leaving it, and 2 taking GeckoTerminal, opening no key. |
 | `command-line-help.test.js` | Every command line's help, `--help` and `-h`, and its help into a pipe closed before it is written, which must end with exit code 0 and nothing on stderr, the ratio chart and the balance checker reading an empty `config.json` of the test's own in place of the owner's: the Summ sweep's, the page tool's, the link tool's, the ratio chart's, the balance checker's, the Sheets script's Node version's, the rpc call's and the key manager's, each run through its file in `bin/end-user/`, the migrate program's, `bin/unlock-api-keys.sh`'s, run with bash, and those of the bins of crypto-price-fetchers the npm targets run, `run-actionlint` and `run-zizmor`, each with its options, examples and exit codes, by crypto-price-fetchers' checks (`crypto-price-fetchers/lib/command-line-help`); and that its list holds every command line the repo runs, every bin of crypto-price-fetchers among them; and the help of each command the package gives, run from the clone, naming the command and the clone's form it is typed in place of. |
 | `api-keys.test.js` | The keys `config-example.json` lists, read with no `config.json` of the owner's, and with a `config.json` that also names the time zone, `timeZone`, a key the top `config-example.json` holds, while a key it does not hold is refused, the key manager, which saves the api keys and lists them, numbered in their order of priority, and saves that order, and the copy of `bin/unlock-api-keys.sh` ([The Unlock Script](#the-unlock-script)). |
 | `files-left-in-clone.test.js` | The files of the user's that a clone of an earlier version kept ([Files Left in a Clone](architecture.md#files-left-in-a-clone)): each program that reads one stopped with exit code 1 while the clone holds it, naming the file and the migrate program, and answering `--help`; the message naming every file the clone holds; the page tool, which reads none, not stopped; the migrate program, run from a copy of its files in a temp folder, moving each file to the same path in a folder of the user's own files of the test's own, keeping its mode, a second run finding none left, and moving none, naming each, when a file is there already; and each file of the list one git ignores at its place in the clone. |
@@ -413,15 +556,15 @@ says when it runs).
 | `readme-banner-caption.test.js` | The README's banner and the listening page ([The Listening Page](#the-listening-page)), held to the caption's files in `assets/readme-banner-caption/`: the picture a JPEG file the repo keeps in `assets/images/`; its alt text the caption, which is the gloss's English, the words that introduce the Quenya and the gloss's Quenya; the same caption beneath the picture, in two paragraphs in italics, and then the link, in the words of the page's heading, to the repo's site on GitHub Pages; the page in `pages-site/` showing that caption, its Quenya marked as Quenya, and playing the MP3 file the folder keeps, which holds no other file; and the caption's files themselves, each sentence with its literal reading, each word of the sentences in the record of words and no other, and the names' sounds given for words of the sentences alone. |
 | `terminal-colors.test.js` | The colors the command lines print in (`lib/terminal-colors.js`, [Colors](#colors)): a warning in bold Black on Road Sign Yellow, LP Ranger's colors of a warning, for a terminal, and plain for a file or a pipe; and `printWarning`, each line of a warning on a line of its own, colored apart at a terminal, an empty line plain. |
 | `warnings-at-a-terminal.test.js` | Every warning the programs print, at a stand-in terminal, in LP Ranger's colors of a warning, a line at a time ([Colors](#colors)): the Summ sweep's, the range cut short, each problem and the steps after a refused row, with its summary and progress plain; the ratio chart's, no DexTools key saved, a pool with no candles and no pool found, with its errors plain; and the balance checker's notice that it has no `config.json`; and no file of the repo's code but the tests calling `console.warn`, which would print one plain. |
-| `wallet-history.test.js` | The paced provider, its requests and a function it calls in its turn, the blocks of a range, the logs that name a wallet, the transactions it sent, each with the selector of the function it called, their receipts and its tokens' facts, a decimals answer above 255 taken for none, a revert or an error of the EVM taken as a token's refusal, and an endpoint's error answer, its limit on a call's time among them, stopping the read, against a stand-in chain; and the progress the search of the logs tells after each span, its last block and the logs found so far. |
+| `wallet-history.test.js` | The paced provider, its requests and a function it calls in its turn, the blocks of a range, the logs that name a wallet, an ERC-404 token's ERC20Transfers among them, found by the same searches, the transactions it sent, each with the selector of the function it called, their receipts and its tokens' facts, a decimals answer above 255 taken for none, a revert or an error of the EVM taken as a token's refusal, and an endpoint's error answer, its limit on a call's time among them, stopping the read, against a stand-in chain; and the progress the search of the logs tells after each span, its last block and the logs found so far. |
 | `wallet-history-coin.test.js` | The PLS a wallet moved: the calls of a trace that pay it, a call under a delegatecall, as a proxy pays, among them, the flows of its own transactions, a transaction with no receipt read stopping them before its trace is asked for, and the payments from elsewhere its balance reveals, a block's trace read transaction by transaction, and a block the endpoint could not trace stopping the search, against a stand-in chain whose balances are worked out apart from the code tested; the progress each tells, how many of the wallet's transactions are traced, and the search for payments settling its spans in the order of their blocks, the payments found so far never falling; and the trace lane (`traceLane`), each trace asked for on its own, in turns its spacing apart, through the shared queue, and two traces sent at least its spacing apart when a request of the shared queue goes out just before each. |
-| `wallet-history-cache.test.js` | The local cache of what a sweep reads of the chain (`wallet-history/chain-cache.js`): a value kept in a file of its folder, bigints and all, no part of a file left, a file another version of the cache wrote read as missing, values kept in memory with no folder, a name of more than small letters, digits and dashes refused, and a folder that can hold it told from an empty path, a file and a path under one (`cacheFolderRefusal`); the spans of blocks it covers joined, and the parts of a range none covers; and, against a stand-in chain whose requests are counted, a wallet's transactions and their PLS read through it, those of final blocks kept and only the spans and transactions it lacks read again (`wallet-history/cached-reads.js`), and a contract's first block found by its code and kept, an address with no code refused, and its token transfers with the owner's wallets read either way, an NFT's and a stranger's left out, and read again when the wallets change (`wallet-history/contract-history.js`). |
-| `rpc-call.test.js` | The rpc call (`rpc-call/call.js`), in the test's thread, against a stand-in chain served on the computer: the methods it sends, those that only read, named `eth_`, `trace_`, `net_`, `web3_`, `txpool_` or `debug_trace`, and none of the `eth_` methods that send, sign or submit, no method of another namespace and nothing that is no method's name (`readOnlyMethod`); a method and its params sent as given, `[]` when none are, and the endpoint's answer given unchanged, a null answer among them; a method that sends or signs, and params that are not an array, refused before any request; the endpoint's error thrown with the method, the error's code and its message; the endpoint a caller gives asked in place of the chain's; the chain's facts read from the shipped settings when a caller gives none; and its requests sent at least the chain's spacing apart, and its traces at least the spacing of traces apart (`chainCaller`). |
+| `wallet-history-cache.test.js` | The local cache of what a sweep reads of the chain (`wallet-history/chain-cache.js`): a value kept in a file of its folder, bigints and all, no part of a file left, a file another version of the cache wrote read as missing, values kept in memory with no folder, a name of more than small letters, digits and dashes refused, each chain's files kept apart in one folder by the chain's id that leads each name, a chain's id that is no whole number above 0 refused, and a folder that can hold it told from an empty path, a file and a path under one (`cacheFolderRefusal`); the spans of blocks it covers joined, and the parts of a range none covers; and, against a stand-in chain whose requests are counted, a wallet's transactions and their PLS read through it, those of final blocks kept and only the spans and transactions it lacks read again (`wallet-history/cached-reads.js`), and a contract's first block found by its code and kept, an address with no code refused, and its token transfers with the owner's wallets read either way, an NFT's and a stranger's left out, and read again when the wallets change (`wallet-history/contract-history.js`). |
+| `rpc-call.test.js` | The rpc call (`rpc-call/call.js`), in the test's thread, against a stand-in chain served on the computer: the methods it sends, those that only read, named `eth_`, `trace_`, `net_`, `web3_`, `txpool_` or `debug_trace`, and none of the `eth_` methods that send, sign or submit, no method of another namespace and nothing that is no method's name (`readOnlyMethod`); a method and its params sent as given, `[]` when none are, and the endpoint's answer given unchanged, a null answer among them; a method that sends or signs, and params that are not an array, refused before any request; the endpoint's error thrown with the method, the error's code and its message, its data left out when the endpoint gives it as null; the endpoint a caller gives asked in place of the chain's; the chain's facts read from the shipped settings when a caller gives none; and its requests sent at least the chain's spacing apart, and its traces at least the spacing of traces apart (`chainCaller`). |
 | `rpc-call-command.test.js` | The rpc call's command line, run through its start file, `bin/end-user/rpc-call.js`, in a child process, against a stand-in chain served on the computer, with a top `config.json` of the test's own in place of the owner's: the endpoint's answer printed as JSON indented by two spaces, a null answer as `null`, with exit code 0, from the endpoint `--rpc` names, else from the top settings', `[]` sent when the params are left out; the endpoint's error on stderr, with its code and message, with exit code 1; each with exit code 1 before any request, a method that sends or signs, params that are not one JSON array, an `--rpc` that is not an http or https url, and a top `config.json` its schema refuses; and an endpoint that cannot be reached, named with the method, with exit code 1. |
-| `summ-sweep.test.js` | The Summ sweep's reading of Summ's saved pages, each side's value in USD and the codes of a row's warnings among it, pages that disagree on their count or total refused, and pages saved across a change that kept Summ's total taken, a row moved off both missing ([What the Sweep Reads](architecture.md#what-the-sweep-reads)), the legs of a wallet's logs, no leg from a Transfer log of another shape or a four-topic one whose contract gives decimals, and the match of the chain's legs with Summ's, Summ's legs of PLS kept only for the transactions named, all but the outgoing one that is the gas, the NFTs of one collection a transaction moved added up against Summ's count of them, and a later match leaving out the Summ legs an earlier one used. |
+| `summ-sweep.test.js` | The Summ sweep's reading of Summ's saved pages, each side's value in USD and the codes of a row's warnings among it, pages that disagree on their count or total refused, and pages saved across a change that kept Summ's total taken, a row moved off both missing ([What the Sweep Reads](architecture.md#what-the-sweep-reads)), the legs of a wallet's logs, no leg from a Transfer log of another shape or a four-topic one whose contract gives decimals with no ERC-20 move of that contract in its transaction, and the match of the chain's legs with Summ's, Summ's legs of PLS kept only for the transactions named, all but the outgoing one that is the gas, the NFTs of one collection a transaction moved added up against Summ's count of them, and a later match leaving out the Summ legs an earlier one used. |
 | `summ-sweep-amounts.test.js` | The amounts the Summ sweep writes and matches (`summ-sweep/amounts.js`): an amount written as decimal text, of up to 255 decimals, and its match with Summ's figure in both forms Summ prints, every digit of the amount's whole part kept in the rounding, and a figure that is neither form refused. |
 | `summ-sweep-positions.test.js` | The split of withdrawals from positions into principal and fees (`splitCollects`): a pool's coins ordered by their addresses as numbers, the collects it refuses to split, one whose coins the wallet received less of than its principal or none of, the principal a Collect event leaves owed carried to the next collect whatever the wallet received, a later collect of a position owed coins when the range began reported while the range's collects have not paid out all it was owed and split once they have, a two-position collect among them, and a transaction that collects twice from one position reported, with what its first Collect paid of what the position was owed kept. |
-| `summ-sweep-splits.test.js` | The liquidity events of each transaction to the position manager, read from its receipt (`liquidityRecords`): the case's records from its chain's receipts, and from a receipt a test writes the position manager's liquidity events alone, in the order of the logs, its NFT's Transfer and Approval, its other events and another contract's passed over, its address in any case; the coins paid as PLS handed back apart, with principal or without, a token coin with no principal left to the match, the fee of a coin with no symbol for the csv left to a question, and the fixes of the coins Summ holds whole: one with no principal unless Summ books it as Income, with no row for the csv, one with no fee unless Summ books it as Remove liquidity, and one with principal and fees whatever Summ calls it (`sortSplits`); and the coins each position was owed when the range began, read at the block before it, an endpoint's error answer stopping the read (`owedWhenRangeBegan`). |
+| `summ-sweep-splits.test.js` | The liquidity events of each transaction to the position manager, read from its receipt (`liquidityRecords`): the case's records from its chain's receipts, and from a receipt a test writes the position manager's liquidity events alone, in the order of the logs, its NFT's Transfer and Approval, its other events and another contract's passed over, its address in any case; the coins paid as PLS handed back apart, with principal or without, a token coin with no principal left to the match, the fee of a coin with no symbol for the csv left to a question, and the fixes of the coins Summ holds whole: one with no principal unless Summ books it as Income, with no row for the csv, one with no fee unless Summ books it as Remove liquidity, and one with principal and fees whatever Summ calls it (`sortSplits`); one split of each of Summ's legs that holds a call's payments part deposit handed back, alone or with the call's other payments, of all it holds, a payment all of which hands back the deposits beside one of Income split too, and a problem, and no split, of Summ's leg that holds such a payment with a leg of another kind (`stakeSplits`); and the coins each position was owed when the range began, read at the block before it, an endpoint's error answer stopping the read (`owedWhenRangeBegan`). |
 | `summ-sweep-run.test.js` | The whole sweep, `sweepWallet`, against a stand-in chain: a split Summ holds whole and one it holds in parts, the gaps booked, a question's amount in whole tokens, no block read for its time that the search for the wallet's transactions already read, a withdrawal paid as PLS reported, since the sweep matches PLS only in the calls the object of farms and staking pools books, a collect's coin of fees alone fixed when Summ holds it as Remove liquidity and left when Summ holds it as Income, a position's first collect in the range reported when the position was owed coins as the range began, its coins asked about rather than booked, a Transfer log of a shape no ERC-20 or NFT Transfer has reported and read as no leg, a change of balance no payment explains, and no object of farms and staking pools, or one that fails its check, refused before the chain is asked. |
 | `summ-sweep-by-hand.test.js` | The rows entered by hand in Summ, which count as missing by the owner's rule of 2026-12-22: the transaction each stands for, found by its time and, among transactions of one time, by an amount it holds, or none (`rowsEnteredByHand`); the legs of that transaction booked in the csv, each row saying it replaces the row entered by hand, and the row listed, matching no leg (`sweepWallet`); and the report's list of them, with each leg's Ignore In or Ignore Out ([Legs and the Match](architecture.md#legs-and-the-match)). |
 | `summ-sweep-zero-transfers.test.js` | The transfers of 0 tokens, which move nothing: no leg from a Transfer of 0, in or out, nor from a wrap or unwrap of 0 (`tokenLegs`); no row for one another wallet sent, and a Fee row of its gas for one the wallet sent itself (`sweepWallet`) ([Legs and the Match](architecture.md#legs-and-the-match)). |
@@ -434,8 +577,10 @@ says when it runs).
 | `summ-sweep-checks.test.js` | The sweep's checks of what Summ's pages print besides amounts: the rows Summ marks with a missing price, each with the amounts of a side valued at 0, or with the fee and the gas of a transaction the wallet sent when every side printed has a value (`missingPrices`); the tokens that share a symbol in the owner's `summSymbols`, the rows each token's pages hold, known by their Transaction IDs in any order, and a token that shares no symbol or a row of a token's pages the main pages lack refused (`rowsByToken`); a row Summ holds as the other token or as neither fixed, one it holds as the chain's token passed, one holding both left for `inspect_transaction`, a symbol one of whose tokens has no pages checked by symbol alone and named as a problem, and a third token the settings do not list under the symbol passed unless a page holds its row, a row of it and a listed token left for `inspect_transaction`, and named as a problem (`checkTokens`); and, through the command line, the report's lists of both, the problem of legs checked by symbol alone when `--summ-token-results` is left out, printed as a warning on stderr as the run ends, a file before a contract, a contract with no pages and a token named twice refused as the option is parsed, and a token's pages with a row the main pages lack refused before the chain is asked, writing neither file. |
 | `summ-sweep-gap-rules.test.js` | The rules that book the legs Summ lacks outside a swap (a position's deposits, with the position's number and the PLS a deposit paid, NFTs the position manager mints or burns, withdrawals and fees; wraps; spam; a token the bridge from Ethereum brought the wallet, minted or handed back, that no Bridge row of Summ's pairs with, as Bridge In; the owner's wallets, a position's NFT sent to one of them among them; income tokens), the NFTs of one collection that one transaction moved, to or from one address, booked as one row of their count, or asked about in one question, while a position's NFTs stay one each, and the question for each leg no rule books, a token whose contract's symbol is blank or PLS among them, unless the owner's settings give it a symbol. |
 | `summ-sweep-pools.test.js` | The sweep's V2 pools and farms ([V2 Pools, Farms and Yields](architecture.md#v2-pools-farms-and-yields)): a pool's Mint and Burn read only with its Sync, a Burn with its receiver and the tokens the pool paid it, and a farm's events only when they name the wallet and have their shape (`summ-sweep/pool-events.js`); the roles of a deposit's coins and LP token, with the PLS a router kept for the pool, of a withdrawal's, paid by the pool or through a router of a token the pool paid it, with the PLS it unwrapped, of a farm's deposit and its rewards, Income or Created Property as the object of farms and staking pools books the farm's call, the PLS the farm handed back in it booked by its leg, with no note of PLS the csv holds no row for, and noted when it has no leg, a question naming the farm and the call when it does not list the call, and of a withdrawal told from its rewards of the same token by its amount, an emergency withdrawal named; a question of each leg in from a farm when no leg holds the withdrawal's amount; no role in a transaction the wallet did not send, of a farm's events in one sent elsewhere, or of a pool with no Sync (`summ-sweep/pool-roles.js`); and the rows the gap rules make by the roles: a farm's deposit that paid rewards booked as a Staking Deposit and Income, not as a swap, a deposit's coins and LP token with the gas on the first row, and a withdrawal and rewards of one token as two rows, the rewards as Created Property. |
-| `summ-sweep-yields.test.js` | The yields of staking pools, farms and mints, booked by the object of farms and staking pools ([V2 Pools, Farms and Yields](architecture.md#v2-pools-farms-and-yields)): each call that paid the wallet what the object does not book listed once as an error, with its transactions by time, from the roles and the questions alike, and the lines of its warning (`summ-sweep/farms-and-staking-pools.js`); the roles of a call the object books, each token in as the object books the call and each token out a Staking Deposit, and none in a call it does not book, in another call of the same contract or in a transaction with no receipt (`summ-sweep/pool-roles.js`); and the rows the gap rules make of them: what a booked call paid as the object books it and what it sent as a Staking Deposit, not as a swap, a question naming the call of a token received in a call the object does not book, and a token on the list of income tokens booked as Income only in a transaction the wallet did not send. |
-| `summ-sweep-deposits.test.js` | The count of what the owner's wallets put into each contract whose call the object of farms and staking pools books as Income (`summ-sweep/deposits.js`): what was put in handed back first, payment by payment in the chain's order, a block's deposits before its payments, apart for each contract and token; the contracts such calls paid the wallet a token or PLS from; and, through the whole sweep against a stand-in chain, deposits of tokens by two of the owner's wallets and of PLS by the swept one before the range, a payment Summ holds whole that is part deposit fixed, with its Income row, a payment of PLS that is all deposit listed to be set to Staking Withdrawal, the rows of a payment Summ lacks, tokens and PLS, their deposit apart from their Income, the gas Summ holds as an approval taken for no leg, and a second sweep with `--cache`'s folder reading no transaction, code or trace of the final blocks again. |
+| `summ-sweep-yields.test.js` | The yields of staking pools, farms and mints, booked by the object of farms and staking pools ([V2 Pools, Farms and Yields](architecture.md#v2-pools-farms-and-yields)): each call that paid the wallet what the object does not book listed once as an error, with its transactions by time, from the roles and the questions alike, and the lines of its warning (`summ-sweep/farms-and-staking-pools.js`); the roles of a call the object books, each token in as the object books the call and each token out a Staking Deposit, and none in a call it does not book, in another call of the same contract or in a transaction with no receipt (`summ-sweep/pool-roles.js`); a farm's rewards and withdrawals in a call the object books as Income booked by the count of the owner's deposits, the withdrawal's leg taking the count before rewards of the same token the farm paid before it, and a withdrawal the farm logged of which the count hands back less listed as a problem (`shortfallProblems`); and the rows the gap rules make of them: what a booked call paid as the object books it and what it sent as a Staking Deposit, not as a swap, a question naming the call of a token received in a call the object does not book, and a token on the list of income tokens booked as Income only in a transaction the wallet did not send. |
+| `summ-sweep-deposits.test.js` | The count of what the owner's wallets put into each contract whose call the object of farms and staking pools books as Income (`summ-sweep/deposits.js`): what was put in handed back first, payment by payment in the chain's order, a block's deposits before its payments, apart for each contract and token; the contracts such calls paid the wallet a token or PLS from; and, through the whole sweep against a stand-in chain, deposits of tokens by two of the owner's wallets and of PLS by the swept one before the range, a payment Summ holds whole that is part deposit fixed, with its Income row, a payment of two legs that Summ holds added up on one leg fixed as one, with all the rest as Income, a log of a token's move whose data holds no amount left out of the count, a payment of PLS that is all deposit listed to be set to Staking Withdrawal, the rows of a payment Summ lacks, tokens and PLS, their deposit apart from their Income, the gas Summ holds as an approval taken for no leg, and a second sweep with `--cache`'s folder reading no transaction, code or trace of the final blocks again. |
+| `summ-sweep-symbols.test.js` | The symbols by which Summ prints a token, in the match (`summ-sweep/match.js`): an NFT's leg matched with Summ's leg of its collection's symbol and its own id, and with no other id, Summ's leg of its own id before one Summ prints with no id, whatever the order of the logs, and an ERC-20's leg with Summ's leg of its symbol whatever id Summ prints after it; the legs left of a token Summ prints by a symbol the owner's list does not give it paired by amount, with the entry to list for it (`suggestSymbols`), and a leg of another amount, an NFT's, one of PLS and Summ's leg of a symbol the list gives left; the warning's words (`suggestionLines`); and, through the whole sweep against a stand-in chain, no row for such a token's leg Summ holds, and the entry in the report's `symbolSuggestions`. |
+| `summ-sweep-erc404.test.js` | The reading of an ERC-404 token (`summ-sweep/legs.js`): an ERC20Transfer or an ERC-20's Transfer read as the token's leg, and no leg and no problem from its NFTs beside it; its NFT in a transaction in which the contract logged no ERC-20 move of the wallet's kept as a problem; an ERC20Transfer of another shape, beside one of its own shape, read as no leg and listed; and, through the whole sweep against a stand-in chain, its ERC20Transfer found, its amount matched with Summ's leg whatever id Summ prints after the symbol, and nothing reported of its NFTs; and, in the sweep's other reads of the chain, its stake by ERC20Transfer counted among the deposits, so its payment back is a Staking Withdrawal, and its coin a V2 pool paid a router Remove Liquidity. |
 | `summ-sweep-categories.test.js` | The check of the categories of the legs of pools and farms Summ holds (`summ-sweep/categories.js`): each leg of a farm's deposit Summ holds as a trade listed with the category to set, its rewards' Income or Staking Withdrawal as the object of farms and staking pools books the farm's call; a leg held in its own category, in its group's, or ignored, passed, and one the sweep asks about, as the rewards of a call the object does not book, not checked; and one of Summ's legs holding legs of two roles a problem; and, through the whole sweep against a stand-in chain, a V2 deposit Summ lacks written as its rows and a farm's deposit Summ holds as a trade listed in the report's `categoryFixes`, and the farm's call, when the object does not book its rewards, listed once in the report's `errors`, the rewards' category left unchecked. |
 | `summ-sweep-gaps.test.js` | The rows of swaps, of tokens and of PLS, with only what Summ lacks; how much of a transaction Summ holds; where its gas goes; a transaction later than the start of the day of Summ's newest sync, and one at that very start; and the Fee rows and questions of transactions that moved no token. |
 | `summ-pages.test.js` | The page tool (`summ-pages/`): the counts of a saved page's first line, read from its text or the connector's json, and a file that is no page refused (`pageCountsOf`); the summary of a set's rows, its transactions counted by their hashes apart from the rows entered by hand, its tags and categories most first and equal counts by name, and the earliest and latest times of rows given out of order, and of a set with no rows; the names a set's copies can take; the copy of each page's bytes, in page order, named for the set and its page and readable by its owner alone, the copies a run put in place taken back when a copy of the set is in the way, and only while each is still the run's own file, a copy another run put there since left alone (`takeBackCopies`), a copy that cannot go in place for another reason, a folder of its name, stopping the run with the file system's error, no folder of the run's own left behind, the copy written over with `--replace` given mode 600 too, and nothing written into a missing folder; and its command line: its help, each job alone and the three together, in order, with the copies listed as the sweep's `--summ-results` takes them, a set copied again with `--replace` over the copies of an earlier run, which a run without it leaves alone, the set's copies past its new last page removed, copies of a locked set refused as the sweep refuses them, before any job, and each file read once, so the copy holds the bytes checked though a file changes after it is read, and a run asking for no job, a `--prepare-for-sweep` without `--name`, and a `--name` or `--replace` without it refused before a page is read, as are a set the check refuses, before any summary or copy, a refused name and a missing file. |
@@ -446,7 +591,7 @@ says when it runs).
 
 - `stand-in-chain.js`: a PulseChain rpc endpoint held in memory, with
   options for the other cases: a failed read, a transaction it doesn't
-  know, more Transfer events in the receipt, another transfer in the same
+  know, more Transfer events in the receipt, or ERC20Transfers, another transfer in the same
   block, or a token of other decimals. It takes a receipt's hash as a node
   does, refusing one that is not 0x and 64 hex digits. `standInChainFetch`
   hands it the Node version's requests.
@@ -519,7 +664,9 @@ says when it runs).
   constant of its own, the records of those events, Summ's rows of it,
   the time the tests give the sweep as the point Summ's sync has read up
   to, the header of Summ's csv
-  template, and the temp folders the tests make and remove.
+  template, one of Summ's rows and one of the chain's legs, each with
+  the values a test sets, and the temp folders the tests make and
+  remove.
 - `summ-gaps.js`: builds the legs, transactions and Summ rows the tests
   of the gap rules book, and runs `rowsForGaps` on them, with the roles
   of the legs in V2 pools and farms a test gives.
@@ -538,8 +685,10 @@ says when it runs).
   rows in, in place of the system's temp folder, and the clock of its
   progress stands at 0, so its lines of progress, kept apart from the
   rest of stderr, are the same at each run; its stderr stands in for a
-  terminal when a test asks; and `buggyCsvText`, a stand-in for the csv
-  utility with a bug, which refuses the second row.
+  terminal when a test asks; `buggyCsvText`, a stand-in for the csv
+  utility with a bug, which refuses the second row; and `runPrinted`,
+  which runs a command the sweep prints, `node <file> <arguments>`, with
+  the node that runs the tests.
 
 `npm run test:coverage` fails below 80% of lines covered. Code written to
 check something goes into the tests, so it is kept and run again rather

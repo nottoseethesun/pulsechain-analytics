@@ -6,17 +6,22 @@
  * What: a token contract logs a Transfer event each time it moves a token,
  * naming the sender and the receiver: ERC-20 tokens with the amount in the
  * event's data, NFTs, such as a 9mm V3 position, with the token's id as a
- * third indexed value. The wrapped coin, WPLS on PulseChain, also logs a
- * Deposit when a wallet wraps PLS and a Withdrawal when it unwraps. So the
- * logs that name a wallet hold every token it moved, whoever sent the
- * transaction: an airdrop the wallet never asked for is there too.
- * `walletTransferLogs` gathers them, each once, in the chain's order.
+ * third indexed value. An ERC-404 token, an ERC-20 whose contract also
+ * keeps an NFT for each whole token a wallet holds, logs an NFT's Transfer
+ * for each NFT it moves, and logs the ERC-20 amount either in an ERC-20's
+ * Transfer or in an ERC20Transfer event of the same shape. The wrapped
+ * coin, WPLS on PulseChain, also logs a Deposit when a wallet wraps PLS
+ * and a Withdrawal when it unwraps. So the logs that name a wallet hold
+ * every token it moved, whoever sent the transaction: an airdrop the
+ * wallet never asked for is there too. `walletTransferLogs` gathers them,
+ * each once, in the chain's order.
  *
- * How: a log search names the event's topic and, in each indexed place,
- * the value it must hold, so three searches cover a span: Transfer with
- * the wallet as sender, Transfer with the wallet as receiver, and the
- * wrapped coin's Deposit or Withdrawal for the wallet. A transfer from the
- * wallet to itself is found by both of the first two, and kept once. Each
+ * How: a log search names, in each place, the topic or the topics it must
+ * hold, the event's first, so three searches cover a span: Transfer or
+ * ERC20Transfer with the wallet as sender, either with the wallet as
+ * receiver, and the wrapped coin's Deposit or Withdrawal for the wallet. A
+ * transfer from the wallet to itself is found by both of the first two,
+ * and kept once. Each
  * span of the range is searched in its own turn, no wider than the
  * endpoint takes. The explorer is not asked: its lists are a copy its own
  * indexer makes, which nothing holds to the chain, where the logs are the
@@ -36,6 +41,44 @@ import { spansOf } from "./blocks.js";
  */
 export const TRANSFER_TOPIC =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+/**
+ * The topic an ERC-404 token's ERC20Transfer event leads with, in which
+ * some ERC-404 contracts log the ERC-20 amount of each move: keccak256 of
+ * `ERC20Transfer(address,address,uint256)`.
+ */
+export const ERC20_TRANSFER_TOPIC =
+  "0xe59fdd36d0d223c0c7d996db7ad796880f45e1936cb0bb7ac102e7082e031487";
+
+/**
+ * The events a token's move is logged in, Transfer and ERC20Transfer, as
+ * a log search lists the topics a place may hold.
+ */
+export const MOVE_TOPICS = Object.freeze([
+  TRANSFER_TOPIC,
+  ERC20_TRANSFER_TOPIC,
+]);
+
+/** A log's data of one 32-byte word, in hex. */
+const ONE_WORD = /^0x[0-9a-fA-F]{64}$/;
+
+/**
+ * Whether a log is a move of an ERC-20's amount: a Transfer or an
+ * ERC20Transfer of three topics, the event's and the addresses of the
+ * sender and the receiver, with the amount as one 32-byte word of data.
+ * An NFT's Transfer, of four topics, is none, nor is a log of another
+ * shape, as a contract that follows no standard can emit.
+ *
+ * @param {{topics: string[], data: string}} log - The log
+ * @returns {boolean} Whether it is
+ */
+export function isErc20Move(log) {
+  return (
+    log.topics.length === 3 &&
+    MOVE_TOPICS.includes(log.topics[0].toLowerCase()) &&
+    ONE_WORD.test(log.data)
+  );
+}
 
 /** The wrapped coin's Deposit event: keccak256 of `Deposit(address,uint256)`. */
 export const DEPOSIT_TOPIC =
@@ -69,8 +112,8 @@ export function addressTopic(address) {
  */
 function spanFilters(walletTopic, wrappedCoin, span) {
   return [
-    { ...span, topics: [TRANSFER_TOPIC, walletTopic] },
-    { ...span, topics: [TRANSFER_TOPIC, null, walletTopic] },
+    { ...span, topics: [MOVE_TOPICS, walletTopic] },
+    { ...span, topics: [MOVE_TOPICS, null, walletTopic] },
     {
       ...span,
       address: wrappedCoin,

@@ -368,6 +368,23 @@ describe("chooseSource, the choice of the source of candles", () => {
     );
     assert.deepEqual(silent.asked, []);
   });
+
+  it("takes a requested source of null as none requested, as a program that calls it may give", async () => {
+    const choice = {
+      requested: null,
+      canAsk: true,
+      ask: terminal(["2"]).ask,
+      settings: DAILY,
+    };
+    assert.equal(
+      await chooseSource({ ...choice, moralisKeySaved: false }),
+      "geckoterminal",
+    );
+    assert.equal(
+      await chooseSource({ ...choice, moralisKeySaved: true }),
+      "geckoterminal",
+    );
+  });
 });
 
 describe("pulse-token-ratio.js, asking for the source at a terminal", () => {

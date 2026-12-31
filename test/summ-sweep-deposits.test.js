@@ -28,7 +28,13 @@ import { reportText } from "../summ-sweep/report.js";
 import { PLS } from "../summ-sweep/rows.js";
 import { sweepWallet } from "../summ-sweep/sweep.js";
 import { pacedProvider } from "../wallet-history/paced-provider.js";
-import { END_CALL, STAKER, transferLog } from "./helpers/pool-logs.js";
+import { TRANSFER_TOPIC, addressTopic } from "../wallet-history/transfers.js";
+import {
+  END_CALL,
+  STAKER,
+  STAKE_CALL,
+  transferLog,
+} from "./helpers/pool-logs.js";
 import { standInWalletChain } from "./helpers/stand-in-wallet-chain.js";
 import { gapLeg, sentBy } from "./helpers/summ-gaps.js";
 import {
@@ -39,15 +45,13 @@ import {
   TKN,
   WALLET,
   hashOf,
+  summRow,
   tokenAnswers,
   transaction,
 } from "./helpers/summ-sweep-case.js";
 
 /** A second made-up staking contract. */
 const STAKER_TWO = getAddress(`0x${"5c".repeat(20)}`);
-
-/** The selector of a made-up staking contract's `stake(uint256)`. */
-const STAKE_CALL = "0xa694fc3a";
 
 /** One PLS, in wei. */
 const PLS_ONE = 10n ** 18n;
@@ -157,33 +161,6 @@ describe("incomeContracts", () => {
 });
 
 /**
- * One of Summ's rows, as `parseSummResults` reads it.
- *
- * @param {object} changes - The values to set
- * @returns {object} The row
- */
-function summRow(changes) {
-  const side = { name: "x", address: WALLET };
-  return {
-    actionId: "a2",
-    transactionIds: ["t3", "t4"],
-    hash: hashOf(2),
-    timestamp: 1_700_000_200,
-    category: "income",
-    type: "income",
-    heading: "income",
-    from: { name: "x", address: STAKER },
-    to: side,
-    incoming: [],
-    outgoing: [],
-    incomingValue: null,
-    outgoingValue: null,
-    warnings: [],
-    ...changes,
-  };
-}
-
-/**
  * A whole sweep of blocks 10 to 100 of a staking contract made at block 3,
  * whose call `END_CALL` the object books as Income. Before the range, at
  * block 5, the wallet staked 5 HEX and 100 PLS in it, and another of the
@@ -262,6 +239,10 @@ async function sweepOfStakes(cache) {
     farmsAndStakingPools: { [STAKER]: { [END_CALL]: "income" } },
     summRows: [
       summRow({
+        category: "income",
+        type: "income",
+        heading: "income",
+        from: { name: "x", address: STAKER },
         incoming: [
           { amount: "8", symbol: "HEX" },
           { amount: "60", symbol: "PLS" },
@@ -273,7 +254,6 @@ async function sweepOfStakes(cache) {
         category: "approval",
         type: "approval",
         heading: "approval",
-        from: { name: "x", address: WALLET },
         to: { name: "x", address: STAKER },
         outgoing: [{ amount: "0.0000000000000003", symbol: "PLS" }],
       }),
@@ -397,10 +377,133 @@ describe("the whole sweep, given payments of a call the object books as Income, 
     assert.ok(first.chain.requests.getTransactionCount > 0);
     assert.ok(second.chain.requests.getLogs < first.chain.requests.getLogs);
     assert.deepEqual(fs.readdirSync(cache).sort(), [
-      `flows-${WALLET.toLowerCase()}.json`,
-      `made-${STAKER.toLowerCase()}.json`,
-      `sent-${WALLET.toLowerCase()}.json`,
-      `transfers-${STAKER.toLowerCase()}.json`,
+      `369-flows-${WALLET.toLowerCase()}.json`,
+      `369-made-${STAKER.toLowerCase()}.json`,
+      `369-sent-${WALLET.toLowerCase()}.json`,
+      `369-transfers-${STAKER.toLowerCase()}.json`,
     ]);
+  });
+});
+
+describe("the count of deposits, given a log of a token's move whose data holds no amount", () => {
+  it("leaves the log out of the count, as the sweep's legs leave it out, and books the payment by the rest", async () => {
+    const odd = {
+      address: getAddress(`0x${"e6".repeat(20)}`),
+      topics: [TRANSFER_TOPIC, addressTopic(WALLET), addressTopic(STAKER)],
+      data: "0x",
+    };
+    const call = (n, nonce, selector, logs) =>
+      transaction(n, {
+        to: STAKER,
+        nonce,
+        data: `${selector}${"00".repeat(32)}`,
+        logs,
+      });
+    const chain = standInWalletChain({
+      latest: 2000,
+      made: { [STAKER]: 3 },
+      contracts: { [HEX]: tokenAnswers("HEX") },
+      blocks: {
+        5: {
+          transactions: [
+            call(1, 0, STAKE_CALL, [
+              transferLog(HEX, WALLET, STAKER, 5n * ONE),
+              odd,
+            ]),
+          ],
+        },
+        20: {
+          transactions: [
+            call(2, 1, END_CALL, [transferLog(HEX, STAKER, WALLET, 5n * ONE)]),
+          ],
+        },
+      },
+    });
+
+    const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      wallet: WALLET,
+      fromBlock: 10,
+      toBlock: 100,
+      chain: CHAIN,
+      owner: { ownWallets: {}, summSymbols: {}, csvSymbols: {} },
+      farmsAndStakingPools: { [STAKER]: { [END_CALL]: "income" } },
+      summRows: [],
+      syncedTo: 1_700_001_000,
+    });
+
+    assert.deepEqual(
+      result.rows.map((row) => [row.type, row.baseAmount.raw]),
+      [["staking-withdrawal", 5n * ONE]],
+    );
+  });
+});
+
+describe("the whole sweep, given a payment of two legs of one token, part deposit handed back, that Summ holds added up on one leg", () => {
+  it("fixes Summ's leg to the whole deposit handed back, and books all the rest of the payment as Income", async () => {
+    const call = (n, nonce, selector, logs) =>
+      transaction(n, {
+        to: STAKER,
+        nonce,
+        data: `${selector}${"00".repeat(32)}`,
+        logs,
+      });
+    const chain = standInWalletChain({
+      latest: 2000,
+      made: { [STAKER]: 3 },
+      contracts: { [TKN]: tokenAnswers("TKN") },
+      blocks: {
+        5: {
+          transactions: [
+            call(1, 0, STAKE_CALL, [
+              transferLog(TKN, WALLET, STAKER, 95n * ONE),
+            ]),
+          ],
+        },
+        20: {
+          transactions: [
+            call(2, 1, END_CALL, [
+              transferLog(TKN, STAKER, WALLET, 100n * ONE),
+              transferLog(TKN, STAKER, WALLET, 10n * ONE),
+            ]),
+          ],
+        },
+      },
+    });
+
+    const result = await sweepWallet(pacedProvider(chain, { spacingMs: 0 }), {
+      wallet: WALLET,
+      fromBlock: 10,
+      toBlock: 100,
+      chain: CHAIN,
+      owner: { ownWallets: {}, summSymbols: {}, csvSymbols: {} },
+      farmsAndStakingPools: { [STAKER]: { [END_CALL]: "income" } },
+      summRows: [
+        summRow({
+          hash: hashOf(2),
+          category: "income",
+          type: "income",
+          heading: "income",
+          from: { name: "x", address: STAKER },
+          incoming: [{ amount: "110", symbol: "TKN" }],
+        }),
+      ],
+      syncedTo: 1_700_001_000,
+    });
+
+    assert.deepEqual(
+      result.fixes.map((one) => [
+        one.received,
+        one.principal,
+        one.fee,
+        one.principalCategory,
+        one.summLeg.amount,
+      ]),
+      [[110n * ONE, 95n * ONE, 15n * ONE, "stakingWithdrawal", "110"]],
+    );
+    assert.deepEqual(
+      result.rows.map((row) => [row.type, row.baseAmount.raw]),
+      [["income", 15n * ONE]],
+    );
+    assert.deepEqual(result.problems, []);
   });
 });

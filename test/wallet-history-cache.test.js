@@ -59,6 +59,9 @@ const STRANGER = getAddress(`0x${"5b".repeat(20)}`);
 /** One PLS, in wei. */
 const PLS_ONE = 10n ** 18n;
 
+/** PulseChain's id, which leads the name of each file of the cache. */
+const PULSECHAIN = 369;
+
 /** The temp folders the tests make, removed after them. */
 const folders = [];
 
@@ -158,38 +161,49 @@ function stakingChain() {
 describe("chainCache", () => {
   it("keeps a value in a file of the folder, bigints and all, writes no part of a file, and reads a file another version of the cache wrote as missing", () => {
     const folder = cacheFolder();
-    const cache = chainCache(folder);
+    const cache = chainCache(PULSECHAIN, folder);
     const value = { sent: 5n, list: [{ amount: 7n, bigint: "a word" }] };
 
     assert.equal(cache.read("flows-0xab"), undefined);
     cache.write("flows-0xab", value);
 
     assert.equal(cache.folder, folder);
-    assert.deepEqual(chainCache(folder).read("flows-0xab"), value);
-    assert.deepEqual(fs.readdirSync(folder), ["flows-0xab.json"]);
+    assert.deepEqual(chainCache(PULSECHAIN, folder).read("flows-0xab"), value);
+    assert.deepEqual(fs.readdirSync(folder), ["369-flows-0xab.json"]);
     assert.equal(
-      fs.statSync(path.join(folder, "flows-0xab.json")).mode & 0o777,
+      fs.statSync(path.join(folder, "369-flows-0xab.json")).mode & 0o777,
       0o600,
     );
     fs.writeFileSync(
-      path.join(folder, "old.json"),
+      path.join(folder, "369-old.json"),
       JSON.stringify({ version: CACHE_VERSION + 1, value: 1 }),
     );
     assert.equal(cache.read("old"), undefined);
   });
 
   it("keeps values in memory for one run when it names no folder, and refuses a name of more than small letters, digits and dashes, in a folder or not", () => {
-    const memory = chainCache();
+    const memory = chainCache(PULSECHAIN);
 
     memory.write("made-0xab", { block: 7 });
 
     assert.equal(memory.folder, null);
     assert.deepEqual(memory.read("made-0xab"), { block: 7 });
-    assert.equal(chainCache().read("made-0xab"), undefined);
-    for (const cache of [memory, chainCache(cacheFolder())]) {
+    assert.equal(chainCache(PULSECHAIN).read("made-0xab"), undefined);
+    for (const cache of [memory, chainCache(PULSECHAIN, cacheFolder())]) {
       assert.throws(() => cache.read("../x"), /small letters/);
       assert.throws(() => cache.write("Made-0xAB", 1), /small letters/);
     }
+  });
+
+  it("keeps each chain's files apart in one folder, and refuses a chain's id that is no whole number above 0", () => {
+    const folder = cacheFolder();
+
+    chainCache(PULSECHAIN, folder).write("made-0xab", { block: 7 });
+
+    assert.equal(chainCache(1, folder).read("made-0xab"), undefined);
+    assert.deepEqual(fs.readdirSync(folder), ["369-made-0xab.json"]);
+    for (const id of [undefined, null, "369", 0, 3.5])
+      assert.throws(() => chainCache(id, folder), /the chain's id/);
   });
 });
 
@@ -258,17 +272,25 @@ describe("cachedSentTransactions", () => {
     const folder = cacheFolder();
     const search = { wallet: WALLET, finalBlock: 500 };
 
-    const first = await cachedSentTransactions(paced, chainCache(folder), {
-      ...search,
-      fromBlock: 1,
-      toBlock: 1000,
-    });
+    const first = await cachedSentTransactions(
+      paced,
+      chainCache(PULSECHAIN, folder),
+      {
+        ...search,
+        fromBlock: 1,
+        toBlock: 1000,
+      },
+    );
     const asked = chain.requests.getTransactionCount;
-    const within = await cachedSentTransactions(paced, chainCache(folder), {
-      ...search,
-      fromBlock: 5,
-      toBlock: 400,
-    });
+    const within = await cachedSentTransactions(
+      paced,
+      chainCache(PULSECHAIN, folder),
+      {
+        ...search,
+        fromBlock: 5,
+        toBlock: 400,
+      },
+    );
 
     assert.deepEqual(
       first.map((one) => [one.hash, one.blockNumber, one.value]),
@@ -284,14 +306,18 @@ describe("cachedSentTransactions", () => {
     );
     assert.equal(chain.requests.getTransactionCount, asked);
     assert.deepEqual(
-      chainCache(folder).read(`sent-${WALLET.toLowerCase()}`).spans,
+      chainCache(PULSECHAIN, folder).read(`sent-${WALLET.toLowerCase()}`).spans,
       [[1, 500]],
     );
-    const again = await cachedSentTransactions(paced, chainCache(folder), {
-      ...search,
-      fromBlock: 1,
-      toBlock: 1000,
-    });
+    const again = await cachedSentTransactions(
+      paced,
+      chainCache(PULSECHAIN, folder),
+      {
+        ...search,
+        fromBlock: 1,
+        toBlock: 1000,
+      },
+    );
     assert.deepEqual(again, first);
     assert.ok(chain.requests.getTransactionCount > asked);
   });
@@ -302,7 +328,7 @@ describe("cachedCoinFlows", () => {
     const chain = stakingChain();
     const paced = pacedProvider(chain, { spacingMs: 0 });
     const tracing = traceLane(paced, { spacingMs: 0 });
-    const cache = chainCache(cacheFolder());
+    const cache = chainCache(PULSECHAIN, cacheFolder());
     const sent = await cachedSentTransactions(paced, cache, {
       wallet: WALLET,
       fromBlock: 1,
@@ -347,7 +373,7 @@ describe("creationBlock", () => {
   it("finds the first block in which a contract holds code, and keeps it when the block is final", async () => {
     const chain = stakingChain();
     const paced = pacedProvider(chain, { spacingMs: 0 });
-    const cache = chainCache(cacheFolder());
+    const cache = chainCache(PULSECHAIN, cacheFolder());
     const find = () =>
       creationBlock(paced, cache, {
         address: STAKER,
@@ -366,7 +392,7 @@ describe("creationBlock", () => {
     const paced = pacedProvider(stakingChain(), { spacingMs: 0 });
 
     await assert.rejects(
-      creationBlock(paced, chainCache(), {
+      creationBlock(paced, chainCache(PULSECHAIN), {
         address: STAKER,
         heldAt: 6,
         finalBlock: 500,
@@ -382,7 +408,7 @@ describe("contractTransfers", () => {
   it("finds a token's transfers between a contract and the owner's wallets either way, and no NFT's or a stranger's, and searches again when the wallets change", async () => {
     const chain = stakingChain();
     const paced = pacedProvider(chain, { spacingMs: 0 });
-    const cache = chainCache(cacheFolder());
+    const cache = chainCache(PULSECHAIN, cacheFolder());
     const search = (wallets) =>
       contractTransfers(paced, cache, {
         contract: STAKER,

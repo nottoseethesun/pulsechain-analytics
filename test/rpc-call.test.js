@@ -195,6 +195,21 @@ describe("a chain caller", () => {
     });
   });
 
+  it("leaves the data out of the endpoint's error when the endpoint gives it as null, as when it gives none", async () => {
+    const endpoint = await serve({
+      answer: (request) => ({
+        jsonrpc: "2.0",
+        id: request.id,
+        error: { code: -32000, message: "header not found", data: null },
+      }),
+    });
+    const chain = chainCaller({ chain: chainAt(endpoint.url) });
+    await assert.rejects(chain.call("eth_getBlockByNumber", ["0x5", false]), {
+      message:
+        "The endpoint answered eth_getBlockByNumber with error -32000: header not found",
+    });
+  });
+
   it("asks the endpoint given in place of the chain's", async () => {
     const endpoint = await serve(ECHO_CHAIN);
     const chain = chainCaller({

@@ -17,38 +17,41 @@
  * (`rowsEnteredByHand`, `summ-sweep/match.js`). Each token the bridge from
  * Ethereum brought the wallet is paired with Summ's Bridge row of it,
  * which Summ holds under the Ethereum transaction's hash
- * (`summ-sweep/bridges.js`). Each leg of a deposit into a V2 pool or a
- * withdrawal from one, or of a farm's, gets the role it is booked by
- * (`summ-sweep/pool-roles.js`), and each such leg Summ holds is checked
- * for the category its role takes (`summ-sweep/categories.js`). So does
- * each leg of a call the object of farms and staking pools books, PLS
- * among them: the PLS such a call sent and was handed back is made into
- * legs (`coinLegs`), matched with Summ's legs of PLS in its transaction
- * but the one that holds its gas (`gasOfCoins`), and a payment of a call booked as Income hands back first what the
- * owner's wallets put into the contract (`summ-sweep/deposits.js`), split
- * from the Income where it holds both (`summ-sweep/splits.js`). The legs
- * and parts Summ
- * lacks become rows or questions (`summ-sweep/gaps.js`). Summ's rows marked with a
- * missing price are listed (`summ-sweep/missing-prices.js`), and the
- * rows whose matched legs are of a token Summ prints alike with another
- * are checked for which of them Summ holds (`summ-sweep/token-check.js`).
- * What it gives back is what a sweep acts on: the splits to fix in Summ,
- * the rows for the csv (the fixes' income rows and the gaps' rows), the
- * questions for the owner, Summ's legs no leg matched, the bridges paired,
- * the rows entered by
+ * (`summ-sweep/bridges.js`). The legs then left on both sides are matched
+ * once more, by their amounts, for a token Summ prints by a symbol the
+ * owner's list does not give it, which is then a likely entry for the
+ * list (`suggestSymbols`, `summ-sweep/match.js`). Each leg of a deposit
+ * into a V2 pool or a withdrawal from one, or of a farm's, gets the role
+ * it is booked by (`summ-sweep/pool-roles.js`), and each such leg Summ
+ * holds is checked for the category its role takes
+ * (`summ-sweep/categories.js`). So does each leg of a call the object of
+ * farms and staking pools books, PLS among them: the PLS such a call sent
+ * and was handed back is made into legs (`coinLegs`), matched with Summ's
+ * legs of PLS in its transaction but the one that holds its gas
+ * (`gasOfCoins`), and a payment of a call booked as Income hands back
+ * first what the owner's wallets put into the contract
+ * (`summ-sweep/deposits.js`), split from the Income where it holds both
+ * (`summ-sweep/splits.js`). The legs and parts Summ lacks become rows or
+ * questions (`summ-sweep/gaps.js`). Summ's rows marked with a missing
+ * price are listed (`summ-sweep/missing-prices.js`), and the rows whose
+ * matched legs are of a token Summ prints alike with another are checked
+ * for which of them Summ holds (`summ-sweep/token-check.js`). What it
+ * gives back is what a sweep acts on: the splits to fix in Summ, the rows
+ * for the csv (the fixes' income rows and the gaps' rows), the questions
+ * for the owner, Summ's legs no leg matched, the tokens Summ prints by a
+ * symbol the owner's list lacks, the bridges paired, the rows entered by
  * hand, the legs of pools and farms Summ books in the wrong category, the
- * rows with a missing price, the rows with a leg Summ holds as
- * the wrong token and
- * those whose legs only `inspect_transaction` can tell apart, and every
- * problem it found. A withdrawal
- * the position manager paid as PLS is one of the problems, since the
- * sweep matches PLS only in the calls the object of farms and staking
- * pools books; so is a position's first collect in the
- * range when the position was owed coins as the range began
- * (`summ-sweep/owed.js`), since part of it may be principal from before
- * the range; and so is a Transfer log from which `summ-sweep/legs.js`
- * reads no leg: one of a shape no ERC-20 or NFT Transfer has, or a
- * four-topic one whose contract gives decimals.
+ * rows with a missing price, the rows with a leg Summ holds as the wrong
+ * token and those whose legs only `inspect_transaction` can tell apart,
+ * and every problem it found. A withdrawal the position manager paid as
+ * PLS is one of the problems, since the sweep matches PLS only in the
+ * calls the object of farms and staking pools books; so is a position's
+ * first collect in the range when the position was owed coins as the
+ * range began (`summ-sweep/owed.js`), since part of it may be principal
+ * from before the range; and so is a log of a token's move from which
+ * `summ-sweep/legs.js` reads no leg: one of a shape no standard gives, or
+ * a four-topic Transfer whose contract gives decimals with no ERC-20 move
+ * of that contract beside it, as an ERC-404 token's NFTs have.
  *
  * How: the steps run in the order each needs the last: the logs and the
  * wallet's own transactions first, then their receipts, the PLS each moved
@@ -97,29 +100,35 @@ import {
 import { rowsForGaps, sortRows } from "./gaps.js";
 import { oddTransferLogs, tokenLegs } from "./legs.js";
 import { liquidityRecords } from "./liquidity-events.js";
-import { matchLegs, rowsEnteredByHand, summLegsOf } from "./match.js";
+import {
+  matchLegs,
+  rowsEnteredByHand,
+  suggestSymbols,
+  summLegsOf,
+} from "./match.js";
 import { missingPrices } from "./missing-prices.js";
 import { csvSymbolOf, ownerLists } from "./owner-lists.js";
 import { owedWhenRangeBegan } from "./owed.js";
-import { poolRoles } from "./pool-roles.js";
+import { poolRoles, shortfallProblems } from "./pool-roles.js";
 import { collectedNftIds, splitCollects } from "./positions.js";
 import { QUIET } from "./progress.js";
 import { PLS, PLS_DECIMALS } from "./rows.js";
-import { sortSplits } from "./splits.js";
+import { sortSplits, stakeSplits } from "./splits.js";
 import { enteredByHand } from "./summ-results.js";
 import { checkTokens } from "./token-check.js";
 
 /**
- * The problem of a Transfer log from which the sweep reads no leg.
+ * The problem of a log of a token's move from which the sweep reads no
+ * leg.
  *
- * @param {{log: object, problem: string}} odd - The log, and why, from
- *   `oddTransferLogs`
+ * @param {{log: object, kind: string, problem: string}} odd - The log, its
+ *   kind and why, from `oddTransferLogs`
  * @returns {{hash: string, problem: string}} The problem
  */
-function oddLogProblem({ log, problem }) {
+function oddLogProblem({ log, kind, problem }) {
   return {
     hash: log.transactionHash.toLowerCase(),
-    problem: `a Transfer log of ${getAddress(log.address)} ${problem}, so the sweep reads no leg from it`,
+    problem: `${kind} of ${getAddress(log.address)} ${problem}, so the sweep reads no leg from it`,
   };
 }
 
@@ -154,7 +163,7 @@ function paidAsCoinProblem(split) {
  *   `receipts`, the receipt of each transaction the history names, by
  *   hash in lower case; `own`, the PLS each transaction the wallet sent
  *   moved; `payments`, the PLS from elsewhere; `legs`, the token legs; and
- *   `oddLogs`, the Transfer logs from which no leg is read
+ *   `oddLogs`, the logs of a token's move from which no leg is read
  */
 async function readHistory(paced, range) {
   const { wallet, fromBlock, toBlock, chain, progress } = range;
@@ -289,9 +298,10 @@ function coinLegs(history, bookings) {
   for (const sent of history.sent) {
     if (sent.to === null) continue;
     const to = getAddress(sent.to);
-    if (bookings.get(to)?.get(sent.selector) === undefined) continue;
+    const booking = bookings.get(to)?.get(sent.selector);
+    if (booking === undefined || booking === null) continue;
     const flow = flows.get(sent.hash.toLowerCase());
-    if (flow === undefined || !flow.succeeded) continue;
+    if (flow === undefined || flow === null || !flow.succeeded) continue;
     const at = {
       hash: sent.hash.toLowerCase(),
       blockNumber: sent.blockNumber,
@@ -341,7 +351,7 @@ function receivedIn(history, chain) {
       if (
         leg.hash === transactionHash &&
         leg.direction === "in" &&
-        leg.nftId === undefined
+        typeof leg.nftId !== "bigint"
       )
         add(leg.token, leg.amount);
     for (const flow of history.own)
@@ -354,22 +364,6 @@ function receivedIn(history, chain) {
 }
 
 /**
- * The splits of the payments of calls booked as Income that are part
- * deposit handed back, from their roles.
- *
- * @param {Map<string, Map<object, object>>} roles - Each transaction's
- *   roles, from `poolRoles`
- * @returns {object[]} The splits, as `sortSplits` takes them
- */
-function stakeSplits(roles) {
-  return [...roles.values()].flatMap((byLeg) =>
-    [...byLeg.values()]
-      .filter((one) => one.kind === "split")
-      .map((one) => one.split),
-  );
-}
-
-/**
  * Sweeps a wallet's range of blocks against Summ's rows.
  *
  * @param {object} paced - The paced provider of an endpoint that keeps
@@ -378,7 +372,8 @@ function stakeSplits(roles) {
  * @param {string} sweep.wallet - The wallet
  * @param {number} sweep.fromBlock - The range's first block
  * @param {number} sweep.toBlock - The range's last block
- * @param {object} sweep.chain - The chain's facts: `wrappedCoin`,
+ * @param {object} sweep.chain - The chain's facts: `chainId`, which
+ *   leads the name of each file of the cache, `wrappedCoin`,
  *   `positionManager`, `bridgeMediator`, the mediator of the bridge from
  *   Ethereum, `bridgeWindowHours`, the most hours before a bridged token
  *   that its Bridge row in Summ may be made, `spanBlocks`, `batchSize`,
@@ -411,8 +406,10 @@ function stakeSplits(roles) {
  * @returns {Promise<object>} `history`; `records`, the liquidity events
  *   of each transaction the wallet sent to the position manager, by hash;
  *   `unmatched`, the legs and parts Summ lacks; `summUnmatched`;
- *   `bridges`, each token the bridge from Ethereum brought the wallet
- *   with the leg of Summ's Bridge row it pairs with, as `{leg, summLeg}`;
+ *   `symbolSuggestions`, each token Summ prints by a symbol the owner's
+ *   list does not give it, from `suggestSymbols`; `bridges`, each token
+ *   the bridge from Ethereum brought the wallet with the leg of Summ's
+ *   Bridge row it pairs with, as `{leg, summLeg}`;
  *   `enteredByHand`, the rows entered by hand, each with the hash of the
  *   transaction it stands for, or null; `fixes`,
  *   the splits to fix in Summ; `categoryFixes`, the legs of V2 pools and
@@ -435,11 +432,10 @@ export async function sweepWallet(paced, sweep) {
   };
   const lists = ownerLists(sweep.owner);
   const progress = sweep.progress ?? QUIET;
-  const cache = chainCache(sweep.cache);
-  const finalBlock =
-    sweep.cache === undefined
-      ? -1
-      : (await paced.ask("getBlockNumber")) - FINAL_DEPTH;
+  const cache = chainCache(chain.chainId, sweep.cache);
+  const newest =
+    cache.folder === null ? null : await paced.ask("getBlockNumber");
+  const finalBlock = newest === null ? -1 : newest - FINAL_DEPTH;
   const read = await readHistory(paced, {
     ...sweep,
     wallet,
@@ -465,10 +461,16 @@ export async function sweepWallet(paced, sweep) {
   progress.step("Matching the legs with Summ's rows.");
   const byHand = rowsEnteredByHand(sweep.summRows, history.legs);
   const summRows = sweep.summRows.filter((row) => !enteredByHand(row));
-  const summLegs = summLegsOf(summRows, wallet, gasOfCoins(read, coins));
+  const gas = gasOfCoins(read, coins);
+  const summLegs = summLegsOf(summRows, wallet, gas);
   const whole = matchLegs(history.legs, summLegs, lists.summSymbols);
   const roles = poolRoles(history, wallet, bookings, handedBack);
-  const categories = checkCategories({ roles, matches: whole.matches });
+  const staked = stakeSplits(roles, whole.matches, history.sent);
+  const categories = checkCategories({
+    roles,
+    matches: whole.matches,
+    covered: staked.covered,
+  });
   const order = history.sent
     .filter((one) => sameAddress(one.to, chain.positionManager))
     .map((one) => one.hash.toLowerCase());
@@ -481,7 +483,7 @@ export async function sweepWallet(paced, sweep) {
     history.legs
       .filter(
         (leg) =>
-          leg.nftId !== undefined &&
+          typeof leg.nftId === "bigint" &&
           leg.direction === "in" &&
           leg.counterparty === ZeroAddress &&
           sameAddress(leg.token, chain.positionManager),
@@ -501,7 +503,7 @@ export async function sweepWallet(paced, sweep) {
     owedAtStart,
   });
   const sorted = sortSplits({
-    splits: [...stakeSplits(roles), ...splits],
+    splits: [...staked.splits, ...splits],
     legs: history.legs,
     matches: whole.matches,
     wallet,
@@ -524,7 +526,12 @@ export async function sweepWallet(paced, sweep) {
     chain,
     lists,
   });
-  const { unmatched } = bridges;
+  const suggested = suggestSymbols({
+    unmatched: bridges.unmatched,
+    summUnmatched: bridges.summUnmatched,
+    summSymbols: lists.summSymbols,
+  });
+  const { unmatched } = suggested;
   const tokens = checkTokens({
     pairs: [...whole.matches, ...parts.matches],
     summSymbols: lists.summSymbols,
@@ -549,7 +556,8 @@ export async function sweepWallet(paced, sweep) {
     history,
     records,
     unmatched,
-    summUnmatched: bridges.summUnmatched,
+    summUnmatched: suggested.summUnmatched,
+    symbolSuggestions: suggested.suggestions,
     bridges: bridges.pairs,
     enteredByHand: byHand,
     fixes: sorted.fixes,
@@ -567,6 +575,8 @@ export async function sweepWallet(paced, sweep) {
       ...tokens.problems,
       ...bridges.problems,
       ...categories.problems,
+      ...staked.problems,
+      ...shortfallProblems(roles),
     ],
   };
 }

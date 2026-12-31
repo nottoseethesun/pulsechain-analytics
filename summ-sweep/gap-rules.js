@@ -122,12 +122,12 @@ function positionNumber(transaction) {
   const increase = events.find((event) => event.event === "IncreaseLiquidity");
   const minted = transaction.legs.find(
     (leg) =>
-      leg.nftId !== undefined &&
+      typeof leg.nftId === "bigint" &&
       leg.direction === "in" &&
       leg.counterparty === ZERO,
   );
-  if (increase !== undefined) return ` #${increase.nftId}`;
-  return minted === undefined ? "" : ` #${minted.nftId}`;
+  if (increase !== undefined && increase !== null) return ` #${increase.nftId}`;
+  return minted === undefined || minted === null ? "" : ` #${minted.nftId}`;
 }
 
 /**
@@ -141,7 +141,7 @@ function positionNumber(transaction) {
  */
 function plsDepositNote(transaction, env) {
   const { flow } = transaction;
-  if (flow === undefined) return "";
+  if (flow === undefined || flow === null) return "";
   const refunded = flow.handedBack
     .filter((one) => one.from === env.chain.positionManager)
     .reduce((sum, one) => sum + one.amount, 0n);
@@ -180,10 +180,12 @@ function hasFacts(leg, env) {
  */
 function swapOf(transaction, env) {
   const { legs, flow } = transaction;
-  if (flow === undefined || !flow.succeeded) return null;
+  if (flow === undefined || flow === null || !flow.succeeded) return null;
   if (transaction.toPositionManager || transaction.roles.size > 0) return null;
   const plain = (leg) =>
-    leg.nftId === undefined && leg.wrap === undefined && hasFacts(leg, env);
+    typeof leg.nftId !== "bigint" &&
+    typeof leg.wrap !== "string" &&
+    hasFacts(leg, env);
   if (!legs.every(plain)) return null;
   const net = new Map();
   const add = (asset, amount) =>
@@ -279,7 +281,7 @@ function swapRows(transaction, swap, env) {
     .filter((side) => side.asset !== PLS)
     .map((side) => {
       const legs = transaction.gaps.filter(
-        (leg) => leg.part === undefined && leg.token === side.asset,
+        (leg) => typeof leg.part !== "string" && leg.token === side.asset,
       );
       const net = legs.reduce(
         (sum, leg) => sum + (leg.direction === "in" ? leg.amount : -leg.amount),
@@ -367,7 +369,7 @@ function swapRow(one, rowed, transaction, swap, env) {
  */
 function partRule(group, transaction, env) {
   const leg = group.first;
-  if (leg.part === undefined) return undefined;
+  if (typeof leg.part !== "string") return undefined;
   const { split } = leg;
   const symbol = csvSymbolOf(env.lists, leg.token, leg.symbol);
   const received = amountOf(split.received, leg, symbol);
@@ -418,7 +420,7 @@ function positionRule(group, transaction, env) {
   const leg = group.first;
   const position = `9mm V3 position${positionNumber(transaction)}`;
   const plsNote = plsDepositNote(transaction, env);
-  if (leg.nftId !== undefined) {
+  if (typeof leg.nftId === "bigint") {
     // An NFT the position manager mints or burns; one sent or received in
     // a transfer goes to the rules below, the owner's own wallets among them
     if (leg.counterparty !== ZERO) return undefined;
@@ -443,14 +445,14 @@ function positionRule(group, transaction, env) {
       to: leg.counterparty,
       text: `Deposit into ${position}.${plsNote}`,
     };
-  if (transaction.problem !== undefined)
+  if (typeof transaction.problem === "string")
     return {
       question: `the sweep could not split this collect: ${transaction.problem}`,
     };
   const split = transaction.splits.find(
     (one) => one.token === leg.token && one.principal === 0n,
   );
-  if (split === undefined)
+  if (split === undefined || split === null)
     return {
       question:
         "a coin the position manager paid that no collect in this transaction accounts for",
@@ -474,7 +476,7 @@ function positionRule(group, transaction, env) {
  */
 function poolRule(group, transaction) {
   const found = transaction.roles.get(group.first);
-  if (found === undefined) return undefined;
+  if (found === undefined || found === null) return undefined;
   if (found.kind === "question")
     return { question: found.question, call: found.call };
   return { type: found.type, from: found.from, to: found.to, text: found.text };
@@ -571,7 +573,7 @@ function ownWalletRule(group, transaction, env) {
   if (leg.counterparty === env.wallet)
     return { question: "a transfer from the wallet to itself" };
   const name = env.lists.ownWallets.get(leg.counterparty);
-  if (name === undefined) return undefined;
+  if (name === undefined || name === null) return undefined;
   return leg.direction === "in"
     ? {
         type: "receive",
@@ -601,8 +603,9 @@ function ownWalletRule(group, transaction, env) {
 function unbookedCallRule(group, transaction) {
   const leg = group.first;
   const { call } = transaction;
-  if (call === undefined || call.contract === null) return undefined;
-  if (leg.direction !== "in" || leg.nftId !== undefined) return undefined;
+  if (call === undefined || call === null || call.contract === null)
+    return undefined;
+  if (leg.direction !== "in" || typeof leg.nftId === "bigint") return undefined;
   return {
     question: `the wallet received it in the call ${call.selector ?? "with no data"} of ${call.contract}, which farms-and-staking-pools does not list: the owner's log journal says whether it is Income or Created Property`,
     call,
@@ -651,7 +654,7 @@ const RULES = Object.freeze([
  */
 function reasonOf(group) {
   const leg = group.first;
-  if (leg.nftId !== undefined) {
+  if (typeof leg.nftId === "bigint") {
     const nfts =
       group.legs.length === 1 ? "an NFT" : `${group.legs.length} NFTs`;
     if (leg.counterparty === ZERO)
@@ -686,10 +689,11 @@ function reasonOf(group) {
  * @returns {string} The key
  */
 function groupKey(leg, roles, env) {
-  if (leg.part !== undefined) return `${leg.part} ${leg.token}`;
+  if (typeof leg.part === "string") return `${leg.part} ${leg.token}`;
   const found = roles.get(leg);
-  if (found !== undefined) return `${found.kind} ${leg.direction} ${leg.token}`;
-  if (leg.nftId === undefined) return `${leg.direction} ${leg.token}`;
+  if (found !== undefined && found !== null)
+    return `${found.kind} ${leg.direction} ${leg.token}`;
+  if (typeof leg.nftId !== "bigint") return `${leg.direction} ${leg.token}`;
   return leg.token === env.chain.positionManager
     ? `${leg.direction} ${leg.token} #${leg.nftId}`
     : `${leg.direction} ${leg.token} ${leg.counterparty}`;
@@ -740,14 +744,15 @@ function bookGroup(group, transaction, env) {
     };
   for (const rule of RULES) {
     const booked = rule(group, transaction, env);
-    if (booked === undefined) continue;
-    if (booked.question !== undefined) {
+    if (booked === undefined || booked === null) continue;
+    if (booked.question !== undefined && booked.question !== null) {
       const asked = question(group.legs, booked.question, env);
-      if (booked.call !== undefined) asked.call = booked.call;
+      if (booked.call !== undefined && booked.call !== null)
+        asked.call = booked.call;
       return { question: asked };
     }
     const count = group.legs.length;
-    const units = leg.nftId === undefined ? "legs" : "NFTs";
+    const units = typeof leg.nftId === "bigint" ? "NFTs" : "legs";
     const summed =
       count > 1 ? ` It adds up ${count} ${units} of ${symbol}.` : "";
     return {
@@ -798,7 +803,8 @@ export function transactionGaps(transaction, env) {
   const result = { rows: swapped.rows, questions: swapped.questions };
   for (const group of gather(rest, transaction.roles, env)) {
     const booked = bookGroup(group, transaction, env);
-    if (booked.row !== undefined) result.rows.push(booked.row);
+    if (booked.row !== undefined && booked.row !== null)
+      result.rows.push(booked.row);
     else result.questions.push(booked.question);
   }
   return result;

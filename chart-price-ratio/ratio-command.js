@@ -366,7 +366,7 @@ export function buildRatioCommand(settings) {
  */
 function checkCsvFile(command) {
   const { csv, csvFilename } = command.opts();
-  if (csv && csvFilename === undefined)
+  if (csv && (csvFilename === undefined || csvFilename === null))
     command.error(
       "error: option '--csv' needs option '--csv-filename <file>', the CSV file to write",
     );
